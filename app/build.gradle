@@ -306,7 +306,7 @@ android {
         release {
             // 使用 gradle.properties 中定义的变量（安全访问，避免未定义属性抛出异常）
             def releaseStoreFile = project.hasProperty('RELEASE_STORE_FILE') ? project.property('RELEASE_STORE_FILE') : "${rootDir}/NNBW666.jks"
-            storeFile file(releaseStoreFile)
+            storeFile rootProject.file(releaseStoreFile)
 
             storePassword project.hasProperty('RELEASE_STORE_PASSWORD') ? project.property('RELEASE_STORE_PASSWORD') : ''
             keyAlias project.hasProperty('RELEASE_KEY_ALIAS') ? project.property('RELEASE_KEY_ALIAS') : ''

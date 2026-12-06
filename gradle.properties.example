@@ -1,0 +1,24 @@
+# Copy this file to gradle.properties and fill in the local values below.
+# gradle.properties itself is ignored by git because it holds the real signing
+# passwords; this template is safe to commit.
+
+# App version. assembleRelease bumps these automatically after a successful build.
+APP_VERSION_CODE=1
+APP_VERSION_NAME=1.0
+
+# Release signing. The committed debug keystore is enough for local builds;
+# replace all four values with your own release keystore before distributing.
+RELEASE_STORE_FILE=debug.keystore
+RELEASE_STORE_PASSWORD=android
+RELEASE_KEY_ALIAS=androiddebugkey
+RELEASE_KEY_PASSWORD=android
+
+# AndroidX / Gradle
+android.buildFeatures.buildConfig=true
+android.compileSdkVersion=33
+android.enableJetifier=true
+android.overridePathCheck=true
+android.useAndroidX=true
+org.gradle.caching=true
+org.gradle.jvmargs=-Xmx2048m
+org.gradle.parallel=true
