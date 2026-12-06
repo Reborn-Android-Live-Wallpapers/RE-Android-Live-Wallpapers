@@ -1,0 +1,23 @@
+{
+  "banners": [
+    {
+      "image": "banner_20260805_1.png",
+      "link": "https://reborn-android-live-wallpapers.github.io/RE-Android-Live-Wallpapers-site/index.html",
+      "alt": "经典壁纸 · 焕新重生"
+    },
+    {
+      "image": "banner_20261011_1.png",
+      "link": "https://github.com/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers/releases/tag/nightly",
+      "alt": "公告：每日夜间构建已上线，独立包名可与正式版并存，到发布页的夜间预发行下载"
+    },
+    {
+      "image": "banner_20261003_1.png",
+      "alt": "公告：2027 年前不再添加新壁纸，仅接受已有问题反馈"
+    },
+    {
+      "image": "banner_20260805_2.png",
+      "link": "https://reborn-android-live-wallpapers.github.io/RE-Android-Live-Wallpapers-site/index_Holo.html",
+      "alt": "PC 版现已上线 Wallpaper Engine"
+    }
+  ]
+}
