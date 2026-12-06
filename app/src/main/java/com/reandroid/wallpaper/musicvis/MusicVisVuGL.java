@@ -1,12 +1,12 @@
 package com.reandroid.wallpaper.musicvis;
 
-import com.reandroid.utils.GLTextureUtils;
 import android.content.Context;
 import android.opengl.GLES30;
 import android.opengl.Matrix;
 
-import com.reandroid.utils.AssetLoader;
 import com.reandroid.gles.GLESScene;
+import com.reandroid.utils.AssetLoader;
+import com.reandroid.utils.GLTextureUtils;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -64,7 +64,9 @@ public class MusicVisVuGL extends GLESScene {
     @Override
     public void resize(int width, int height) {
         super.resize(width, height);
-        mScene.updateProjection();
+        // 只重算投影不够：场景自己还拿着创建时的宽高，转屏后长宽比是旧的，
+        // 画面会被按旧方向拉伸。与 VK 委托一样，先同步尺寸。
+        mScene.resize(width, height);
     }
 
     @Override
@@ -98,7 +100,17 @@ public class MusicVisVuGL extends GLESScene {
         drawQuad(peakTex, 140f, 70f, -1f, 196f, 128f, -1f);
 
         // needle (rotation around 44,217 from top-left)
-        setModelMatrix(0f, -147f * 0.0041f, 0f, mScene.mAngle - 90f, 0f, 0f, 1f, 0.0041f, 0.0041f, 0.0041f);
+        setModelMatrix(
+                0f,
+                -147f * 0.0041f,
+                0f,
+                mScene.mAngle - 90f,
+                0f,
+                0f,
+                1f,
+                0.0041f,
+                0.0041f,
+                0.0041f);
         drawQuad(mTexNeedle, -44f, -102f + 57f, 0f, 44f, 160f + 57f, 0f);
 
         // restore
@@ -122,21 +134,39 @@ public class MusicVisVuGL extends GLESScene {
 
         mQuadUvs = AssetLoader.readFloatArray(mContext, "musicvis/data/musicvis_quad_uv.csv");
 
-        mPosBuffer = ByteBuffer.allocateDirect(12 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        mTexBuffer = ByteBuffer.allocateDirect(mQuadUvs.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        mPosBuffer =
+                ByteBuffer.allocateDirect(12 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        mTexBuffer = ByteBuffer.allocateDirect(mQuadUvs.length * 4)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer();
 
-        mTexBackground = GLTextureUtils.loadTextureFromAsset(mContext, "musicvis/drawable/musicvis_vu_background.png");
-        mTexFrame = GLTextureUtils.loadTextureFromAsset(mContext, "musicvis/drawable/musicvis_vu_frame.png");
-        mTexNeedle = GLTextureUtils.loadTextureFromAsset(mContext, "musicvis/drawable/musicvis_vu_needle.png");
-        mTexPeakOn = GLTextureUtils.loadTextureFromAsset(mContext, "musicvis/drawable/musicvis_vu_peak_on.png");
-        mTexPeakOff = GLTextureUtils.loadTextureFromAsset(mContext, "musicvis/drawable/musicvis_vu_peak_off.png");
-        mTexBlack = GLTextureUtils.loadTextureFromAsset(mContext, "musicvis/drawable/musicvis_black.png");
+        mTexBackground = GLTextureUtils.loadTextureFromAsset(
+                mContext, "musicvis/drawable/musicvis_vu_background.png");
+        mTexFrame = GLTextureUtils.loadTextureFromAsset(
+                mContext, "musicvis/drawable/musicvis_vu_frame.png");
+        mTexNeedle = GLTextureUtils.loadTextureFromAsset(
+                mContext, "musicvis/drawable/musicvis_vu_needle.png");
+        mTexPeakOn = GLTextureUtils.loadTextureFromAsset(
+                mContext, "musicvis/drawable/musicvis_vu_peak_on.png");
+        mTexPeakOff = GLTextureUtils.loadTextureFromAsset(
+                mContext, "musicvis/drawable/musicvis_vu_peak_off.png");
+        mTexBlack = GLTextureUtils.loadTextureFromAsset(
+                mContext, "musicvis/drawable/musicvis_black.png");
 
         mScene.updateProjection();
     }
 
-    private void setModelMatrix(float tx, float ty, float tz, float angle, float rx, float ry, float rz,
-                                float sx, float sy, float sz) {
+    private void setModelMatrix(
+            float tx,
+            float ty,
+            float tz,
+            float angle,
+            float rx,
+            float ry,
+            float rz,
+            float sx,
+            float sy,
+            float sz) {
         Matrix.setIdentityM(mModel, 0);
         Matrix.translateM(mModel, 0, tx, ty, tz);
         if (angle != 0f) {
@@ -150,16 +180,33 @@ public class MusicVisVuGL extends GLESScene {
         drawQuadInternal(texId, x1, y1, z1, x2, y2, z2, true);
     }
 
-    private void drawQuadNoTex(int texId, float x1, float y1, float z1, float x2, float y2, float z2) {
+    private void drawQuadNoTex(
+            int texId, float x1, float y1, float z1, float x2, float y2, float z2) {
         drawQuadInternal(texId, x1, y1, z1, x2, y2, z2, false);
     }
 
-    private void drawQuadInternal(int texId, float x1, float y1, float z1, float x2, float y2, float z2, boolean texCoords) {
+    private void drawQuadInternal(
+            int texId,
+            float x1,
+            float y1,
+            float z1,
+            float x2,
+            float y2,
+            float z2,
+            boolean texCoords) {
         float[] positions = mQuadPositions;
-        positions[0] = x1; positions[1] = y1; positions[2] = z1;
-        positions[3] = x2; positions[4] = y1; positions[5] = z1;
-        positions[6] = x1; positions[7] = y2; positions[8] = z2;
-        positions[9] = x2; positions[10] = y2; positions[11] = z2;
+        positions[0] = x1;
+        positions[1] = y1;
+        positions[2] = z1;
+        positions[3] = x2;
+        positions[4] = y1;
+        positions[5] = z1;
+        positions[6] = x1;
+        positions[7] = y2;
+        positions[8] = z2;
+        positions[9] = x2;
+        positions[10] = y2;
+        positions[11] = z2;
         float[] uvs = mQuadUvs;
         mPosBuffer.position(0);
         mPosBuffer.put(positions).position(0);
@@ -184,6 +231,4 @@ public class MusicVisVuGL extends GLESScene {
         GLES30.glDisableVertexAttribArray(mPosLoc);
         GLES30.glDisableVertexAttribArray(mTexLoc);
     }
-
-
 }

@@ -117,6 +117,13 @@ public final class VuScene extends AudioVisBase {
 
     // ---- projection ----
 
+    /** 屏幕尺寸变化（转屏、分屏）后同步场景尺寸并重算投影。 */
+    void resize(int width, int height) {
+        mWidth = width;
+        mHeight = height;
+        updateProjection();
+    }
+
     void updateProjection() {
         float aspect;
         if (mWidth > mHeight) {
