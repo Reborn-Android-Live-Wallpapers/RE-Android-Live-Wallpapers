@@ -421,7 +421,10 @@ final class GrassScene {
 
         mDayNightSystem.updateAccurateWeights(nowMs);
         float[] accurate = mDayNightSystem.getAccurateWeights();
-        mSky.brightness = clamp(accurate[3] + 0.6f * (accurate[1] + accurate[2]), 0.0f, 1.0f);
+        // 草叶明度只读同一组 sky weights：
+        // 清晨权重满时 100%，黄昏权重满时 50%，白天 100%，夜里 0%。
+        // 黄昏后半段再从 50% 落到 0；天空色带仍然使用全部权重。
+        mSky.brightness = clamp(accurate[3] + accurate[1] + 0.5f * accurate[2], 0.0f, 1.0f);
         mSky.isNight = mDayNightSystem.getLastSunAltitude() < 0.0;
 
         // Compute moon data once, reuse for sun/moon/eclipse rendering
