@@ -884,14 +884,14 @@ final class GrassScene {
                 ? p.getBoolean(WallpaperSettings.KEY_GRASS_NIGHT_DESATURATE, false)
                 : WallpaperSettings.isGrassNightDesaturateEnabled(false);
         boolean newSunEnabled = p != null
-                ? p.getBoolean(WallpaperSettings.KEY_GRASS_SUN, true)
-                : WallpaperSettings.isSunEnabled(true);
+                ? p.getBoolean(WallpaperSettings.KEY_GRASS_SUN, false)
+                : WallpaperSettings.isSunEnabled(false);
         boolean newMoonEnabled = p != null
-                ? p.getBoolean(WallpaperSettings.KEY_GRASS_MOON, true)
-                : WallpaperSettings.isMoonEnabled(true);
+                ? p.getBoolean(WallpaperSettings.KEY_GRASS_MOON, false)
+                : WallpaperSettings.isMoonEnabled(false);
         boolean newProceduralSun = p != null
-                ? p.getBoolean(WallpaperSettings.KEY_GRASS_PROCEDURAL_SUN, true)
-                : WallpaperSettings.isProceduralSunEnabled(true);
+                ? p.getBoolean(WallpaperSettings.KEY_GRASS_PROCEDURAL_SUN, false)
+                : WallpaperSettings.isProceduralSunEnabled(false);
         boolean newGrassLight = p != null
                 ? p.getBoolean(WallpaperSettings.KEY_GRASS_LIGHT, false)
                 : WallpaperSettings.isGrassLightEnabled(false);
