@@ -30,6 +30,7 @@ import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.preference.PreferenceManager;
 
 import com.reandroid.utils.DebugExporter;
+import com.reandroid.wallpaper.BuildConfig;
 import com.reandroid.wallpaper.R;
 import com.reandroid.weather.WeatherCondition;
 import com.reandroid.weather.WeatherManager;
@@ -61,6 +62,13 @@ public class SettingsToolbarHelper {
     /** 挂接天气按钮与天气管理器；在 onCreate 中调用一次。 */
     public void setup() {
         weatherButton = mActivity.findViewById(R.id.toolbar_weather_button);
+        // 没有天气系统的包体不显示天气入口，也不启动天气管理器。
+        if (!BuildConfig.HAS_WEATHER) {
+            if (weatherButton != null) {
+                weatherButton.setVisibility(ImageButton.GONE);
+            }
+            return;
+        }
         if (weatherButton != null) {
             weatherButton.setOnClickListener(v -> showWeatherPopupMenu());
             weatherButton.setOnLongClickListener(v -> {
@@ -141,7 +149,8 @@ public class SettingsToolbarHelper {
         if (weatherButton == null) {
             return;
         }
-        weatherButton.setVisibility(ImageButton.VISIBLE);
+        weatherButton.setVisibility(
+                BuildConfig.HAS_WEATHER ? ImageButton.VISIBLE : ImageButton.GONE);
     }
 
     private void updateWeatherMenuIcon() {

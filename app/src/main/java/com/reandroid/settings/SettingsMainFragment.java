@@ -46,6 +46,9 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
     private static final int GRID_EDGE_SPACING_DP = 8;
     private static final int GRID_MIDDLE_SPACING_DP = 8;
 
+    /** 单壁纸包只会找到一个条目；自动跳转只做一次。 */
+    private boolean mAutoOpenedSingle;
+
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.prefs_settings, rootKey);
@@ -142,6 +145,8 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
 
     private void addDynamicEntries(PreferenceScreen screen) {
         AssetManager am = requireContext().getAssets();
+        int wallpaperCount = 0;
+        String singlePluginDir = null;
         try {
             String[] dirs = am.list("");
             if (dirs == null) return;
@@ -167,6 +172,11 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
                 // debug 版例外：开发时经常需要打开还没做完的壁纸来验证。
                 if (hidden && !BuildConfig.DEBUG) continue;
 
+                wallpaperCount++;
+                if (wallpaperCount == 1 && pluginClass != null && !useLegacySettings) {
+                    singlePluginDir = dir;
+                }
+
                 // 名字来自这个壁纸自己的 assets（language/<locale>.json 的 title），
                 // 不再是 info.json 里的 @string/ 引用 —— 见 PluginResources.resolveLabel
                 String title = PluginResources.resolveLabel(requireContext(), dir, json);
@@ -187,6 +197,17 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
                     entry.setFragment(fragmentClass);
                 }
                 screen.addPreference(entry);
+            }
+            /*
+             * 单壁纸包：主界面只有一个条目时直接进入它的预览/设置页。
+             * debug、全量和分组包都会命中多个壁纸，不会触发。
+             */
+            if (!mAutoOpenedSingle && wallpaperCount == 1 && singlePluginDir != null) {
+                mAutoOpenedSingle = true;
+                Intent intent = new Intent(requireContext(), PluginSettingsActivity.class);
+                intent.putExtra(PluginSettingsActivity.EXTRA_PLUGIN_ID, singlePluginDir);
+                startActivity(intent);
+                requireActivity().finish();
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to build wallpaper list", e);

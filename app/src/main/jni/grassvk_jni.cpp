@@ -3259,7 +3259,11 @@ static const JNINativeMethod kMethods[] = {
 
 bool registerGrassVk(JNIEnv* env) {
     jclass cls = env->FindClass("com/reandroid/wallpaper/grass/GrassVKNative");
-    if (cls == nullptr) return false;
+    if (cls == nullptr) {
+        // 分组/单壁纸包会裁掉其它壁纸的 JNI 类；缺类是正常情况，不能因此让整个库加载失败。
+        env->ExceptionClear();
+        return true;
+    }
     const int count = sizeof(kMethods) / sizeof(kMethods[0]);
     return env->RegisterNatives(cls, kMethods, count) == JNI_OK;
 }

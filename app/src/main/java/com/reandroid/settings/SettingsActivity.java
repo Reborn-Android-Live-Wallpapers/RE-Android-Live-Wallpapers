@@ -59,7 +59,11 @@ public class SettingsActivity extends AppCompatActivity
             /*
              * 每次启动静默查一次。夜间包里查的是**夜间通道**：正式通道指向的是另一个包
              * （applicationId 带 .nightly），弹出来也装不上，只会凭空多出一个应用。
+             * 来源分组的独立应用没有自己的发布清单，查到的会是全量包 —— 也装不上。
              */
+            if (BuildConfig.IS_GROUP_APP) {
+                return;
+            }
             if (BuildConfig.IS_NIGHTLY) {
                 UpdateHelper.checkAndShowNightly(this, true);
             } else {

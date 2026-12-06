@@ -53,7 +53,7 @@
         android:maxSdkVersion="28" />
 
     <application
-        android:label="@string/wallpapers"
+        android:label="${appLabel}"
         android:icon="@drawable/ic_launcher_wallpaper">
 
         <provider
@@ -107,39 +107,12 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false" />
 
-        <!-- Standalone Polar Clock settings -->
-        <activity
-            android:label="@string/clock_settings"
-            android:name="com.reandroid.wallpaper.polarclock.PolarClockSettings"
-            android:theme="@style/Theme.WallpaperSettings"
-            android:exported="true"
-            android:enabled="@bool/config_enable_polar_clock_wallpaper">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-            </intent-filter>
-        </activity>
 
-        <!-- Test activities (launchable via adb) -->
-        <activity android:exported="true" android:label="Grass" android:name="com.reandroid.wallpaper.grass.Grass" android:theme="@android:style/Theme.NoTitleBar" android:enabled="@bool/config_enable_grass_wallpaper">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.TEST" /></intent-filter>
-        </activity>
-        <activity android:exported="true" android:label="Aurora" android:name="com.reandroid.wallpaper.aurora1.Aurora1" android:theme="@android:style/Theme.NoTitleBar" android:enabled="@bool/config_enable_aurora1_wallpaper">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.TEST" /></intent-filter>
-        </activity>
-        <activity android:exported="true" android:label="Aurora 2" android:name="com.reandroid.wallpaper.aurora2.Aurora2" android:theme="@android:style/Theme.NoTitleBar" android:enabled="@bool/config_enable_aurora2_wallpaper">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.TEST" /></intent-filter>
-        </activity>
-        <activity android:exported="true" android:label="Galaxy" android:name="com.reandroid.wallpaper.galaxy.Galaxy" android:theme="@android:style/Theme.NoTitleBar" android:enabled="@bool/config_enable_galaxy_wallpaper">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.TEST" /></intent-filter>
-        </activity>
-        <activity android:exported="true" android:label="Water Leaves" android:name="com.reandroid.wallpaper.fall.Fall" android:theme="@android:style/Theme.NoTitleBar" android:enabled="@bool/config_enable_fall_wallpaper">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.TEST" /></intent-filter>
-        </activity>
         <!-- === Single wallpaper service (plugin architecture) === -->
         <service
             android:name="com.reandroid.plugin.ProxyWallpaperService"
             android:exported="true"
-            android:label="@string/wallpapers"
+            android:label="${appLabel}"
             android:permission="android.permission.BIND_WALLPAPER"
             android:enabled="true">
             <intent-filter>

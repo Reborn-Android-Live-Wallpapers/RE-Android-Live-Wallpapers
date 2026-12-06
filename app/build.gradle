@@ -6,6 +6,51 @@ import java.math.RoundingMode
 import java.util.TimeZone
 import org.apache.tools.ant.taskdefs.condition.Os
 import java.util.Properties
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+
+/**
+ * 按变体挑选 assets：全量变体默认全收；来源分组只收本组的目录。
+ * 输出目录交给 AGP 的 variant API 注册，打包前自动运行。
+ */
+abstract class SyncSelectedAssets extends DefaultTask {
+    File sourceDir
+    List<String> includes = []
+    List<String> excludes = []
+
+    @InputDirectory
+    File getSourceDir() { sourceDir }
+
+    /** 空集合表示全收。 */
+    @Input
+    List<String> getIncludes() { includes }
+
+    @Input
+    List<String> getExcludes() { excludes }
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void sync() {
+        File out = outputDir.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        def all = (sourceDir.listFiles() ?: []).findAll { it.isDirectory() }*.name
+        def excludedTop = excludes as Set
+        def selected = includes.isEmpty() ? all : includes
+        selected.findAll { !excludedTop.contains(it) }.each { name ->
+            project.copy {
+                from(new File(sourceDir, name))
+                into(new File(out, name))
+            }
+        }
+    }
+}
 
 def versionPropsFile = rootProject.file('gradle.properties')
 def versionProps = new Properties()
@@ -21,22 +66,20 @@ def releaseRequested = requestedTasks.any { it.contains('release') }
 def isNightlyBuildRequested = requestedTasks.any { it.contains('nightly') } && !releaseRequested
 
 /**
- * 开发向的构建（debug / nightly）：保留隐藏壁纸、版本名带构建时间戳。
+ * 开发向的构建（debug / nightly）：版本名带构建时间戳。
  *
- * <p>看的是**命令行任务名**而不是变体 —— 因为 `ignoreAssetsPattern` 只能全局设（见下），
- * 没法按变体分别决定。代价是 `./gradlew assemble`、`build` 这类不带 debug/release 字样的
- * 调用会被当成正式包；这是有意的，失败方向安全：宁可少两张开发壁纸，也不能让隐藏素材漏进正式包。
+ * <p>看的是**命令行任务名**而不是变体；`./gradlew assemble`、`build` 这类不带
+ * debug/release 字样的调用会被当成正式包（失败方向安全）。
  */
 def isDevBuildRequested = (isNightlyBuildRequested || requestedTasks.any { it.contains('debug') }) &&
         !releaseRequested
 
 /**
- * 隐藏壁纸（assets/<id>/info.json 里 "hidden": true）不编入正式发布包。
+ * 隐藏壁纸（assets/<id>/info.json 里 "hidden": true）不编入发布包：
+ * 全量包只在 debug / nightly 保留，release 过滤；来源分组包一律不带。
+ * 即使某个隐藏壁纸列在分组清单里（water / plant3d），也会在这里被排除。
  *
- * 列表从 info.json 自动推导，不写死名字 —— 以后再把某个壁纸标记为隐藏，
- * 不需要改构建脚本，它就会自动从正式包里消失。
- *
- * debug 构建仍然保留，方便继续开发这些壁纸。
+ * 列表从 info.json 自动推导，不写死名字。
  */
 def hiddenAssetDirs = []
 file('src/main/assets').listFiles()?.each { dir ->
@@ -50,6 +93,107 @@ file('src/main/assets').listFiles()?.each { dir ->
     } catch (Exception ignored) {
         // 解析失败就当它不是隐藏壁纸，不因为一个坏 json 影响构建
     }
+}
+
+def groupAssetDirs = [
+        basic    : ['fall', 'galaxy', 'grass', 'nexus', 'polarclock', 'walkaround', 'water'],
+        mtk      : ['bokeh', 'fireworks', 'grass', 'plant3d', 'wildworld'],
+        musicvis : ['musicvis', 'vis1', 'vis2', 'vis3', 'vis4', 'vis5', 'vis6'],
+        samsung  : ['aurora1', 'aurora2', 'bluesea', 'deepsea', 'dandelion', 'luminousdots',
+                    'microbes', 'ocean', 'oceanwaves', 'weatherwallpapers', 'windmill'],
+]
+def groupByWallpaper = [:]
+groupAssetDirs.each { group, ids -> ids.each { id -> groupByWallpaper[id] = group } }
+
+/** 单个壁纸包除了自己的目录，还要带上的共享 assets。 */
+def sharedAssetsForWallpaper = { String id ->
+    def extra = []
+    if (id.startsWith('vis')) extra << 'musicvis'
+    if (id == 'ocean' || id == 'windmill') extra << 'weatherwallpapers'
+    extra
+}
+
+def wallpaperTitle = { File dir ->
+    def lang = new File(dir, 'language/default.json')
+    if (!lang.exists()) return dir.name
+    try {
+        return new groovy.json.JsonSlurper().parseText(lang.text).title ?: dir.name
+    } catch (Exception ignored) {
+        return dir.name
+    }
+}
+
+/** 可见壁纸：用来生成单壁纸安装包（隐藏壁纸不生成）。 */
+def visibleWallpapers = []
+file('src/main/assets').listFiles()?.sort { it.name }?.each { dir ->
+    if (!dir.isDirectory()) return
+    def info = new File(dir, 'info.json')
+    if (!info.exists()) return
+    def json
+    try {
+        json = new groovy.json.JsonSlurper().parseText(info.text)
+    } catch (Exception ignored) {
+        return
+    }
+    if (json.hidden == true) return
+    visibleWallpapers << [id: dir.name, title: wallpaperTitle(dir), group: groupByWallpaper[dir.name]]
+}
+
+/** 分组实际打进去的壁纸（隐藏壁纸已在 assets 生成时排除）。 */
+def effectiveGroupIds = { String group ->
+    groupAssetDirs[group].findAll { !hiddenAssetDirs.contains(it) }
+}
+
+/** 一个壁纸通过反射加载的类名。 */
+def reflectiveClassesFor = { String id ->
+    def info = file("src/main/assets/${id}/info.json")
+    if (!info.exists()) return []
+    def json
+    try {
+        json = new groovy.json.JsonSlurper().parseText(info.text)
+    } catch (Exception ignored) {
+        return []
+    }
+    return ['plugin', 'previewClass', 'pluginVk', 'fragment']
+            .collect { json[it] as String }
+            .findAll { it != null && !it.isEmpty() }
+}
+
+/** 为变体生成只保留选中壁纸反射类的 R8 规则。 */
+def nativeClassesFor = { String id ->
+    def info = file("src/main/assets/${id}/info.json")
+    if (!info.exists()) return []
+    def json
+    try {
+        json = new groovy.json.JsonSlurper().parseText(info.text)
+    } catch (Exception ignored) {
+        return []
+    }
+    def pluginClass = json['plugin'] as String
+    if (!pluginClass) return []
+    def pkg = pluginClass.substring(0, pluginClass.lastIndexOf('.'))
+    def dir = file('src/main/java/' + pkg.replace('.', '/'))
+    def out = []
+    if (dir.isDirectory()) {
+        dir.eachFileRecurse { f ->
+            if (f.name.endsWith('VKNative.java')) {
+                def rel = f.absolutePath.substring(file('src/main/java').absolutePath.length() + 1)
+                out << rel.replaceAll(/\.java$/, '').replace(File.separatorChar, '.' as char)
+            }
+        }
+    }
+    return out
+}
+
+def variantRulesFor = { String name, Collection<String> ids ->
+    def classes = ids.collectMany { id -> reflectiveClassesFor(id) + nativeClassesFor(id) }.unique()
+    def f = file("$buildDir/generated/proguard/${name}.pro")
+    f.parentFile.mkdirs()
+    def text = new StringBuilder()
+    text.append("# Generated: keep only the reflectively loaded classes for this variant.\n")
+    classes.each { c -> text.append("-keep class ${c} { *; }\n") }
+    f.text = text.toString()
+    return f
 }
 
 // 同时请求开发包与 release 时（例如 `./gradlew assemble`）只能二选一，
@@ -108,22 +252,15 @@ android {
         main {
             jniLibs.srcDirs = ['src/main/jniLibs']
             shaders.srcDirs = ['src/main/shaders']
+            // assets 由下面的 variant API 按来源分组生成；main 不再直接打包全量 assets。
+            assets.srcDirs = []
         }
-    }
-
-    androidResources {
-        /*
-         * 为什么用全局设置而不是按变体：AGP 8.7 的 Variant.androidResources
-         * 没有暴露 ignoreAssetsPattern（实测报 MissingPropertyException），只能全局设。
-         *
-         * 判定取"开发向构建（debug / nightly）才保留"，其余一律过滤 —— 失败方向要安全：
-         * 万一判断错，宁可开发包少两个开发用壁纸，也不能让隐藏素材漏进正式包。
-         *
-         * <default> 是 AAPT 的占位符（内置默认忽略规则），后面直接写目录名即为"忽略"。
-         */
-        ignoreAssetsPattern = (isDevBuildRequested || hiddenAssetDirs.isEmpty())
-                ? '<default>'
-                : ('<default>:' + hiddenAssetDirs.join(':'))
+        // 单壁纸包沿用所属分组的权限裁剪；不在任何分组里的壁纸使用 main 的完整权限。
+        visibleWallpapers.each { w ->
+            if (w.group != null) {
+                maybeCreate(w.id).manifest.srcFile "src/${w.group}/AndroidManifest.xml"
+            }
+        }
     }
 
     defaultConfig {
@@ -147,13 +284,17 @@ android {
          */
         buildConfigField "long", "BUILD_TIME_MS", "${System.currentTimeMillis()}L"
         buildConfigField "boolean", "IS_NIGHTLY", "false"
+        buildConfigField "boolean", "IS_GROUP_APP", "false"
+        buildConfigField "boolean", "HAS_WEATHER", "true"
+
+        // 应用名由 manifest 占位符提供：全量包走本地化字符串，分组包用各自的固定名字。
+        manifestPlaceholders = [appLabel: "@string/wallpapers"]
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
-
     lint {
         // arrays in locale-specific folders (zh-rCN, ja, ko, etc.) override base values
         // without a corresponding base declaration — these are intentional translations,
@@ -215,11 +356,108 @@ android {
             signingConfig signingConfigs.debug
             buildConfigField "boolean", "IS_NIGHTLY", "true"
         }
+        /*
+         * 来源分组的独立安装包。和 nightly 一样是独立 buildType，因此
+         * assembleDebug / assembleRelease 仍然只产出全量包；分组包用
+         * :app:assembleBasic 这类任务单独构建。各自只打包本组 assets。
+         */
+        basic {
+            initWith release
+            applicationIdSuffix ".basic"
+            signingConfig signingConfigs.release
+            buildConfigField "boolean", "IS_GROUP_APP", "true"
+            manifestPlaceholders = [appLabel: "Reborn Basic Live Wallpaper"]
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro',
+                    variantRulesFor('basic', effectiveGroupIds('basic'))
+        }
+        mtk {
+            initWith release
+            applicationIdSuffix ".mtk"
+            signingConfig signingConfigs.release
+            buildConfigField "boolean", "IS_GROUP_APP", "true"
+            manifestPlaceholders = [appLabel: "Reborn MTK Live Wallpaper"]
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro',
+                    variantRulesFor('mtk', effectiveGroupIds('mtk'))
+        }
+        musicvis {
+            initWith release
+            applicationIdSuffix ".musicvis"
+            signingConfig signingConfigs.release
+            buildConfigField "boolean", "IS_GROUP_APP", "true"
+            buildConfigField "boolean", "HAS_WEATHER", "false"
+            manifestPlaceholders = [appLabel: "Reborn MusicVisualization Live Wallpaper"]
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro',
+                    variantRulesFor('musicvis', effectiveGroupIds('musicvis'))
+        }
+        samsung {
+            initWith release
+            applicationIdSuffix ".samsung"
+            signingConfig signingConfigs.release
+            buildConfigField "boolean", "IS_GROUP_APP", "true"
+            manifestPlaceholders = [appLabel: "Reborn Samsung Live Wallpaper"]
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro',
+                    variantRulesFor('samsung', effectiveGroupIds('samsung'))
+        }
+        /*
+         * 单壁纸安装包：每个可见壁纸一个独立 buildType，只打这个壁纸的 assets。
+         * 和分组包一样不进入 assembleDebug / assembleRelease；用 :app:assemble<id> 单独构建。
+         */
+        def reservedBuildTypes = ['debug', 'release', 'nightly', 'basic', 'mtk', 'musicvis', 'samsung']
+        visibleWallpapers.each { w ->
+            if (reservedBuildTypes.contains(w.id)) return
+            create(w.id) {
+                initWith release
+                applicationIdSuffix ".${w.id}"
+                signingConfig signingConfigs.release
+                buildConfigField "boolean", "IS_GROUP_APP", "true"
+                buildConfigField "boolean", "HAS_WEATHER",
+                        "${['grass', 'ocean', 'windmill'].contains(w.id)}"
+                manifestPlaceholders = [appLabel: "${w.title} Live Wallpaper"]
+                minifyEnabled true
+                shrinkResources false
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                        'proguard-rules.pro',
+                        variantRulesFor(w.id, [w.id])
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def buildType = variant.buildType
+        def groupAssets = groupAssetDirs[buildType]
+        def single = visibleWallpapers.find { it.id == buildType }
+        def isGroup = groupAssets != null
+        def isSingle = single != null
+        def included = isGroup
+                ? groupAssets
+                : (isSingle ? [single.id] + sharedAssetsForWallpaper(single.id) : [])
+        // 隐藏壁纸：全量包只在 release 过滤；分组包和单壁纸包都不带其它隐藏壁纸。
+        def excluded = (isGroup || buildType == 'release') ? hiddenAssetDirs : []
+        def task = tasks.register("sync${variant.name.capitalize()}Assets", SyncSelectedAssets) {
+            sourceDir = file('src/main/assets')
+            includes = included
+            excludes = excluded
+            outputDir.set(layout.buildDirectory.dir("generated/assets/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, { it.outputDir })
     }
 }
 
 def ndkBuildExecutable = new File(android.ndkDirectory, Os.isFamily(Os.FAMILY_WINDOWS) ? 'ndk-build.cmd' : 'ndk-build')
-
 tasks.register('buildVulkanNative', Exec) {
     workingDir file('src/main/jni')
     commandLine ndkBuildExecutable.absolutePath,

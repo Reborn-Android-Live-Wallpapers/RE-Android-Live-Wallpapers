@@ -92,12 +92,20 @@ public class AboutFragment extends PreferenceFragmentCompat {
         // 检查更新
         Preference checkUpdate = findPreference("about_check_update");
         if (checkUpdate != null) {
-            checkUpdate.setSummary(
-                    getString(R.string.app_version_summary, BuildConfig.VERSION_NAME));
-            checkUpdate.setOnPreferenceClickListener(pref -> {
-                UpdateHelper.checkAndShow(this);
-                return true;
-            });
+            if (BuildConfig.IS_GROUP_APP) {
+                // 分组应用没有自己的发布清单，查到的全量包装不上，不展示入口。
+                PreferenceScreen screen = getPreferenceScreen();
+                if (screen != null) {
+                    screen.removePreference(checkUpdate);
+                }
+            } else {
+                checkUpdate.setSummary(
+                        getString(R.string.app_version_summary, BuildConfig.VERSION_NAME));
+                checkUpdate.setOnPreferenceClickListener(pref -> {
+                    UpdateHelper.checkAndShow(this);
+                    return true;
+                });
+            }
         }
         loadContributors();
         setupNightlyUpdate();
