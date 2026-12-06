@@ -458,7 +458,7 @@ final class FallScene {
     /**
      * 屏幕 UV 上的位置（0,0 = 左下）。
      *
-     * <p>放在上方是因为色场的浅色端在屏幕顶部 —— 见 {@code pond_sky_fields.txt}
+     * <p>放在上方是因为色场的浅色端在屏幕顶部 —— 见 {@code pond_sky_*.csv}
      * 里每条色带的走向。摆低会和天空的明暗对不上，读起来像"光在水里"。
      */
     static final float EMITTER_X = 0.45f;

@@ -34,13 +34,12 @@ import com.reandroid.gles.GLESWallpaper;
 import com.reandroid.gles.GlowRenderer;
 import com.reandroid.utils.AssetLoader;
 import com.reandroid.utils.MathUtils;
+import com.reandroid.utils.SkyField;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Grass 壁纸渲染层（OpenGL ES 2.0），所有状态委托 GrassScene 管理。
@@ -259,7 +258,7 @@ public class GrassGL extends GLESScene {
     private int[][] mSkyFieldSunrise;
     private int[][] mSkyFieldSunset;
     private int[][] mSkyFieldDay;
-    // Sky fields moved to res/raw/grass_sky_fields.txt and loaded at runtime.
+    // 天空色场每段一个 CSV，见 grass/data/grass_sky_*.csv。
 
     // ---- Constructor ----
 
@@ -770,54 +769,14 @@ public class GrassGL extends GLESScene {
                 && mSkyFieldDay != null) {
             return;
         }
-        String text = AssetLoader.readText(mContext, "grass/data/grass_sky_fields.txt");
-        mSkyFieldNight = parseSkyFieldSection(text, "SKY_FIELD_NIGHT");
-        mSkyFieldSunrise = parseSkyFieldSection(text, "SKY_FIELD_SUNRISE");
-        mSkyFieldSunset = parseSkyFieldSection(text, "SKY_FIELD_SUNSET");
-        mSkyFieldDay = parseSkyFieldSection(text, "SKY_FIELD_DAY");
+        mSkyFieldNight = loadSkyField("grass/data/grass_sky_night.csv");
+        mSkyFieldSunrise = loadSkyField("grass/data/grass_sky_sunrise.csv");
+        mSkyFieldSunset = loadSkyField("grass/data/grass_sky_sunset.csv");
+        mSkyFieldDay = loadSkyField("grass/data/grass_sky_day.csv");
     }
 
-    private int[][] parseSkyFieldSection(String allText, String sectionName) {
-        if (allText == null) return null;
-        String marker = "[" + sectionName + "]";
-        int start = allText.indexOf(marker);
-        if (start < 0) return null;
-        int bodyStart = start + marker.length();
-        int next = allText.indexOf("[", bodyStart);
-        String body = (next > bodyStart)
-                ? allText.substring(bodyStart, next)
-                : allText.substring(bodyStart);
-
-        List<int[]> cols = new ArrayList<>();
-        int depth = 0;
-        int rowStart = -1;
-        for (int i = 0; i < body.length(); i++) {
-            char ch = body.charAt(i);
-            if (ch == '{') {
-                depth++;
-                if (depth == 2) {
-                    rowStart = i + 1;
-                }
-            } else if (ch == '}') {
-                if (depth == 2 && rowStart >= 0) {
-                    String row = body.substring(rowStart, i).trim();
-                    if (!row.isEmpty() && row.contains("0x")) {
-                        String[] parts = row.split(",");
-                        int[] values = new int[parts.length];
-                        for (int p = 0; p < parts.length; p++) {
-                            String token = parts[p].trim();
-                            long parsed = Long.decode(token);
-                            values[p] = (int) parsed;
-                        }
-                        cols.add(values);
-                    }
-                    rowStart = -1;
-                }
-                depth--;
-            }
-        }
-        if (cols.isEmpty()) return null;
-        return cols.toArray(new int[0][]);
+    private int[][] loadSkyField(String path) {
+        return SkyField.parseCsv(AssetLoader.readText(mContext, path));
     }
 
     private void loadMoonTextures() {

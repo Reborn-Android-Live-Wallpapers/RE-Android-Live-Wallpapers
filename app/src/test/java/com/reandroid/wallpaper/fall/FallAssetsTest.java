@@ -17,10 +17,10 @@ import java.util.regex.Pattern;
 /**
  * 资源文件与着色器的对表。
  *
- * <p>为什么要测一份**数据文件**：{@code pond_sky_fields.txt} 由手工写的 64 个十六进制
- * 色值组成，揉进一行六百多字符。少写一个色值、多写一个逗号，
- * {@link SkyField#parseSection} 都不会报错 —— 要么整段返回 null（水面退回占位色），
- * 要么整条渐变悄悄错位。这些都是要到真机上肉眼才看得出来的事，所以在单测里钉住。
+ * <p>为什么要测一份**数据文件**：{@code pond_sky_*.csv} 每条渐变由 64 个十六进制
+ * 色值组成。少写一个色值、多写一个逗号，{@link SkyField#parseCsv} 都不会报错 ——
+ * 要么整段返回 null（水面退回占位色），要么整条渐变悄悄错位。
+ * 这些都是要到真机上肉眼才看得出来的事，所以在单测里钉住。
  *
  * <p>还要守**跨文件约定**：Java 侧按名字查 uniform，而 GL 对不存在的 uniform
  * 只是静默忽略（{@code glGetUniformLocation} 返回 -1，设值不报错）。
@@ -29,8 +29,12 @@ import java.util.regex.Pattern;
  */
 public class FallAssetsTest {
 
-    private static final File SKY_FIELDS =
-            new File("src/main/assets/fall/data/pond_sky_fields.txt");
+    private static final File[] SKY_FILES = {
+        new File("src/main/assets/fall/data/pond_sky_morning.csv"),
+        new File("src/main/assets/fall/data/pond_sky_day.csv"),
+        new File("src/main/assets/fall/data/pond_sky_dusk.csv"),
+        new File("src/main/assets/fall/data/pond_sky_night.csv"),
+    };
     private static final File WATER_FS =
             new File("src/main/assets/fall/shaders/GLES/fall_water_fs.glsl");
     private static final File LEAF_FS = new File("src/main/assets/fall/shaders/GLES/fall_fs.glsl");
@@ -48,7 +52,7 @@ public class FallAssetsTest {
             new File("src/main/java/com/reandroid/wallpaper/fall/FallGL.java");
 
     /**
-     * 四段色场。顺序与 {@code FallGL.SKY_SECTIONS} 一致 ——
+     * 四段色场的段名。文件顺序见 {@link #SKY_FILES} ——
      * 但这里的断言不依赖顺序，只要求四段都在。
      */
     private static final String[] SECTIONS = {
@@ -81,24 +85,22 @@ public class FallAssetsTest {
     }
 
     @Test
-    public void everySectionParses() throws IOException {
-        String text = read(SKY_FIELDS);
-        for (String section : SECTIONS) {
-            int[][] field = SkyField.parseSection(text, section);
-            assertNotNull("色场段解析不出来：" + section, field);
-            assertEquals(section + " 应当只有一行（纯竖直渐变）", 1, field.length);
-            assertEquals(section + " 的色值个数", ROWS, field[0].length);
+    public void everyFieldParses() throws IOException {
+        for (File file : SKY_FILES) {
+            int[][] field = SkyField.parseCsv(read(file));
+            assertNotNull("色场解析不出来：" + file.getName(), field);
+            assertEquals(file.getName() + " 应当只有一列（纯竖直渐变）", 1, field.length);
+            assertEquals(file.getName() + " 的色值个数", ROWS, field[0].length);
         }
     }
 
     @Test
     public void everyColorIsFullyOpaque() throws IOException {
-        String text = read(SKY_FIELDS);
-        for (String section : SECTIONS) {
-            int[] row = SkyField.parseSection(text, section)[0];
+        for (File file : SKY_FILES) {
+            int[] row = SkyField.parseCsv(read(file))[0];
             for (int i = 0; i < row.length; i++) {
                 int alpha = (row[i] >>> 24) & 0xFF;
-                assertEquals(section + " 第 " + i + " 个色值的 alpha", 0xFF, alpha);
+                assertEquals(file.getName() + " 第 " + i + " 个色值的 alpha", 0xFF, alpha);
             }
         }
     }
@@ -106,13 +108,12 @@ public class FallAssetsTest {
     /** 四条色带必须彼此不同 —— 复制粘贴时最容易留下一段没改的。 */
     @Test
     public void theFourRampsAreAllDifferent() throws IOException {
-        String text = read(SKY_FIELDS);
-        for (int i = 0; i < SECTIONS.length; i++) {
-            for (int j = i + 1; j < SECTIONS.length; j++) {
-                int[] a = SkyField.parseSection(text, SECTIONS[i])[0];
-                int[] b = SkyField.parseSection(text, SECTIONS[j])[0];
+        for (int i = 0; i < SKY_FILES.length; i++) {
+            for (int j = i + 1; j < SKY_FILES.length; j++) {
+                int[] a = SkyField.parseCsv(read(SKY_FILES[i]))[0];
+                int[] b = SkyField.parseCsv(read(SKY_FILES[j]))[0];
                 assertTrue(
-                        SECTIONS[i] + " 与 " + SECTIONS[j] + " 完全相同，八成是漏改了",
+                        SKY_FILES[i].getName() + " 与 " + SKY_FILES[j].getName() + " 完全相同，八成是漏改了",
                         !java.util.Arrays.equals(a, b));
             }
         }
@@ -121,10 +122,9 @@ public class FallAssetsTest {
     /** 每条渐变的两个端点要不一样：整条同色说明色值写重复了。 */
     @Test
     public void everyRampActuallyRamps() throws IOException {
-        String text = read(SKY_FIELDS);
-        for (String section : SECTIONS) {
-            int[] row = SkyField.parseSection(text, section)[0];
-            assertTrue(section + " 的首尾同色，不像一条渐变", row[0] != row[row.length - 1]);
+        for (File file : SKY_FILES) {
+            int[] row = SkyField.parseCsv(read(file))[0];
+            assertTrue(file.getName() + " 的首尾同色，不像一条渐变", row[0] != row[row.length - 1]);
         }
     }
 

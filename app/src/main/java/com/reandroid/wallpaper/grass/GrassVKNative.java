@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.view.Surface;
 
 import com.reandroid.utils.AssetLoader;
+import com.reandroid.utils.SkyField;
 
 final class GrassVKNative {
     static {
@@ -75,15 +76,12 @@ final class GrassVKNative {
     static native boolean nIsVulkanSupported();
 
     static void uploadSkyTextures(Context context, long handle) {
-        // 天空渐变与 GL 版同源：grass_sky_fields.txt 程序数据生成（无静态星星），
+        // 天空渐变与 GL 版同源：每段一个 CSV 程序数据生成（无静态星星），
         // 日食背景保留 jpg 贴图（GL 版同样使用该文件）。
-        String text = AssetLoader.readText(context, "grass/data/grass_sky_fields.txt");
-        if (text != null) {
-            uploadSkyField(context, handle, 0, text, "SKY_FIELD_NIGHT");
-            uploadSkyField(context, handle, 1, text, "SKY_FIELD_SUNRISE");
-            uploadSkyField(context, handle, 2, text, "SKY_FIELD_SUNSET");
-            uploadSkyField(context, handle, 3, text, "SKY_FIELD_DAY");
-        }
+        uploadSkyField(context, handle, 0, "grass/data/grass_sky_night.csv");
+        uploadSkyField(context, handle, 1, "grass/data/grass_sky_sunrise.csv");
+        uploadSkyField(context, handle, 2, "grass/data/grass_sky_sunset.csv");
+        uploadSkyField(context, handle, 3, "grass/data/grass_sky_day.csv");
         uploadSkyTexture(context, handle, 4, "grass/drawable/solar_eclipse.jpg");
     }
 
@@ -157,13 +155,12 @@ final class GrassVKNative {
         nSetAATexture(handle, pixels, 4, 1);
     }
 
-    /** Upload a 24x64 sky texture generated from grass_sky_fields.txt section data. */
-    private static void uploadSkyField(
-            Context context, long handle, int slot, String allText, String sectionName) {
+    /** Upload a 24x64 sky texture from one CSV sky field. */
+    private static void uploadSkyField(Context context, long handle, int slot, String path) {
         if (context == null || handle == 0L) {
             return;
         }
-        int[][] fieldColors = GrassTextureUtils.parseSkyFieldSection(allText, sectionName);
+        int[][] fieldColors = SkyField.parseCsv(AssetLoader.readText(context, path));
         if (fieldColors == null) {
             return;
         }

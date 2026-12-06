@@ -148,14 +148,17 @@ public class FallGL extends GLESScene {
     private int mAlgaeNoiseTexture;
 
     /*
-     * 河床的天空：pond_sky_fields.txt 的四段色场各生成一条 24x64 竖直色带，
+     * 河床的天空：pond_sky_*.csv 的四段色场各生成一条 24x64 竖直色带，
      * 按权重加权求和（权重由 FallScene 按时段算出）。
      *
      * 下面三张表**必须同序**，而且要与 FallScene#getSkyWeights() 的顺序一致
      * （{@code [夜, 晨, 昏, 昼]}）—— 它们就是靠下标对齐的，只动一处就会串色。
      */
-    private static final String[] SKY_SECTIONS = {
-        "SKY_FIELD_NIGHT", "SKY_FIELD_MORNING", "SKY_FIELD_DUSK", "SKY_FIELD_DAY"
+    private static final String[] SKY_FILES = {
+        "fall/data/pond_sky_night.csv",
+        "fall/data/pond_sky_morning.csv",
+        "fall/data/pond_sky_dusk.csv",
+        "fall/data/pond_sky_day.csv"
     };
     private static final String[] SKY_SAMPLER_UNIFORMS = {
         "uSkyNight", "uSkyMorning", "uSkyDusk", "uSkyDay"
@@ -163,9 +166,9 @@ public class FallGL extends GLESScene {
     private static final String[] SKY_WEIGHT_UNIFORMS = {
         "uWeightNight", "uWeightMorning", "uWeightDusk", "uWeightDay"
     };
-    private final int[] mSkyTextures = new int[SKY_SECTIONS.length];
-    private final int[] mSkySamplerHandles = new int[SKY_SECTIONS.length];
-    private final int[] mSkyWeightHandles = new int[SKY_SECTIONS.length];
+    private final int[] mSkyTextures = new int[SKY_FILES.length];
+    private final int[] mSkySamplerHandles = new int[SKY_FILES.length];
+    private final int[] mSkyWeightHandles = new int[SKY_FILES.length];
     private FloatBuffer mWaterMeshVertexBuffer;
     private FloatBuffer mWaterMeshTexCoordBuffer;
     private FloatBuffer mLeafQuadVertexBuffer;
@@ -612,7 +615,7 @@ public class FallGL extends GLESScene {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mMaskTexture);
         GLES30.glUniform1i(mWMaskHandle, 0);
 
-        // 四条天空色带绑到单元 1..4，权重与 mSkyTextures 同序（见 SKY_SECTIONS 的说明）
+        // 四条天空色带绑到单元 1..4，权重与 mSkyTextures 同序（见 SKY_FILES 的说明）
         float[] skyWeights = mScene.getSkyWeights();
         for (int i = 0; i < mSkyTextures.length; i++) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1 + i);
@@ -961,7 +964,7 @@ public class FallGL extends GLESScene {
         mWMatrixHandle = GLES30.glGetUniformLocation(mWaterProgram, "uMVPMatrix");
         mWAlphaHandle = GLES30.glGetUniformLocation(mWaterProgram, "uAlpha");
         mWMaskHandle = GLES30.glGetUniformLocation(mWaterProgram, "uMask");
-        for (int i = 0; i < SKY_SECTIONS.length; i++) {
+        for (int i = 0; i < SKY_FILES.length; i++) {
             mSkySamplerHandles[i] =
                     GLES30.glGetUniformLocation(mWaterProgram, SKY_SAMPLER_UNIFORMS[i]);
             mSkyWeightHandles[i] =
@@ -1102,17 +1105,16 @@ public class FallGL extends GLESScene {
     }
 
     /**
-     * 从 pond_sky_fields.txt 的四段色场各生成一条 24×64 的竖直天空色带
-     * （清晨 / 白日 / 黄昏 / 夜晚，见 {@link #SKY_SECTIONS}）。
+     * 从 pond_sky_*.csv 的四段色场各生成一条 24×64 的竖直天空色带
+     * （清晨 / 白日 / 黄昏 / 夜晚，见 {@link #SKY_FILES}）。
      *
      * <p>只有黄昏那一段是原版就有的，其余三段是日夜变换新加的。
      */
     private void loadPondSkyTextures() {
-        String text = AssetLoader.readText(mContext, "fall/data/pond_sky_fields.txt");
-        for (int i = 0; i < SKY_SECTIONS.length; i++) {
-            int[][] field = SkyField.parseSection(text, SKY_SECTIONS[i]);
+        for (int i = 0; i < SKY_FILES.length; i++) {
+            int[][] field = SkyField.parseCsv(AssetLoader.readText(mContext, SKY_FILES[i]));
             if (field == null) {
-                Log.e(TAG, "天空色场解析失败: " + SKY_SECTIONS[i]);
+                Log.e(TAG, "天空色场解析失败: " + SKY_FILES[i]);
                 mSkyTextures[i] = 0;
                 continue;
             }

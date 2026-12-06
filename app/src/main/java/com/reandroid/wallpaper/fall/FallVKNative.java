@@ -104,6 +104,14 @@ final class FallVKNative {
     /** 四条天空色带：晨、昼、昏、夜。首次用到时解析并缓存。 */
     private static int[][] sSkyFields;
 
+    /** 与 sSkyFields 同序的四段色场文件。 */
+    private static final String[] SKY_FILES = {
+        "fall/data/pond_sky_morning.csv",
+        "fall/data/pond_sky_day.csv",
+        "fall/data/pond_sky_dusk.csv",
+        "fall/data/pond_sky_night.csv"
+    };
+
     /**
      * 河床的天空：四条 24x64 色带按 [夜,晨,昏,昼] 竖排成 24x256，只上传这一次。
      *
@@ -130,12 +138,11 @@ final class FallVKNative {
 
     private static int[][] loadSkyFields(Context context) {
         if (sSkyFields != null) return sSkyFields;
-        String text = AssetLoader.readText(context, "fall/data/pond_sky_fields.txt");
-        int[][] fields = new int[4][];
-        fields[0] = SkyField.toArgb(SkyField.parseSection(text, "SKY_FIELD_MORNING"));
-        fields[1] = SkyField.toArgb(SkyField.parseSection(text, "SKY_FIELD_DAY"));
-        fields[2] = SkyField.toArgb(SkyField.parseSection(text, "SKY_FIELD_DUSK"));
-        fields[3] = SkyField.toArgb(SkyField.parseSection(text, "SKY_FIELD_NIGHT"));
+        int[][] fields = new int[SKY_FILES.length][];
+        for (int i = 0; i < SKY_FILES.length; i++) {
+            fields[i] =
+                    SkyField.toArgb(SkyField.parseCsv(AssetLoader.readText(context, SKY_FILES[i])));
+        }
         for (int[] field : fields) {
             if (field == null || field.length == 0) return null;
         }

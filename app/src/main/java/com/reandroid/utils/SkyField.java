@@ -9,68 +9,59 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 天空色场（{@code *_sky_fields.txt}）：把一片平滑的天空存成少量色值，
+ * 天空色场（{@code *_sky_*.csv}）：把一片平滑的天空存成少量色值，
  * 载入时重采样成一张 {@value #WIDTH}×{@value #HEIGHT} 的小纹理，靠 GPU 双线性放大铺满屏幕。
  *
- * <p>文件格式（与 grass 同源）：
- * <pre>
- * [SKY_FIELD_NAME]
- * {
- *     {0xAARRGGBB,0xAARRGGBB,...},
- *     ...
- * }
- * </pre>
- * 外层 {@code {}} 内每个 {@code {}} 是一列色值。grass 用 24 列 × 64 行表达有横向变化的天空；
- * fall 的天空是纯竖直渐变，只写一行 64 个值即可 —— {@code cols == 1} 时重采样后会得到
- * 24 列完全相同的竖直渐变。
+ * <p>文件格式：纯 CSV，一行是一个横向采样行，逗号分隔的 0xAARRGGBB 色值，行序从上到下。
+ * 每段一个文件（如 {@code grass_sky_night.csv}）；grass 是 64 行 × 24 列，
+ * fall 的天空是纯竖直渐变，只有 1 列（64 行 × 1 列），重采样后得到 24 列完全相同的竖直渐变。
  */
 public final class SkyField {
 
     /** 重采样后的小纹理尺寸。 */
     public static final int WIDTH = 24;
+
     public static final int HEIGHT = 64;
 
     private SkyField() {}
 
     /**
-     * 从整份文件文本里取出一个具名段。
+     * 从 CSV 文本解析一段天空色场。
      *
-     * @return 每行一个 int[]，行内是 0xAARRGGBB；找不到该段时返回 null
+     * <p>返回的数组按采样器的习惯以 [列][行] 存放 —— 列对应 u，行对应 v；
+     * 与文件里的行方向正好相反，解析时转置一次。
+     *
+     * @return 每列一个 int[]，行数不齐或没有数据时返回 null
      */
-    public static int[][] parseSection(String allText, String sectionName) {
-        if (allText == null) return null;
-        String marker = "[" + sectionName + "]";
-        int start = allText.indexOf(marker);
-        if (start < 0) return null;
-        int bodyStart = start + marker.length();
-        int next = allText.indexOf("[", bodyStart);
-        String body = (next > bodyStart) ? allText.substring(bodyStart, next) : allText.substring(bodyStart);
-
-        List<int[]> cols = new ArrayList<>();
-        int depth = 0;
-        int rowStart = -1;
-        for (int i = 0; i < body.length(); i++) {
-            char ch = body.charAt(i);
-            if (ch == '{') {
-                depth++;
-                if (depth == 2) rowStart = i + 1;
-            } else if (ch == '}') {
-                if (depth == 2 && rowStart >= 0) {
-                    String row = body.substring(rowStart, i).trim();
-                    if (!row.isEmpty() && row.contains("0x")) {
-                        String[] parts = row.split(",");
-                        int[] values = new int[parts.length];
-                        for (int p = 0; p < parts.length; p++)
-                            values[p] = Long.decode(parts[p].trim()).intValue();
-                        cols.add(values);
-                    }
-                    rowStart = -1;
-                }
-                depth--;
+    public static int[][] parseCsv(String text) {
+        if (text == null) return null;
+        String[] lines = text.split("\r?\n");
+        List<int[]> rows = new ArrayList<>();
+        int cols = 0;
+        for (String rawLine : lines) {
+            String line = rawLine.trim();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] parts = line.split(",");
+            if (cols == 0) {
+                cols = parts.length;
+            } else if (parts.length != cols) {
+                return null;
+            }
+            int[] values = new int[parts.length];
+            for (int p = 0; p < parts.length; p++) {
+                values[p] = Long.decode(parts[p].trim()).intValue();
+            }
+            rows.add(values);
+        }
+        if (rows.isEmpty() || cols == 0) return null;
+        int[][] field = new int[cols][rows.size()];
+        for (int y = 0; y < rows.size(); y++) {
+            int[] row = rows.get(y);
+            for (int x = 0; x < cols; x++) {
+                field[x][y] = row[x];
             }
         }
-        if (cols.isEmpty()) return null;
-        return cols.toArray(new int[0][]);
+        return field;
     }
 
     /**
@@ -78,7 +69,8 @@ public final class SkyField {
      * 供 Vulkan 路径直接上传像素用。
      */
     public static int[] toArgb(int[][] fieldColors) {
-        if (fieldColors == null || fieldColors.length == 0 || fieldColors[0].length == 0) return null;
+        if (fieldColors == null || fieldColors.length == 0 || fieldColors[0].length == 0)
+            return null;
 
         int[] argb = new int[WIDTH * HEIGHT];
         for (int y = 0; y < HEIGHT; y++) {
@@ -107,7 +99,7 @@ public final class SkyField {
                 float u = x / (float) (WIDTH - 1);
                 int c = sample(fieldColors, u, v);
                 int idx = (y * WIDTH + x) * 4;
-                rgba[idx]     = (byte) Color.red(c);
+                rgba[idx] = (byte) Color.red(c);
                 rgba[idx + 1] = (byte) Color.green(c);
                 rgba[idx + 2] = (byte) Color.blue(c);
                 rgba[idx + 3] = (byte) Color.alpha(c);
@@ -117,15 +109,28 @@ public final class SkyField {
         int[] tex = new int[1];
         GLES30.glGenTextures(1, tex, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S,
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D,
+                GLES30.GL_TEXTURE_WRAP_S,
                 repeatS ? GLES30.GL_REPEAT : GLES30.GL_CLAMP_TO_EDGE);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
         ByteBuffer buf = ByteBuffer.allocateDirect(rgba.length).order(ByteOrder.nativeOrder());
         buf.put(rgba).position(0);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, WIDTH, HEIGHT, 0,
-                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf);
+        GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                0,
+                GLES30.GL_RGBA,
+                WIDTH,
+                HEIGHT,
+                0,
+                GLES30.GL_RGBA,
+                GLES30.GL_UNSIGNED_BYTE,
+                buf);
         return tex[0];
     }
 

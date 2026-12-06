@@ -7,13 +7,12 @@ import android.util.Log;
 
 import com.reandroid.utils.AssetLoader;
 import com.reandroid.utils.MathUtils;
+import com.reandroid.utils.SkyField;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 
 /**
@@ -50,7 +49,8 @@ public class FireworksGrassBackdrop {
     // ---- 星星常量（对齐 grass 壁纸） ----
     private static final int STAR_TEXTURE_GROUP_COUNT = 4;
     private static final int STAR_ALPHA_BIN_COUNT = 8;
-    private static final int STAR_BATCH_GROUP_COUNT = STAR_TEXTURE_GROUP_COUNT * STAR_ALPHA_BIN_COUNT;
+    private static final int STAR_BATCH_GROUP_COUNT =
+            STAR_TEXTURE_GROUP_COUNT * STAR_ALPHA_BIN_COUNT;
     private static final int FLOATS_PER_STAR = 6 * 4; // 两个三角形 * 3 顶点 * (x,y,u,v)
     private static final int STAR_TINT_WHITE = 0;
     private static final int STAR_TINT_RED = 1;
@@ -215,8 +215,12 @@ public class FireworksGrassBackdrop {
      * 应用 grass 壁纸的配置（草数量/高宽硬缩放/星星数量）。
      * 数值与 grass 壁纸设置页语义一致：百分比/100，缩放范围同 GrassScene。
      */
-    public void setConfig(int bladeCount, float heightScale, float widthScale,
-                          float hardnessScale, int starCount) {
+    public void setConfig(
+            int bladeCount,
+            float heightScale,
+            float widthScale,
+            float hardnessScale,
+            int starCount) {
         bladeCount = MathUtils.clamp(bladeCount, 1, 1000);
         heightScale = MathUtils.clamp(heightScale, 0.1f, 10.0f);
         widthScale = MathUtils.clamp(widthScale, 0.1f, 10.0f);
@@ -265,8 +269,10 @@ public class FireworksGrassBackdrop {
         mQuadAlphaHandle = GLES30.glGetUniformLocation(mQuadProgram, "uAlpha");
         mQuadColorHandle = GLES30.glGetUniformLocation(mQuadProgram, "uColor");
 
-        String bladeVs = AssetLoader.readText(context, "fireworks/shaders/GLES/grass_blade_vs.glsl");
-        String bladeFs = AssetLoader.readText(context, "fireworks/shaders/GLES/grass_blade_fs.glsl");
+        String bladeVs =
+                AssetLoader.readText(context, "fireworks/shaders/GLES/grass_blade_vs.glsl");
+        String bladeFs =
+                AssetLoader.readText(context, "fireworks/shaders/GLES/grass_blade_fs.glsl");
         mBladeProgram = createProgram(bladeVs, bladeFs);
         mBladePositionHandle = GLES30.glGetAttribLocation(mBladeProgram, "aPosition");
         mBladeColorHandle = GLES30.glGetAttribLocation(mBladeProgram, "aColor");
@@ -275,8 +281,8 @@ public class FireworksGrassBackdrop {
         mBladeSamplerHandle = GLES30.glGetUniformLocation(mBladeProgram, "uSampler");
 
         // 夜空渐变纹理（自包含数据文件）
-        String skyText = AssetLoader.readText(context, "fireworks/data/sky_field_night.txt");
-        int[][] nightField = parseSkyFieldSection(skyText, "SKY_FIELD_NIGHT");
+        int[][] nightField = SkyField.parseCsv(
+                AssetLoader.readText(context, "fireworks/data/sky_field_night.csv"));
         mTexNight = createSkyFieldTexture(nightField, true);
         mTexAA = createAlphaTexture();
         mTexStarWhite = createSolidColorTexture((byte) 255, (byte) 255, (byte) 255, (byte) 255);
@@ -335,10 +341,8 @@ public class FireworksGrassBackdrop {
 
         // 与原版一致：全屏四边，垂直方向 -32px 上扩，UV 横向 0..2 无缝衔接
         float[] verts = {
-                0.0f, -32.0f, 0.0f, 0.0f,
-                0.0f, mHeight, 0.0f, 1.0f,
-                mWidth, mHeight, 2.0f, 1.0f,
-                mWidth, -32.0f, 2.0f, 0.0f
+            0.0f, -32.0f, 0.0f, 0.0f, 0.0f, mHeight, 0.0f, 1.0f, mWidth, mHeight, 2.0f, 1.0f,
+            mWidth, -32.0f, 2.0f, 0.0f
         };
         drawQuad(verts, mTexNight);
     }
@@ -371,7 +375,10 @@ public class FireworksGrassBackdrop {
                 int group = (textureGroup * STAR_ALPHA_BIN_COUNT) + alphaBin;
                 int floatCount = mStarBatchFloatCounts[group];
                 if (floatCount <= 0) continue;
-                drawStarBatch(texture, mStarBatchVertices[group], floatCount,
+                drawStarBatch(
+                        texture,
+                        mStarBatchVertices[group],
+                        floatCount,
                         alphaBin / (float) (STAR_ALPHA_BIN_COUNT - 1));
             }
         }
@@ -399,16 +406,20 @@ public class FireworksGrassBackdrop {
 
         mBladeVertexBuffer.position(0);
         GLES30.glEnableVertexAttribArray(mBladePositionHandle);
-        GLES30.glVertexAttribPointer(mBladePositionHandle, 2, GLES30.GL_FLOAT, false, 32, mBladeVertexBuffer);
+        GLES30.glVertexAttribPointer(
+                mBladePositionHandle, 2, GLES30.GL_FLOAT, false, 32, mBladeVertexBuffer);
         mBladeVertexBuffer.position(2);
         GLES30.glEnableVertexAttribArray(mBladeColorHandle);
-        GLES30.glVertexAttribPointer(mBladeColorHandle, 4, GLES30.GL_FLOAT, false, 32, mBladeVertexBuffer);
+        GLES30.glVertexAttribPointer(
+                mBladeColorHandle, 4, GLES30.GL_FLOAT, false, 32, mBladeVertexBuffer);
         mBladeVertexBuffer.position(6);
         GLES30.glEnableVertexAttribArray(mBladeTexHandle);
-        GLES30.glVertexAttribPointer(mBladeTexHandle, 2, GLES30.GL_FLOAT, false, 32, mBladeVertexBuffer);
+        GLES30.glVertexAttribPointer(
+                mBladeTexHandle, 2, GLES30.GL_FLOAT, false, 32, mBladeVertexBuffer);
 
         mBladeIndexBuffer.position(0);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, mIndexCount, GLES30.GL_UNSIGNED_SHORT, mBladeIndexBuffer);
+        GLES30.glDrawElements(
+                GLES30.GL_TRIANGLES, mIndexCount, GLES30.GL_UNSIGNED_SHORT, mBladeIndexBuffer);
 
         GLES30.glDisableVertexAttribArray(mBladePositionHandle);
         GLES30.glDisableVertexAttribArray(mBladeColorHandle);
@@ -424,7 +435,9 @@ public class FireworksGrassBackdrop {
             GLES30.glDeleteProgram(mBladeProgram);
             mBladeProgram = 0;
         }
-        int[] tex = new int[]{mTexNight, mTexAA, mTexStarWhite, mTexStarWarm, mTexStarCool, mTexStarYellow};
+        int[] tex = new int[] {
+            mTexNight, mTexAA, mTexStarWhite, mTexStarWarm, mTexStarCool, mTexStarYellow
+        };
         GLES30.glDeleteTextures(tex.length, tex, 0);
         mTexNight = 0;
         mTexAA = 0;
@@ -460,11 +473,13 @@ public class FireworksGrassBackdrop {
         mBladeVertexArray = new float[vertexTotal * 8];
         mBladeVertexFloatCount = 0;
         mBladeVertexBuffer = ByteBuffer.allocateDirect(vertexTotal * 8 * 4)
-                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer();
 
         short[] idx = buildGrassIndexArray();
         mBladeIndexBuffer = ByteBuffer.allocateDirect(idx.length * 2)
-                .order(ByteOrder.nativeOrder()).asShortBuffer();
+                .order(ByteOrder.nativeOrder())
+                .asShortBuffer();
         mBladeIndexBuffer.put(idx).position(0);
     }
 
@@ -525,7 +540,8 @@ public class FireworksGrassBackdrop {
         }
 
         boolean dirty = false;
-        boolean noRenderBaseline = mRenderedAngles == null || mRenderedAngles.length != mBlades.length;
+        boolean noRenderBaseline =
+                mRenderedAngles == null || mRenderedAngles.length != mBlades.length;
         for (int i = 0; i < mBlades.length; i++) {
             Blade blade = mBlades[i];
 
@@ -542,10 +558,13 @@ public class FireworksGrassBackdrop {
             }
 
             float newAngle = (noiseValue - 0.5f) * 0.5f * windAmplitudeScale;
-            blade.angle = MathUtils.clamp(blade.angle + (newAngle + blade.offset - blade.angle) * 0.15f,
-                    -MAX_BEND, MAX_BEND);
-            if (!dirty && (noRenderBaseline
-                    || Math.abs(blade.angle - mRenderedAngles[i]) >= ANGLE_DIRTY_EPSILON)) {
+            blade.angle = MathUtils.clamp(
+                    blade.angle + (newAngle + blade.offset - blade.angle) * 0.15f,
+                    -MAX_BEND,
+                    MAX_BEND);
+            if (!dirty
+                    && (noRenderBaseline
+                            || Math.abs(blade.angle - mRenderedAngles[i]) >= ANGLE_DIRTY_EPSILON)) {
                 dirty = true;
             }
         }
@@ -614,8 +633,10 @@ public class FireworksGrassBackdrop {
         float currentSin = 1.0f;
 
         float si = size * scale;
-        cursor = putVertex(out, cursor, bottomX - si, bottomY + HALF_TESSELATION, r, g, b, 1.0f, 0.0f, 0.0f);
-        cursor = putVertex(out, cursor, bottomX + si, bottomY + HALF_TESSELATION, r, g, b, 1.0f, 1.0f, 0.0f);
+        cursor = putVertex(
+                out, cursor, bottomX - si, bottomY + HALF_TESSELATION, r, g, b, 1.0f, 0.0f, 0.0f);
+        cursor = putVertex(
+                out, cursor, bottomX + si, bottomY + HALF_TESSELATION, r, g, b, 1.0f, 1.0f, 0.0f);
 
         for (; size > 0; size--) {
             float lengthX = blade.lengthX * mGrassHeightScale;
@@ -636,8 +657,17 @@ public class FireworksGrassBackdrop {
         return cursor;
     }
 
-    private int putVertex(float[] out, int cursor,
-            float x, float y, float r, float g, float b, float a, float s, float t) {
+    private int putVertex(
+            float[] out,
+            int cursor,
+            float x,
+            float y,
+            float r,
+            float g,
+            float b,
+            float a,
+            float s,
+            float t) {
         if (cursor + 8 > out.length) return out.length + 1;
         out[cursor++] = x;
         out[cursor++] = y;
@@ -657,8 +687,10 @@ public class FireworksGrassBackdrop {
 
     private void ensureStars(int width, int height, int count) {
         int c = MathUtils.clamp(count, 0, 10000);
-        if (width == mLastStarWidth && height == mLastStarHeight
-                && mStars != null && mStars.length == c) {
+        if (width == mLastStarWidth
+                && height == mLastStarHeight
+                && mStars != null
+                && mStars.length == c) {
             return;
         }
         mLastStarWidth = width;
@@ -783,13 +815,15 @@ public class FireworksGrassBackdrop {
         if (vertices == null || floatCount <= 0 || mQuadBuffer == null) return;
         if (mQuadBuffer.capacity() < floatCount) {
             mQuadBuffer = ByteBuffer.allocateDirect(floatCount * 4)
-                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                    .order(ByteOrder.nativeOrder())
+                    .asFloatBuffer();
         }
         mQuadBuffer.clear();
         mQuadBuffer.put(vertices, 0, floatCount).position(0);
 
         GLES30.glEnableVertexAttribArray(mQuadPositionHandle);
-        GLES30.glVertexAttribPointer(mQuadPositionHandle, 2, GLES30.GL_FLOAT, false, 16, mQuadBuffer);
+        GLES30.glVertexAttribPointer(
+                mQuadPositionHandle, 2, GLES30.GL_FLOAT, false, 16, mQuadBuffer);
         mQuadBuffer.position(2);
         GLES30.glEnableVertexAttribArray(mQuadTexHandle);
         GLES30.glVertexAttribPointer(mQuadTexHandle, 2, GLES30.GL_FLOAT, false, 16, mQuadBuffer);
@@ -807,13 +841,15 @@ public class FireworksGrassBackdrop {
     private void drawQuad(float[] verts, int texture) {
         if (mQuadBuffer == null || mQuadBuffer.capacity() < 16) {
             mQuadBuffer = ByteBuffer.allocateDirect(4 * 4 * 4)
-                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                    .order(ByteOrder.nativeOrder())
+                    .asFloatBuffer();
         }
         mQuadBuffer.clear();
         mQuadBuffer.put(verts).position(0);
 
         GLES30.glEnableVertexAttribArray(mQuadPositionHandle);
-        GLES30.glVertexAttribPointer(mQuadPositionHandle, 2, GLES30.GL_FLOAT, false, 16, mQuadBuffer);
+        GLES30.glVertexAttribPointer(
+                mQuadPositionHandle, 2, GLES30.GL_FLOAT, false, 16, mQuadBuffer);
         mQuadBuffer.position(2);
         GLES30.glEnableVertexAttribArray(mQuadTexHandle);
         GLES30.glVertexAttribPointer(mQuadTexHandle, 2, GLES30.GL_FLOAT, false, 16, mQuadBuffer);
@@ -828,42 +864,6 @@ public class FireworksGrassBackdrop {
     }
 
     // ---- 纹理工具（自包含，与 grass 壁纸同逻辑） ----
-
-    private static int[][] parseSkyFieldSection(String allText, String sectionName) {
-        if (allText == null) return null;
-        String marker = "[" + sectionName + "]";
-        int start = allText.indexOf(marker);
-        if (start < 0) return null;
-        int bodyStart = start + marker.length();
-        int next = allText.indexOf("[", bodyStart);
-        String body = (next > bodyStart) ? allText.substring(bodyStart, next) : allText.substring(bodyStart);
-
-        List<int[]> cols = new ArrayList<>();
-        int depth = 0;
-        int rowStart = -1;
-        for (int i = 0; i < body.length(); i++) {
-            char ch = body.charAt(i);
-            if (ch == '{') {
-                depth++;
-                if (depth == 2) rowStart = i + 1;
-            } else if (ch == '}') {
-                if (depth == 2 && rowStart >= 0) {
-                    String row = body.substring(rowStart, i).trim();
-                    if (!row.isEmpty() && row.contains("0x")) {
-                        String[] parts = row.split(",");
-                        int[] values = new int[parts.length];
-                        for (int p = 0; p < parts.length; p++)
-                            values[p] = Long.decode(parts[p].trim()).intValue();
-                        cols.add(values);
-                    }
-                    rowStart = -1;
-                }
-                depth--;
-            }
-        }
-        if (cols.isEmpty()) return null;
-        return cols.toArray(new int[0][]);
-    }
 
     private static int createSkyFieldTexture(int[][] fieldColors, boolean repeatS) {
         if (fieldColors == null || fieldColors.length == 0 || fieldColors[0].length == 0) return 0;
@@ -890,14 +890,46 @@ public class FireworksGrassBackdrop {
                 int c00 = fieldColors[x0][y0], c10 = fieldColors[x1][y0];
                 int c01 = fieldColors[x0][y1], c11 = fieldColors[x1][y1];
 
-                int r = Math.round(MathUtils.lerp(MathUtils.lerp(android.graphics.Color.red(c00), android.graphics.Color.red(c10), tx),
-                        MathUtils.lerp(android.graphics.Color.red(c01), android.graphics.Color.red(c11), tx), ty));
-                int g = Math.round(MathUtils.lerp(MathUtils.lerp(android.graphics.Color.green(c00), android.graphics.Color.green(c10), tx),
-                        MathUtils.lerp(android.graphics.Color.green(c01), android.graphics.Color.green(c11), tx), ty));
-                int b = Math.round(MathUtils.lerp(MathUtils.lerp(android.graphics.Color.blue(c00), android.graphics.Color.blue(c10), tx),
-                        MathUtils.lerp(android.graphics.Color.blue(c01), android.graphics.Color.blue(c11), tx), ty));
-                int a = Math.round(MathUtils.lerp(MathUtils.lerp(android.graphics.Color.alpha(c00), android.graphics.Color.alpha(c10), tx),
-                        MathUtils.lerp(android.graphics.Color.alpha(c01), android.graphics.Color.alpha(c11), tx), ty));
+                int r = Math.round(MathUtils.lerp(
+                        MathUtils.lerp(
+                                android.graphics.Color.red(c00),
+                                android.graphics.Color.red(c10),
+                                tx),
+                        MathUtils.lerp(
+                                android.graphics.Color.red(c01),
+                                android.graphics.Color.red(c11),
+                                tx),
+                        ty));
+                int g = Math.round(MathUtils.lerp(
+                        MathUtils.lerp(
+                                android.graphics.Color.green(c00),
+                                android.graphics.Color.green(c10),
+                                tx),
+                        MathUtils.lerp(
+                                android.graphics.Color.green(c01),
+                                android.graphics.Color.green(c11),
+                                tx),
+                        ty));
+                int b = Math.round(MathUtils.lerp(
+                        MathUtils.lerp(
+                                android.graphics.Color.blue(c00),
+                                android.graphics.Color.blue(c10),
+                                tx),
+                        MathUtils.lerp(
+                                android.graphics.Color.blue(c01),
+                                android.graphics.Color.blue(c11),
+                                tx),
+                        ty));
+                int a = Math.round(MathUtils.lerp(
+                        MathUtils.lerp(
+                                android.graphics.Color.alpha(c00),
+                                android.graphics.Color.alpha(c10),
+                                tx),
+                        MathUtils.lerp(
+                                android.graphics.Color.alpha(c01),
+                                android.graphics.Color.alpha(c11),
+                                tx),
+                        ty));
 
                 int idx = (y * targetW + x) * 4;
                 rgba[idx] = (byte) r;
@@ -910,15 +942,28 @@ public class FireworksGrassBackdrop {
         int[] tex = new int[1];
         GLES30.glGenTextures(1, tex, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S,
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D,
+                GLES30.GL_TEXTURE_WRAP_S,
                 repeatS ? GLES30.GL_REPEAT : GLES30.GL_CLAMP_TO_EDGE);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
         ByteBuffer buf = ByteBuffer.allocateDirect(rgba.length).order(ByteOrder.nativeOrder());
         buf.put(rgba).position(0);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, targetW, targetH, 0,
-                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf);
+        GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                0,
+                GLES30.GL_RGBA,
+                targetW,
+                targetH,
+                0,
+                GLES30.GL_RGBA,
+                GLES30.GL_UNSIGNED_BYTE,
+                buf);
         return tex[0];
     }
 
@@ -927,25 +972,51 @@ public class FireworksGrassBackdrop {
         int[] tex = new int[1];
         GLES30.glGenTextures(1, tex, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT);
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT);
-        byte[] mip0 = new byte[]{0, (byte) 255, (byte) 255, 0};
-        byte[] mip1 = new byte[]{64, 64};
-        byte[] mip2 = new byte[]{0};
+        byte[] mip0 = new byte[] {0, (byte) 255, (byte) 255, 0};
+        byte[] mip1 = new byte[] {64, 64};
+        byte[] mip2 = new byte[] {0};
         ByteBuffer b0 = ByteBuffer.allocateDirect(mip0.length).order(ByteOrder.nativeOrder());
         b0.put(mip0).position(0);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 4, 1, 0,
-                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, b0);
+        GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                0,
+                GLES30.GL_R8,
+                4,
+                1,
+                0,
+                GLES30.GL_RED,
+                GLES30.GL_UNSIGNED_BYTE,
+                b0);
         ByteBuffer b1 = ByteBuffer.allocateDirect(mip1.length).order(ByteOrder.nativeOrder());
         b1.put(mip1).position(0);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_R8, 2, 1, 0,
-                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, b1);
+        GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                1,
+                GLES30.GL_R8,
+                2,
+                1,
+                0,
+                GLES30.GL_RED,
+                GLES30.GL_UNSIGNED_BYTE,
+                b1);
         ByteBuffer b2 = ByteBuffer.allocateDirect(mip2.length).order(ByteOrder.nativeOrder());
         b2.put(mip2).position(0);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 2, GLES30.GL_R8, 1, 1, 0,
-                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, b2);
+        GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                2,
+                GLES30.GL_R8,
+                1,
+                1,
+                0,
+                GLES30.GL_RED,
+                GLES30.GL_UNSIGNED_BYTE,
+                b2);
         return tex[0];
     }
 
@@ -954,15 +1025,27 @@ public class FireworksGrassBackdrop {
         int[] tex = new int[1];
         GLES30.glGenTextures(1, tex, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
-        byte[] rgba = new byte[]{r, g, b, a};
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+        byte[] rgba = new byte[] {r, g, b, a};
         ByteBuffer buf = ByteBuffer.allocateDirect(rgba.length).order(ByteOrder.nativeOrder());
         buf.put(rgba).position(0);
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, 1, 1, 0,
-                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf);
+        GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                0,
+                GLES30.GL_RGBA,
+                1,
+                1,
+                0,
+                GLES30.GL_RGBA,
+                GLES30.GL_UNSIGNED_BYTE,
+                buf);
         return tex[0];
     }
 
