@@ -185,14 +185,14 @@ public class WaterGL extends GLESScene {
     @Override
     public void onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            queueDrop(event.getX() + mWidth * mXOffset, event.getY());
+            queueDrop(event.getX(), event.getY());
         }
     }
 
     @Override
     public void onCommand(String action, int x, int y, int z) {
         if ("android.wallpaper.tap".equals(action) || "android.home.drop".equals(action)) {
-            queueDrop(x + mWidth * mXOffset, y);
+            queueDrop(x, y);
         }
     }
 
@@ -226,13 +226,26 @@ public class WaterGL extends GLESScene {
         }
         Matrix.multiplyMM(mMvp, 0, mProj, 0, mModel, 0);
 
-        drawWater(mRiverbedTex, 0.5f, -1f, 0.5f * mXOffset, 0f, 1f, GLES30.GL_ONE, GLES30.GL_ONE);
+        // 横屏时整个场景绕 Z 转了 90°，本地 X 轴变成屏幕纵向。滚动量必须换到本地 Y 轴上，
+        // 才能在横屏下仍然是左右移动；V 轴按网格高度换算，保证滑过的世界距离与竖屏一致。
+        float scrollX = mRotate ? 0f : mXOffset;
+        float scrollV = 2f * mXOffset / mGlHeight;
+
+        drawWater(
+                mRiverbedTex,
+                0.5f,
+                -1f,
+                0.5f * scrollX,
+                mRotate ? -scrollV : 0f,
+                1f,
+                GLES30.GL_ONE,
+                GLES30.GL_ONE);
         drawWater(
                 mCloudsTex,
                 1f,
                 1f,
-                mSkyX + mXOffset,
-                mSkyY,
+                mSkyX + scrollX,
+                mSkyY + (mRotate ? scrollV : 0f),
                 CLOUD_ALPHA,
                 GLES30.GL_SRC_ALPHA,
                 GLES30.GL_ONE_MINUS_SRC_ALPHA);
@@ -390,7 +403,9 @@ public class WaterGL extends GLESScene {
         int width = mMeshW;
         int height = mMeshH;
         float ratio = width / GL_WIDTH;
-        float xShift = mXOffset * ratio * 2f;
+        // 竖屏沿网格列偏移；横屏场景转了 90°，沿网格行偏移才是屏幕左右方向。
+        float scrollX = mRotate ? 0f : mXOffset * ratio * 2f;
+        float scrollY = mRotate ? mXOffset * 2f * height / mGlHeight : 0f;
         float fw = 1f / width;
         float fh = 1f / height;
 
@@ -401,8 +416,8 @@ public class WaterGL extends GLESScene {
                 for (int d = 0; d < WaterRippleField.MAX_DROPS; d++) {
                     float amp = mRipples.amplitude(d);
                     if (amp > 0.01f) {
-                        float dx = (mRipples.x(d) - xShift) - x;
-                        float dy = mRipples.y(d) - y;
+                        float dx = (mRipples.x(d) - scrollX) - x;
+                        float dy = (mRipples.y(d) + scrollY) - y;
                         float dist2 = dx * dx + dy * dy;
                         float spread = mRipples.spread(d);
                         if (dist2 < spread * spread) {
@@ -451,9 +466,11 @@ public class WaterGL extends GLESScene {
 
     private void addDrop(float x, float y) {
         if (!mRotate) {
-            drop((x / mWidth) * mMeshW, (y / mHeight) * mMeshH, 1f);
+            drop((x / mWidth) * mMeshW + mXOffset * mMeshW, (y / mHeight) * mMeshH, 1f);
         } else {
-            drop(mMeshW - (y / mHeight) * mMeshW, (x / mWidth) * mMeshH, 1f);
+            // 横屏下屏幕横向对应网格行；偏移量按行密度换算，和渲染时的滚动一致。
+            float scrollRows = mXOffset * 2f * mMeshH / mGlHeight;
+            drop(mMeshW - (y / mHeight) * mMeshW, (x / mWidth) * mMeshH + scrollRows, 1f);
         }
     }
 
@@ -574,7 +591,10 @@ public class WaterGL extends GLESScene {
         if (mRotate) {
             Matrix.rotateM(mLeafModel, 0, 90f, 0f, 0f, 1f);
         }
-        Matrix.translateM(mLeafModel, 0, x - mXOffset * 2f, y, tz);
+        // 旋转之后本地 Y 轴才是屏幕横向：横屏把滚动量放到 Y 上，叶子仍随屏幕左右移动。
+        float offsetX = mRotate ? 0f : -mXOffset * 2f;
+        float offsetY = mRotate ? mXOffset * 2f : 0f;
+        Matrix.translateM(mLeafModel, 0, x + offsetX, y + offsetY, tz);
         Matrix.scaleM(mLeafModel, 0, scale, scale, 1f);
         Matrix.rotateM(mLeafModel, 0, rotation, 0f, 0f, 1f);
         Matrix.multiplyMM(mMvp, 0, mProj, 0, mLeafModel, 0);
