@@ -41,7 +41,7 @@ public final class ContributorStore {
 
     /** 本项目自己的仓库；贡献者名单就是从这里来的。 */
     private static final String ENDPOINT =
-            "https://api.github.com/repos/dynnbw/RE-Android-Live-Wallpapers/contributors?per_page=100";
+            "https://api.github.com/repos/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers/contributors?per_page=100";
 
     private static final int TIMEOUT_MS = 8000;
 

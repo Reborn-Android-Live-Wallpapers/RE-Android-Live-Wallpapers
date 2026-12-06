@@ -20,7 +20,7 @@ public class UpdateDownloader {
     private static final String TAG = "UpdateDownloader";
 
     private static final String URL_PREFIX =
-            "https://github.com/dynnbw/RE-Android-Live-Wallpapers/releases/download/";
+            "https://github.com/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers/releases/download/";
 
     /** Strict version-name format; versionName is server-supplied and concatenated into the
      *  download URL and destination filename, so reject anything that could malform them. */

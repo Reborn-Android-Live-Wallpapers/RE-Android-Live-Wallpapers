@@ -33,7 +33,9 @@ public class UpdateChecker {
 
     private static final String TAG = "UpdateChecker";
 
-    private static final String REPO = "dynnbw/RE-Android-Live-Wallpapers";
+    private static final String GITHUB_REPO =
+            "Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers";
+    private static final String GITEE_REPO = "dynnbw/RE-Android-Live-Wallpapers";
 
     /** 一个清单来源，以及"从这里取到说明用户在哪"这个判断。 */
     private static final class Endpoint {
@@ -56,16 +58,16 @@ public class UpdateChecker {
      */
     private static final Endpoint[] SOURCES = {
         new Endpoint(
-                "https://raw.githubusercontent.com/" + REPO + "/main/version.json",
+                "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/version.json",
                 5000,
                 VersionInfo.Source.FOREIGN),
         new Endpoint(
-                "https://gitee.com/" + REPO + "/raw/main/version.json",
+                "https://gitee.com/" + GITEE_REPO + "/raw/main/version.json",
                 6000,
                 VersionInfo.Source.DOMESTIC),
         // 垫底：它在国内也通、但慢，判不出用户在哪儿 —— 标 UNKNOWN，两种入口都给
         new Endpoint(
-                "https://cdn.jsdelivr.net/gh/" + REPO + "@main/version.json",
+                "https://cdn.jsdelivr.net/gh/" + GITHUB_REPO + "@main/version.json",
                 8000,
                 VersionInfo.Source.UNKNOWN),
     };

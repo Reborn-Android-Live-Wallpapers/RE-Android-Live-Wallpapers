@@ -41,7 +41,7 @@ public final class NightlyChecker {
 
     /** 固定标签：CI 每次删除重发，所以查这一个就等于"最新夜间包"。 */
     private static final String ENDPOINT =
-            "https://api.github.com/repos/dynnbw/RE-Android-Live-Wallpapers/releases/tags/nightly";
+            "https://api.github.com/repos/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers/releases/tags/nightly";
 
     private static final int TIMEOUT_MS = 8000;
 

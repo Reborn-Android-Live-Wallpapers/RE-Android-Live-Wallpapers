@@ -55,9 +55,9 @@ public class BannerCarouselPreference extends Preference {
         // Gitee：国内最快（实测 0.9s），gh-pages 分支本来就镜像在那里
         "https://gitee.com/dynnbw/RE-Android-Live-Wallpapers/raw/gh-pages/banners/banners.json",
         // jsDelivr CDN（代理 gh-pages 分支）
-        "https://cdn.jsdelivr.net/gh/dynnbw/RE-Android-Live-Wallpapers@gh-pages/banners/banners.json",
+        "https://cdn.jsdelivr.net/gh/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers@gh-pages/banners/banners.json",
         // GitHub Pages 兜底
-        "https://dynnbw.github.io/RE-Android-Live-Wallpapers/banners/banners.json"
+        "https://reborn-android-live-wallpapers.github.io/RE-Android-Live-Wallpapers/banners/banners.json"
     };
     private static final long AUTO_SCROLL_MS = 5000;
     private static final int CONNECT_TIMEOUT_MS = 8000;
