@@ -52,12 +52,12 @@ public class BannerCarouselPreference extends Preference {
      * 图片是相对清单所在目录解析的（见下面的 base），所以换源等于清单和图片一起换。
      */
     private static final String[] MANIFEST_URLS = {
-        // Gitee：国内最快（实测 0.9s），gh-pages 分支本来就镜像在那里
-        "https://gitee.com/dynnbw/RE-Android-Live-Wallpapers/raw/gh-pages/banners/banners.json",
-        // jsDelivr CDN（代理 gh-pages 分支）
-        "https://cdn.jsdelivr.net/gh/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers@gh-pages/banners/banners.json",
+        // Gitee 站点仓库：国内最快（实测 0.9s）
+        "https://gitee.com/dynnbw/RE-Android-Live-Wallpapers-site/raw/main/banners/banners.json",
+        // jsDelivr CDN（代理站点仓库的 main 分支）
+        "https://cdn.jsdelivr.net/gh/Reborn-Android-Live-Wallpapers/RE-Android-Live-Wallpapers-site@main/banners/banners.json",
         // GitHub Pages 兜底
-        "https://reborn-android-live-wallpapers.github.io/RE-Android-Live-Wallpapers/banners/banners.json"
+        "https://reborn-android-live-wallpapers.github.io/RE-Android-Live-Wallpapers-site/banners/banners.json"
     };
     private static final long AUTO_SCROLL_MS = 5000;
     private static final int CONNECT_TIMEOUT_MS = 8000;
