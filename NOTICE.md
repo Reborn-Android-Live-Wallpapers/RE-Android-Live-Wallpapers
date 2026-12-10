@@ -34,7 +34,8 @@ asset, please open an issue and it will be removed.
 - Third-party commercial wallpaper (no longer updated): droid
 - Chroma live wallpaper (Apache-2.0): chroma
 - AOSP with additional sources: phasebeam (textures and rules from AOSP PhaseBeam,
-  SunBeam and WaterBeam), walkaround (AOSP name only; implementation and images are
+  SunBeam and WaterBeam — see `assets/phasebeam/NOTICE.md` for the upstream
+  repositories), walkaround (AOSP name only; implementation and images are
   original to this project)
 - AOSP and MediaTek with substantial original work: grass
 - Original to this project: geeklog, nightsky, nixietube, vis6
