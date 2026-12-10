@@ -1,0 +1,5 @@
+{
+  "plugin": "com.reandroid.wallpaper.chroma.ChromaPlugin",
+  "pluginVk": "com.reandroid.wallpaper.chroma.ChromaVKPlugin",
+  "previewClass": "com.reandroid.wallpaper.chroma.ChromaGL"
+}

@@ -32,6 +32,7 @@ asset, please open an issue and it will be removed.
 - Vivo: silk
 - Android Studio sample: cube
 - Third-party commercial wallpaper (no longer updated): droid
+- Chroma live wallpaper (Apache-2.0): chroma
 - AOSP with additional sources: phasebeam (textures and rules from AOSP PhaseBeam,
   SunBeam and WaterBeam), walkaround (AOSP name only; implementation and images are
   original to this project)

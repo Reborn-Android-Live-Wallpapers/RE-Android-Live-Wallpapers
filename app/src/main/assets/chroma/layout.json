@@ -1,0 +1,28 @@
+{
+  "prefs": [
+    {
+      "type": "list",
+      "key": "chroma_color",
+      "title": "chroma_color",
+      "default": "chroma",
+      "values": [
+        "chroma",
+        "holo",
+        "bw"
+      ],
+      "labels": [
+        "chroma_color_label_chroma",
+        "chroma_color_label_holo",
+        "chroma_color_label_bw"
+      ]
+    },
+    {
+      "type": "seekbar",
+      "key": "chroma_speed",
+      "title": "chroma_speed",
+      "default": "100",
+      "min": 25,
+      "max": 200
+    }
+  ]
+}
