@@ -2,6 +2,7 @@ package com.reandroid.update;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
 import android.widget.Toast;
@@ -42,6 +43,23 @@ public final class UpdateHelper {
                         + activity.getString(R.string.app_version_summary, info.versionName)
                 : activity.getString(R.string.app_version_summary, info.versionName);
 
+        if (info.signatureChange) {
+            /*
+             * 换签名的版本不能走正常的"下载 → 直接安装"：先导出设置、卸载旧版，
+             * 再安装新版。这里只给说明和发布页入口，不碰下载器。
+             */
+            new AlertDialog.Builder(activity)
+                    .setTitle(activity.getString(R.string.update_available_title, info.versionName))
+                    .setMessage(message + "\n\n"
+                            + activity.getString(R.string.update_signature_change_message))
+                    .setPositiveButton(
+                            R.string.update_open_release_page,
+                            (dialog, which) -> openReleasePage(activity))
+                    .setNegativeButton(R.string.update_later_button, null)
+                    .show();
+            return;
+        }
+
         /*
          * 给哪些下载入口由"清单是从哪取到的"决定：能连境外的人不需要网盘（国内网盘对他
          * 多半也不可用），只有国内源能取到的人直连又大概率下不动，判不出来的两种都给。
@@ -69,6 +87,18 @@ public final class UpdateHelper {
                     labels, (dialog, which) -> startOption(activity, info, options.get(which)));
         }
         builder.show();
+    }
+
+    private static void openReleasePage(Activity activity) {
+        try {
+            Intent intent = new Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/Reborn-Android-Live-Wallpapers/"
+                            + "RE-Android-Live-Wallpapers/releases"));
+            activity.startActivity(intent);
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot open release page", e);
+        }
     }
 
     public static void showUpdateDialog(Fragment fragment, VersionInfo info) {

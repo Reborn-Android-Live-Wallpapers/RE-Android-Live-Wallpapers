@@ -138,6 +138,14 @@
     <string name="reset_all_settings_done">Tous les paramètres ont été rétablis par défaut</string>
     <string name="reset_all_settings_message">Restaurer tous les paramètres des fonds d’écran et globaux à leurs valeurs par défaut ?</string>
     <string name="reset_all_settings_title">Restaurer tous les paramètres par défaut</string>
+    <string name="action_export_settings">Exporter les paramètres</string>
+    <string name="action_import_settings">Importer les paramètres</string>
+    <string name="settings_export_done">Paramètres exportés.</string>
+    <string name="settings_import_confirm">L’import écrase les paramètres du même nom. Continuer ?</string>
+    <string name="settings_import_done">Paramètres importés. Réappliquez le fond d’écran.</string>
+    <string name="settings_export_import_failed">Échec de l’import/export des paramètres.</string>
+    <string name="update_signature_change_message">Cette mise à jour change le certificat de signature. Exportez d’abord vos paramètres, désinstallez cette version, puis installez la nouvelle depuis la page des versions. Vous pourrez importer les paramètres après réinstallation.</string>
+    <string name="update_open_release_page">Ouvrir la page des versions</string>
     <string name="reset_current_settings_summary">Restaurer les paramètres de ce fond d’écran aux valeurs par défaut</string>
     <string name="reset_current_settings_title">Restaurer les paramètres par défaut</string>
     <string name="settings_title">Paramètres des fonds d’écran animés</string>

@@ -135,6 +135,7 @@ public class UpdateChecker {
         info.source = region;
         info.versionCode = json.getInt("versionCode");
         info.versionName = json.optString("versionName", "");
+        info.signatureChange = json.optBoolean("signatureChange", false);
 
         if (json.opt("changelog") instanceof JSONObject) {
             JSONObject cl = json.getJSONObject("changelog");

@@ -138,6 +138,14 @@
     <string name="reset_all_settings_done">Alle Einstellungen auf Standard zurückgesetzt</string>
     <string name="reset_all_settings_message">Alle Hintergrund- und globalen Einstellungen auf ihre Standardwerte zurücksetzen?</string>
     <string name="reset_all_settings_title">Alle Standardeinstellungen wiederherstellen</string>
+    <string name="action_export_settings">Einstellungen exportieren</string>
+    <string name="action_import_settings">Einstellungen importieren</string>
+    <string name="settings_export_done">Einstellungen exportiert.</string>
+    <string name="settings_import_confirm">Beim Import werden gleichnamige Einstellungen überschrieben. Fortfahren?</string>
+    <string name="settings_import_done">Einstellungen importiert. Wallpaper erneut anwenden.</string>
+    <string name="settings_export_import_failed">Import/Export der Einstellungen fehlgeschlagen.</string>
+    <string name="update_signature_change_message">Dieses Update ändert das Signaturzertifikat. Exportiere zuerst deine Einstellungen, deinstalliere diese Version und installiere die neue von der Release-Seite. Nach der Neuinstallation kannst du die Einstellungen importieren.</string>
+    <string name="update_open_release_page">Release-Seite öffnen</string>
     <string name="reset_current_settings_summary">Die Einstellungen dieses Hintergrunds auf Standard zurücksetzen</string>
     <string name="reset_current_settings_title">Standardeinstellungen wiederherstellen</string>
     <string name="settings_title">Live-Hintergrundeinstellungen</string>

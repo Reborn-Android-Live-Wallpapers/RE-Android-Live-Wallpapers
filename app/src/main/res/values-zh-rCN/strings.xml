@@ -138,6 +138,14 @@
     <string name="reset_all_settings_done">已恢复全部默认配置</string>
     <string name="reset_all_settings_message">确定要将所有壁纸和全局设置恢复为默认值吗？</string>
     <string name="reset_all_settings_title">恢复全部默认配置</string>
+    <string name="action_export_settings">导出设置</string>
+    <string name="action_import_settings">导入设置</string>
+    <string name="settings_export_done">设置已导出。</string>
+    <string name="settings_import_confirm">导入会覆盖备份中的同名设置，继续？</string>
+    <string name="settings_import_done">设置已导入，请重新应用壁纸以完成。</string>
+    <string name="settings_export_import_failed">设置导入或导出失败。</string>
+    <string name="update_signature_change_message">此更新更换了签名证书。请先导出设置，然后卸载当前版本，再从发布页安装新版本。重新安装后可以导入设置。</string>
+    <string name="update_open_release_page">打开发布页</string>
     <string name="reset_current_settings_summary">恢复当前壁纸的默认配置</string>
     <string name="reset_current_settings_title">恢复默认配置</string>
     <string name="settings_title">壁纸设置</string>

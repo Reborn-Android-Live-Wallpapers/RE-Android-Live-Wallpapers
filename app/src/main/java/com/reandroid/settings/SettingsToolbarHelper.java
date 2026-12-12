@@ -4,8 +4,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -21,6 +23,8 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
@@ -53,6 +57,8 @@ public class SettingsToolbarHelper {
     private WeatherManager weatherManager;
     private WeatherState lastWeatherState;
     private boolean mOverflowHooked;
+    private ActivityResultLauncher<String> mExportLauncher;
+    private ActivityResultLauncher<String[]> mImportLauncher;
 
     public SettingsToolbarHelper(AppCompatActivity activity, Toolbar toolbar) {
         mActivity = activity;
@@ -61,6 +67,17 @@ public class SettingsToolbarHelper {
 
     /** 挂接天气按钮与天气管理器；在 onCreate 中调用一次。 */
     public void setup() {
+        // 必须放在 HAS_WEATHER 的提前 return 之前：分组包里没有天气开关，
+        // 但设置备份仍然要能用。
+        mExportLauncher = mActivity.registerForActivityResult(
+                new ActivityResultContracts.CreateDocument(), uri -> {
+                    if (uri != null) exportSettings(uri);
+                });
+        mImportLauncher = mActivity.registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(), uri -> {
+                    if (uri != null) confirmImport(uri);
+                });
+
         weatherButton = mActivity.findViewById(R.id.toolbar_weather_button);
         // 没有天气系统的包体不显示天气入口，也不启动天气管理器。
         if (!BuildConfig.HAS_WEATHER) {
@@ -134,6 +151,20 @@ public class SettingsToolbarHelper {
             showGlobalFrameRateDialog();
             return true;
         }
+        if (item.getItemId() == R.id.action_export_settings) {
+            if (mExportLauncher != null) {
+                mExportLauncher.launch(SettingsBackup.suggestedFileName());
+            }
+            return true;
+        }
+        if (item.getItemId() == R.id.action_import_settings) {
+            if (mImportLauncher != null) {
+                // 有的文件管理器把 .json 报成 text/plain 或 octet-stream，
+                // 用 */* 才不会把备份文件置灰；格式本身由 SettingsBackup 校验。
+                mImportLauncher.launch(new String[] {"*/*"});
+            }
+            return true;
+        }
         if (item.getItemId() == R.id.action_reset_all) {
             showResetAllDialog();
             return true;
@@ -143,6 +174,59 @@ public class SettingsToolbarHelper {
             return true;
         }
         return false;
+    }
+
+    private void exportSettings(Uri uri) {
+        Context appContext = mActivity.getApplicationContext();
+        new Thread(
+                        () -> {
+                            String message;
+                            try {
+                                SettingsBackup.exportTo(appContext, uri);
+                                message = mActivity.getString(R.string.settings_export_done);
+                            } catch (Exception e) {
+                                Log.w("SettingsToolbar", "Export failed", e);
+                                message =
+                                        mActivity.getString(R.string.settings_export_import_failed);
+                            }
+                            final String text = message;
+                            mActivity.runOnUiThread(
+                                    () -> Toast.makeText(mActivity, text, Toast.LENGTH_LONG)
+                                            .show());
+                        },
+                        "SettingsExport")
+                .start();
+    }
+
+    private void confirmImport(Uri uri) {
+        new AlertDialog.Builder(mActivity, R.style.ThemeOverlay_WallpaperSettings_AppCompatDialog)
+                .setTitle(R.string.action_import_settings)
+                .setMessage(R.string.settings_import_confirm)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> importSettings(uri))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void importSettings(Uri uri) {
+        Context appContext = mActivity.getApplicationContext();
+        new Thread(
+                        () -> {
+                            String message;
+                            try {
+                                SettingsBackup.importFrom(appContext, uri);
+                                message = mActivity.getString(R.string.settings_import_done);
+                            } catch (Exception e) {
+                                Log.w("SettingsToolbar", "Import failed", e);
+                                message =
+                                        mActivity.getString(R.string.settings_export_import_failed);
+                            }
+                            final String text = message;
+                            mActivity.runOnUiThread(
+                                    () -> Toast.makeText(mActivity, text, Toast.LENGTH_LONG)
+                                            .show());
+                        },
+                        "SettingsImport")
+                .start();
     }
 
     private void updateWeatherMenuVisibility() {
