@@ -230,6 +230,14 @@
     <string name="fireworks_custom_background_set_toast">अनुकूलित पृष्ठभूमि सेट है। प्रभावी होने के लिए वॉलपेपर पुनः लागू करें।</string>
     <string name="fireworks_background_reset_toast">डिफ़ॉल्ट पृष्ठभूमि पुनर्स्थापित</string>
     <string name="reset_all_settings_title">सभी डिफ़ॉल्ट पुनर्स्थापित करें</string>
+    <string name="action_export_settings">सेटिंग्स निर्यात करें</string>
+    <string name="action_import_settings">सेटिंग्स आयात करें</string>
+    <string name="settings_export_done">सेटिंग्स निर्यात हो गईं।</string>
+    <string name="settings_import_confirm">आयात से बैकअप की समान सेटिंग्स बदल जाएंगी। जारी रखें?</string>
+    <string name="settings_import_done">सेटिंग्स आयात हो गईं। वॉलपेपर फिर से लागू करें।</string>
+    <string name="settings_export_import_failed">सेटिंग्स आयात या निर्यात विफल।</string>
+    <string name="update_signature_change_message">यह अपडेट साइनिंग प्रमाणपत्र बदलता है। पहले सेटिंग्स निर्यात करें, फिर इस संस्करण को अनइंस्टॉल करें और रिलीज़ पेज से नया संस्करण इंस्टॉल करें। पुनः इंस्टॉल के बाद सेटिंग्स आयात कर सकते हैं।</string>
+    <string name="update_open_release_page">रिलीज़ पेज खोलें</string>
     <string name="reset_all_settings_message">सभी वॉलपेपर और वैश्विक सेटिंग्स को उनके डिफ़ॉल्ट मानों पर पुनर्स्थापित करें?</string>
     <string name="reset_all_settings_done">सभी सेटिंग्स डिफ़ॉल्ट पर पुनर्स्थापित</string>
     <string name="reset_current_settings_title">डिफ़ॉल्ट सेटिंग्स पुनर्स्थापित करें</string>

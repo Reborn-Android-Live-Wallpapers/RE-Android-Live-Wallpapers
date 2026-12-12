@@ -274,6 +274,14 @@
     <string name="fireworks_custom_background_set_toast">Custom background set. Reapply wallpaper to take effect.</string>
     <string name="fireworks_background_reset_toast">Default background restored</string>
     <string name="reset_all_settings_title">Restore all defaults</string>
+    <string name="action_export_settings">Export settings</string>
+    <string name="action_import_settings">Import settings</string>
+    <string name="settings_export_done">Settings exported.</string>
+    <string name="settings_import_confirm">Importing will overwrite the settings stored in this backup. Continue?</string>
+    <string name="settings_import_done">Settings imported. Reapply your wallpaper to finish.</string>
+    <string name="settings_export_import_failed">Settings import or export failed.</string>
+    <string name="update_signature_change_message">This update changes the signing certificate. Export your settings first, then uninstall this version and install the new one from the release page. You can import the settings after reinstalling.</string>
+    <string name="update_open_release_page">Open release page</string>
     <string name="reset_all_settings_message">Restore all wallpaper and global settings to their default values?</string>
     <string name="reset_all_settings_done">All settings restored to defaults</string>
     <string name="reset_current_settings_title">Restore default settings</string>

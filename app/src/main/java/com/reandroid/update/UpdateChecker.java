@@ -25,9 +25,11 @@ public class UpdateChecker {
     private static final String TAG = "UpdateChecker";
 
     private static final String URL_PRIMARY =
-            "https://raw.githubusercontent.com/dynnbw/RE-Android-Live-Wallpapers/main/version.json";
+            "https://raw.githubusercontent.com/Reborn-Android-Live-Wallpapers/"
+                    + "RE-Android-Live-Wallpapers/main/version.json";
     private static final String URL_FALLBACK =
-            "https://cdn.jsdelivr.net/gh/dynnbw/RE-Android-Live-Wallpapers@main/version.json";
+            "https://cdn.jsdelivr.net/gh/Reborn-Android-Live-Wallpapers/"
+                    + "RE-Android-Live-Wallpapers@main/version.json";
 
     private static final int TIMEOUT_PRIMARY_MS = 5000;
     private static final int TIMEOUT_FALLBACK_MS = 10000;
@@ -61,6 +63,7 @@ public class UpdateChecker {
                 VersionInfo info = new VersionInfo();
                 info.versionCode = json.getInt("versionCode");
                 info.versionName = json.optString("versionName", "");
+                info.signatureChange = json.optBoolean("signatureChange", false);
 
                 if (json.opt("changelog") instanceof JSONObject) {
                     JSONObject cl = json.getJSONObject("changelog");

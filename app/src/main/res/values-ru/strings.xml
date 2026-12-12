@@ -227,6 +227,14 @@
     <string name="fireworks_custom_background_set_toast">Пользовательский фон установлен. Повторно примените обои, чтобы изменения вступили в силу.</string>
     <string name="fireworks_background_reset_toast">Фон по умолчанию восстановлен</string>
     <string name="reset_all_settings_title">Восстановить все настройки по умолчанию</string>
+    <string name="action_export_settings">Экспорт настроек</string>
+    <string name="action_import_settings">Импорт настроек</string>
+    <string name="settings_export_done">Настройки экспортированы.</string>
+    <string name="settings_import_confirm">Импорт перезапишет одноимённые настройки. Продолжить?</string>
+    <string name="settings_import_done">Настройки импортированы. Примените обои заново.</string>
+    <string name="settings_export_import_failed">Не удалось импортировать или экспортировать.</string>
+    <string name="update_signature_change_message">Это обновление меняет сертификат подписи. Сначала экспортируйте настройки, удалите эту версию и установите новую со страницы релизов. После переустановки можно импортировать настройки.</string>
+    <string name="update_open_release_page">Открыть страницу релизов</string>
     <string name="reset_all_settings_message">Восстановить все настройки обоев и глобальные параметры до значений по умолчанию?</string>
     <string name="reset_all_settings_done">Все настройки восстановлены до значений по умолчанию</string>
     <string name="reset_current_settings_title">Восстановить настройки по умолчанию</string>

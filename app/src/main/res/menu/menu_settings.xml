@@ -6,6 +6,14 @@
         android:title="@string/pref_global_frame_rate"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_export_settings"
+        android:title="@string/action_export_settings"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_import_settings"
+        android:title="@string/action_import_settings"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_reset_all"
         android:title="@string/reset_all_settings_title"
         app:showAsAction="never" />

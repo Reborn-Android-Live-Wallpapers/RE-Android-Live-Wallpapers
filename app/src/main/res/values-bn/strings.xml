@@ -227,6 +227,14 @@
     <string name="fireworks_custom_background_set_toast">কাস্টম পটভূমি সেট করা হয়েছে। কার্যকর করতে ওয়ালপেপার পুনরায় প্রয়োগ করুন।</string>
     <string name="fireworks_background_reset_toast">ডিফল্ট পটভূমি পুনরুদ্ধার করা হয়েছে</string>
     <string name="reset_all_settings_title">সমস্ত ডিফল্ট পুনরুদ্ধার করুন</string>
+    <string name="action_export_settings">সেটিংস এক্সপোর্ট করুন</string>
+    <string name="action_import_settings">সেটিংস ইমপোর্ট করুন</string>
+    <string name="settings_export_done">সেটিংস এক্সপোর্ট হয়েছে।</string>
+    <string name="settings_import_confirm">ইমপোর্ট করলে ব্যাকআপের একই নামের সেটিংস প্রতিস্থাপিত হবে। চালিয়ে যাবেন?</string>
+    <string name="settings_import_done">সেটিংস ইমপোর্ট হয়েছে। ওয়ালপেপার আবার প্রয়োগ করুন।</string>
+    <string name="settings_export_import_failed">সেটিংস এক্সপোর্ট বা ইমপোর্ট ব্যর্থ হয়েছে।</string>
+    <string name="update_signature_change_message">এই আপডেটটি সাইনিং সার্টিফিকেট পরিবর্তন করে। প্রথমে সেটিংস এক্সপোর্ট করুন, তারপর এই সংস্করণটি আনইনস্টল করে রিলিজ পেজ থেকে নতুন সংস্করণ ইনস্টল করুন। পুনরায় ইনস্টল করার পরে সেটিংস ইমপোর্ট করতে পারবেন।</string>
+    <string name="update_open_release_page">রিলিজ পেজ খুলুন</string>
     <string name="reset_all_settings_message">সমস্ত ওয়ালপেপার এবং বৈশ্বিক সেটিংস তাদের ডিফল্ট মানগুলিতে পুনরুদ্ধার করবেন?</string>
     <string name="reset_all_settings_done">সমস্ত সেটিংস ডিফল্টে পুনরুদ্ধার করা হয়েছে</string>
     <string name="reset_current_settings_title">ডিফল্ট সেটিংস পুনরুদ্ধার করুন</string>

@@ -238,6 +238,14 @@
     <string name="fireworks_custom_background_set_toast">Fondo personalizado establecido. Vuelva a aplicar el fondo de pantalla para que surta efecto.</string>
     <string name="fireworks_background_reset_toast">Fondo predeterminado restaurado</string>
     <string name="reset_all_settings_title">Restaurar todos los valores predeterminados</string>
+    <string name="action_export_settings">Exportar ajustes</string>
+    <string name="action_import_settings">Importar ajustes</string>
+    <string name="settings_export_done">Ajustes exportados.</string>
+    <string name="settings_import_confirm">La importación sobrescribirá los ajustes con el mismo nombre. ¿Continuar?</string>
+    <string name="settings_import_done">Ajustes importados. Vuelve a aplicar el fondo.</string>
+    <string name="settings_export_import_failed">Error al importar o exportar.</string>
+    <string name="update_signature_change_message">Esta actualización cambia el certificado de firma. Exporta primero los ajustes, desinstala esta versión e instala la nueva desde la página de versiones. Podrás importar los ajustes tras reinstalar.</string>
+    <string name="update_open_release_page">Abrir página de versiones</string>
     <string name="reset_all_settings_message">¿Restaurar todos los fondos de pantalla y la configuración global a sus valores predeterminados?</string>
     <string name="reset_all_settings_done">Toda la configuración restaurada a los valores predeterminados</string>
     <string name="reset_current_settings_title">Restaurar configuración predeterminada</string>

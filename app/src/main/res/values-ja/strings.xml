@@ -189,6 +189,14 @@
 
     <!-- Reset settings -->
     <string name="reset_all_settings_title">すべての設定をデフォルトに戻す</string>
+    <string name="action_export_settings">設定をエクスポート</string>
+    <string name="action_import_settings">設定をインポート</string>
+    <string name="settings_export_done">設定をエクスポートしました。</string>
+    <string name="settings_import_confirm">インポートするとバックアップ内の同名設定が上書きされます。続行しますか？</string>
+    <string name="settings_import_done">設定をインポートしました。最後に壁紙を再適用してください。</string>
+    <string name="settings_export_import_failed">設定のインポート/エクスポートに失敗しました。</string>
+    <string name="update_signature_change_message">この更新では署名証明書が変更されます。先に設定をエクスポートし、現在のバージョンをアンインストールしてから、リリースページから新しいバージョンをインストールしてください。再インストール後に設定をインポートできます。</string>
+    <string name="update_open_release_page">リリースページを開く</string>
     <string name="reset_all_settings_message">すべての壁紙と全体設定をデフォルト値にリセットしますか？</string>
     <string name="reset_all_settings_done">すべてのデフォルト設定に戻しました</string>
     <string name="reset_current_settings_title">現在の壁紙の設定をデフォルトに戻す</string>

@@ -232,6 +232,14 @@
     <string name="fireworks_custom_background_set_toast">Fundo personalizado definido. Reaplique o papel de parede para que tenha efeito.</string>
     <string name="fireworks_background_reset_toast">Fundo padrão restaurado</string>
     <string name="reset_all_settings_title">Restaurar todos os padrões</string>
+    <string name="action_export_settings">Exportar configurações</string>
+    <string name="action_import_settings">Importar configurações</string>
+    <string name="settings_export_done">Configurações exportadas.</string>
+    <string name="settings_import_confirm">A importação substituirá as configurações de mesmo nome. Continuar?</string>
+    <string name="settings_import_done">Configurações importadas. Reaplique o papel de parede.</string>
+    <string name="settings_export_import_failed">Falha ao importar ou exportar.</string>
+    <string name="update_signature_change_message">Esta atualização muda o certificado de assinatura. Exporte primeiro as configurações, desinstale esta versão e instale a nova na página de versões. Você poderá importar as configurações após reinstalar.</string>
+    <string name="update_open_release_page">Abrir página de versões</string>
     <string name="reset_all_settings_message">Restaurar todas as configurações de papéis de parede e globais para seus valores padrão?</string>
     <string name="reset_all_settings_done">Todas as configurações restauradas para os padrões</string>
     <string name="reset_current_settings_title">Restaurar configurações padrão</string>
