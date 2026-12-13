@@ -17,75 +17,6 @@ public class LuminousDotsGL extends GLESScene {
     private static final String TAG = "LuminousDotsGL";
 
     // Original embedded GLSL shader from LuminousDotsRenderer.onSurfaceCreated()
-    private static final String VERTEX_SHADER =
-        "#version 300 es\n" +
-        "uniform int uIsGradiatObj;                         \t\t\t\n" +
-        "out float vIsGradiatObj;                         \t\t\n" +
-        "uniform float u_BatteryAlpha;                               \n" +
-        "uniform float u_gradiantUpYStart;                         \n" +
-        "uniform float u_gradiantDownYStart;                     \n" +
-        "uniform float u_gradiantYUpGap;                     \t\t\n" +
-        "uniform float u_gradiantYDownGap;                     \t\n" +
-        "uniform mat4 u_mvpMatrix;                   \t\t\t\t\n" +
-        "in vec3 a_position;                        \t\t\t\t\n" +
-        "in vec2 a_texCoord;   \t\t\t\t\t\t\t\t\t\n" +
-        "out vec2 v_texCoord;     \t\t\t\t\t\t\t\t\t\n" +
-        "out float vAlpha; \t\t\t\t\t\t\t\t\t\t\t\n" +
-        "in vec4 aColor;\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "out vec4 vColor;\t\t\t\t\t \t\t\t\t\t\t\n" +
-        "void main()                                          \t\t\t\t\n" +
-        "{                                                    \t\t\t\t\t\n" +
-        " \tv_texCoord = a_texCoord;  \t\t\t\t\t\t\t\t\n" +
-        "  \tgl_Position.xyz = a_position;                      \t\t\n" +
-        "  \tgl_Position.w = 1.0;                      \t\t\t\t\t\n" +
-        " \tgl_Position = u_mvpMatrix * gl_Position;  \t\t\t\n" +
-        "  \tvColor = aColor;\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \tvIsGradiatObj = float(uIsGradiatObj);\t\t\t\t\t\n" +
-        "  \tvAlpha = 1.0;\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "\tif( vIsGradiatObj <  1.0 ){\t\t\t\t\t\t\t\t\t\n" +
-        "\t\tvColor.a = aColor.a * u_BatteryAlpha;\t\t\t\t\n" +
-        "  \t\tvAlpha = vColor.a;\t\t\t\t\t\t\t\t\t\t\n" +
-        "\t} \t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \tfloat gradiantAlpha = 1.0;                \t\t\t\t\t\n" +
-        "  \tif(gl_Position.y < u_gradiantDownYStart && gl_Position.y < 0.0){     \t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t\tif(u_gradiantYDownGap > (u_gradiantDownYStart - gl_Position.y )){\t\t\t\t\t\t\t\t\t\n" +
-        "  \t\t\tgradiantAlpha = 1.0  - ( (u_gradiantDownYStart - gl_Position.y) / u_gradiantYDownGap);\t\n" +
-        "  \t\t}else{\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t\t\tgradiantAlpha = 0.0;\t\t\t\t\t\t\t\t\n" +
-        "  \t\t}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t}\t\t\t\t\t\t\t\t\t\t\t     \t\t\t\t\t\n" +
-        " \tif(gl_Position.y > u_gradiantUpYStart && gl_Position.y > 0.0){     \t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t\tif(u_gradiantYUpGap > ( gl_Position.y - u_gradiantUpYStart )){\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t\t\tgradiantAlpha = 1.0  - ( (gl_Position.y - u_gradiantUpYStart) / u_gradiantYUpGap);\t\t\n" +
-        "  \t\t}else{\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t\t\tgradiantAlpha = 0.0;\t\t\t\t\t\t\t\t\n" +
-        "  \t\t}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  \t}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "  vAlpha = vAlpha * gradiantAlpha;\t\t\t\t\t\t\n" +
-        "}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n";
-
-    private static final String FRAGMENT_SHADER =
-        "#version 300 es\n" +
-        "precision mediump float;                             \t\t\t\t\n" +
-        "out vec4 fragColor;\n" +
-        "in vec2 v_texCoord;                            \t\t\t\t\t\n" +
-        "in float vAlpha; \t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "in vec4 vColor; \t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "uniform float uAlpha;                         \t\t\t\t\t\t\t\n" +
-        "uniform vec4 uColor;                         \t\t\t\t\t\t\t\n" +
-        "uniform sampler2D s_texture;                         \t\t\t\t\n" +
-        "uniform sampler2D s_texture1;                         \t\t\t\t\n" +
-        "in float vIsGradiatObj;                         \t\t\t\t\t\n" +
-        "void main()                                          \t\t\t\t\t\t\n" +
-        "{                                                    \t\t\t\t\t\t\t\n" +
-        "  \tvec4 baseColor;\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "\tbaseColor = texture( s_texture, v_texCoord );\t\t\t\n" +
-        "\tif(vIsGradiatObj >= 1.0)\t\t\t\t\t\t\t\t\t\t\t\n" +
-        " \t\tbaseColor = uColor;\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "\telse \t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n" +
-        "\t\tbaseColor = baseColor*vColor;\t\t\t\t\t\t\t\t\n" +
-        "  \tfragColor = baseColor*vAlpha*uAlpha;\t\t\t\t\t\n" +
-        "}                                              \t\t\t\t\t\t\t\t\n";
 
     private final Context mContext;
     private final LuminousDotsScene mScene;
@@ -156,9 +87,17 @@ public class LuminousDotsGL extends GLESScene {
 
     @Override
     public void release() {
-        int[] tex = {mObjTexId0, mObjTexId0_1, mObjTexId0_64, mObjTexId0_1_64,
-                     mObjTexId1, mObjTexId2,
-                     mGlowTexId0, mGlowTexId1, mGlowTexId2};
+        int[] tex = {
+            mObjTexId0,
+            mObjTexId0_1,
+            mObjTexId0_64,
+            mObjTexId0_1_64,
+            mObjTexId1,
+            mObjTexId2,
+            mGlowTexId0,
+            mGlowTexId1,
+            mGlowTexId2
+        };
         GLES30.glDeleteTextures(tex.length, tex, 0);
 
         if (mProgram != 0) {
@@ -173,7 +112,11 @@ public class LuminousDotsGL extends GLESScene {
         mGLInit = true;
 
         // Compile shader
-        mProgram = createProgram(VERTEX_SHADER, FRAGMENT_SHADER);
+        String vs = AssetLoader.readText(
+                mContext, "luminousdots/shaders/GLES/luminousdots_dots_vs.glsl");
+        String fs = AssetLoader.readText(
+                mContext, "luminousdots/shaders/GLES/luminousdots_dots_fs.glsl");
+        mProgram = createProgram(vs, fs);
         if (mProgram == 0) {
             Log.e(TAG, "Shader program creation failed");
             return;
@@ -202,8 +145,8 @@ public class LuminousDotsGL extends GLESScene {
         // Set diagonal XY BEFORE building grid — grid size depends on it
         float aspect = (float) mWidth / (float) mHeight;
         mScene.resize(mWidth, mHeight, mWidth, mHeight);
-        LuminousDotsScene.frustumM(mProjMatrix, -aspect, aspect, -1f, 1f, 1.4f,
-                Math.max(mWidth, mHeight) + 100f);
+        LuminousDotsScene.frustumM(
+                mProjMatrix, -aspect, aspect, -1f, 1f, 1.4f, Math.max(mWidth, mHeight) + 100f);
 
         // Build grid (must be after resize so mDiagonalXY is set)
         mScene.buildGrid();
@@ -213,15 +156,15 @@ public class LuminousDotsGL extends GLESScene {
 
     private void loadTextures() {
         String base = "luminousdots/drawable/";
-        mObjTexId0      = loadTex(base + "box0_128.png");
-        mObjTexId0_1    = loadTex(base + "box0_1_128.png");
-        mObjTexId0_64   = loadTex(base + "box0_64.png");
+        mObjTexId0 = loadTex(base + "box0_128.png");
+        mObjTexId0_1 = loadTex(base + "box0_1_128.png");
+        mObjTexId0_64 = loadTex(base + "box0_64.png");
         mObjTexId0_1_64 = loadTex(base + "box0_1_64.png");
-        mObjTexId1      = loadTex(base + "round0.png");
-        mObjTexId2      = loadTex(base + "dot0.png");
-        mGlowTexId0  = loadTex(base + "glowbox.png");
-        mGlowTexId1  = loadTex(base + "glowdot.png");
-        mGlowTexId2  = loadTex(base + "glowround.png");
+        mObjTexId1 = loadTex(base + "round0.png");
+        mObjTexId2 = loadTex(base + "dot0.png");
+        mGlowTexId0 = loadTex(base + "glowbox.png");
+        mGlowTexId1 = loadTex(base + "glowdot.png");
+        mGlowTexId2 = loadTex(base + "glowround.png");
 
         Log.d(TAG, "Textures loaded: obj0=" + mObjTexId0 + " glow0=" + mGlowTexId0);
     }
@@ -236,10 +179,14 @@ public class LuminousDotsGL extends GLESScene {
             int[] tex = new int[1];
             GLES30.glGenTextures(1, tex, 0);
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
-            GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
-            GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+            GLES30.glTexParameterf(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+            GLES30.glTexParameterf(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+            GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
+            GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0);
             bmp.recycle();
             return tex[0];
@@ -265,7 +212,8 @@ public class LuminousDotsGL extends GLESScene {
         if (data == null || data.verticesUp == null) return;
 
         GLES30.glViewport(0, 0, mWidth, mHeight);
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT); // 16640 in original
+        GLES30.glClear(
+                GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT); // 16640 in original
         GLES30.glUseProgram(mProgram);
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
@@ -282,9 +230,15 @@ public class LuminousDotsGL extends GLESScene {
                     objTex = (data.colorState != 0) ? mObjTexId0_1 : mObjTexId0;
                 }
                 break;
-            case 1: objTex = mObjTexId1; break;
-            case 2: objTex = mObjTexId2; break;
-            default: objTex = mObjTexId0; break;
+            case 1:
+                objTex = mObjTexId1;
+                break;
+            case 2:
+                objTex = mObjTexId2;
+                break;
+            default:
+                objTex = mObjTexId0;
+                break;
         }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, objTex);
         GLES30.glUniform1i(mObjTexLoc, 0);
@@ -318,54 +272,102 @@ public class LuminousDotsGL extends GLESScene {
 
         // Pass 1: Left-Up, mMUpPattern, alpha = mBgAlphaLeftUp
         if (data.alphaLU > 0f) {
-            renderPass(data.verticesUp, data.indices, data,
-                -f2 / 2f, f2, 0f,
-                data.rotIdxLU0, data.alphaLU);
+            renderPass(
+                    data.verticesUp,
+                    data.indices,
+                    data,
+                    -f2 / 2f,
+                    f2,
+                    0f,
+                    data.rotIdxLU0,
+                    data.alphaLU);
         }
         // Pass 2: Left-Up cross-fade, mMUpPattern, alpha = 1 - mBgAlphaLeftUp
         if (1f - data.alphaLU > 0f) {
-            renderPass(data.verticesUp, data.indices, data,
-                -f2 / 2f, f2, 0f,
-                data.rotIdxLU1, 1f - data.alphaLU);
+            renderPass(
+                    data.verticesUp,
+                    data.indices,
+                    data,
+                    -f2 / 2f,
+                    f2,
+                    0f,
+                    data.rotIdxLU1,
+                    1f - data.alphaLU);
         }
 
         // Pass 3: Right-Up, mMDownPattern, alpha = mBgAlphaRightUp
         if (data.alphaRU > 0f) {
-            renderPass(data.verticesDown, data.indices, data,
-                f2 / 2f, f2, 0f,
-                data.rotIdxRU0, data.alphaRU);
+            renderPass(
+                    data.verticesDown,
+                    data.indices,
+                    data,
+                    f2 / 2f,
+                    f2,
+                    0f,
+                    data.rotIdxRU0,
+                    data.alphaRU);
         }
         // Pass 4: Right-Up cross-fade, mMDownPattern
         if (1f - data.alphaRU > 0f) {
-            renderPass(data.verticesDown, data.indices, data,
-                f2 / 2f, f2, 0f,
-                data.rotIdxRU1, 1f - data.alphaRU);
+            renderPass(
+                    data.verticesDown,
+                    data.indices,
+                    data,
+                    f2 / 2f,
+                    f2,
+                    0f,
+                    data.rotIdxRU1,
+                    1f - data.alphaRU);
         }
 
         // Pass 5: Left-Down, mMDownPattern, alpha = mBgAlphaLeftDown
         if (data.alphaLD > 0f) {
-            renderPass(data.verticesDown, data.indices, data,
-                -f2 / 2f, -f2, 0f,
-                data.rotIdxLD0, data.alphaLD);
+            renderPass(
+                    data.verticesDown,
+                    data.indices,
+                    data,
+                    -f2 / 2f,
+                    -f2,
+                    0f,
+                    data.rotIdxLD0,
+                    data.alphaLD);
         }
         // Pass 6: Left-Down cross-fade, mMDownPattern
         if (1f - data.alphaLD > 0f) {
-            renderPass(data.verticesDown, data.indices, data,
-                -f2 / 2f, -f2, 0f,
-                data.rotIdxLD1, 1f - data.alphaLD);
+            renderPass(
+                    data.verticesDown,
+                    data.indices,
+                    data,
+                    -f2 / 2f,
+                    -f2,
+                    0f,
+                    data.rotIdxLD1,
+                    1f - data.alphaLD);
         }
 
         // Pass 7: Right-Down, mMUpPattern, alpha = mBgAlphaRightDown
         if (data.alphaRD > 0f) {
-            renderPass(data.verticesUp, data.indices, data,
-                f2 / 2f, -f2, 0f,
-                data.rotIdxRD0, data.alphaRD);
+            renderPass(
+                    data.verticesUp,
+                    data.indices,
+                    data,
+                    f2 / 2f,
+                    -f2,
+                    0f,
+                    data.rotIdxRD0,
+                    data.alphaRD);
         }
         // Pass 8: Right-Down cross-fade, mMUpPattern
         if (1f - data.alphaRD > 0f) {
-            renderPass(data.verticesUp, data.indices, data,
-                f2 / 2f, -f2, 0f,
-                data.rotIdxRD1, 1f - data.alphaRD);
+            renderPass(
+                    data.verticesUp,
+                    data.indices,
+                    data,
+                    f2 / 2f,
+                    -f2,
+                    0f,
+                    data.rotIdxRD1,
+                    1f - data.alphaRD);
         }
 
         // --- Glow passes ---
@@ -374,19 +376,30 @@ public class LuminousDotsGL extends GLESScene {
             LuminousDotsScene.GlowData glow = data.glowList.get(gi);
             if (glow == null || glow.vertices == null) continue;
 
-            // Bind glow texture based on wallpaper shape (original: all glows use same texture = mShape)
+            // Bind glow texture based on wallpaper shape (original: all glows use same texture =
+            // mShape)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
             switch (data.shape) {
-                case 0: GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId0); break;
-                case 1: GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId1); break;
-                case 2: GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId2); break;
-                default: GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId0); break;
+                case 0:
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId0);
+                    break;
+                case 1:
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId1);
+                    break;
+                case 2:
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId2);
+                    break;
+                default:
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGlowTexId0);
+                    break;
             }
 
-            float[] rot = LuminousDotsScene.ROTATE_TYPE[LuminousDotsScene.ROTATE_IDX[data.rotIdxGlow][0]];
+            float[] rot =
+                    LuminousDotsScene.ROTATE_TYPE[LuminousDotsScene.ROTATE_IDX[data.rotIdxGlow][0]];
             float[] mvp = mGlowMvp;
             // Glow uses rotate→scale with NO translate (matching original Glow.draw())
-            LuminousDotsScene.buildMVPGlow(mvp, mProjMatrix, mHeight, data.mScale, rot, data.camPx, data.camPy);
+            LuminousDotsScene.buildMVPGlow(
+                    mvp, mProjMatrix, mHeight, data.mScale, rot, data.camPx, data.camPy);
 
             bindVertexAttribs(glow.vertices);
             GLES30.glUniformMatrix4fv(mMVPLoc, 1, false, mvp, 0);
@@ -394,20 +407,30 @@ public class LuminousDotsGL extends GLESScene {
         }
     }
 
-    private void renderPass(java.nio.FloatBuffer vertices, java.nio.ShortBuffer indices,
-                             LuminousDotsScene.SceneData data,
-                             float tx, float ty, float tz,
-                             int rotIdx, float alpha) {
+    private void renderPass(
+            java.nio.FloatBuffer vertices,
+            java.nio.ShortBuffer indices,
+            LuminousDotsScene.SceneData data,
+            float tx,
+            float ty,
+            float tz,
+            int rotIdx,
+            float alpha) {
         if (vertices == null || indices == null) return;
 
         float[] rot = LuminousDotsScene.ROTATE_TYPE[LuminousDotsScene.ROTATE_IDX[rotIdx][0]];
         float[] mvp = mRenderPassMvp;
-        LuminousDotsScene.buildMVP(mvp, mProjMatrix, mHeight, tx, ty, tz, data.mScale, rot, data.camPx, data.camPy);
+        LuminousDotsScene.buildMVP(
+                mvp, mProjMatrix, mHeight, tx, ty, tz, data.mScale, rot, data.camPx, data.camPy);
 
         bindVertexAttribs(vertices);
         GLES30.glUniformMatrix4fv(mMVPLoc, 1, false, mvp, 0);
         GLES30.glUniform1f(mAlphaLoc, alpha);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, LuminousDotsScene.QUADS * 6, GLES30.GL_UNSIGNED_SHORT, indices);
+        GLES30.glDrawElements(
+                GLES30.GL_TRIANGLES,
+                LuminousDotsScene.QUADS * 6,
+                GLES30.GL_UNSIGNED_SHORT,
+                indices);
     }
 
     private void bindVertexAttribs(java.nio.FloatBuffer buf) {

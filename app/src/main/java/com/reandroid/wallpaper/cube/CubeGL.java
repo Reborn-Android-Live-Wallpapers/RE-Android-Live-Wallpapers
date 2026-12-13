@@ -6,9 +6,8 @@ import android.opengl.GLES30;
 import android.util.Log;
 
 import com.reandroid.gles.GLESScene;
+import com.reandroid.utils.AssetLoader;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
 public class CubeGL extends GLESScene {
@@ -18,6 +17,7 @@ public class CubeGL extends GLESScene {
     public static final String KEY_SHAPE = CubeScene.KEY_SHAPE;
 
     private final CubeScene mScene;
+    private final Context mContext;
 
     private int mLineProgram;
     private int mLinePositionLoc;
@@ -34,24 +34,9 @@ public class CubeGL extends GLESScene {
     private float[] mRingVerts = new float[CIRCLE_SEGMENTS * 2];
     private FloatBuffer mRingBuf;
 
-    private static final String LINE_VS =
-            "#version 300 es\n" +
-            "in vec2 aPosition;\n" +
-            "void main() {\n" +
-            "    gl_Position = vec4(aPosition, 0.0, 1.0);\n" +
-            "}";
-
-    private static final String LINE_FS =
-            "#version 300 es\n" +
-            "precision mediump float;\n" +
-            "out vec4 fragColor;\n" +
-            "uniform vec4 uColor;\n" +
-            "void main() {\n" +
-            "    fragColor = uColor;\n" +
-            "}";
-
     public CubeGL(int width, int height, Context context) {
         super(width, height);
+        mContext = context.getApplicationContext();
         mScene = new CubeScene(context);
     }
 
@@ -123,7 +108,8 @@ public class CubeGL extends GLESScene {
         if (mInitialized || mResources == null) return;
         if (mScene.mOriginalPoints == null) {
             String shape = mScene.getPrefs() != null
-                    ? mScene.getPrefs().getString(KEY_SHAPE, "cube") : "cube";
+                    ? mScene.getPrefs().getString(KEY_SHAPE, "cube")
+                    : "cube";
             mScene.loadShape(shape);
         }
 
@@ -131,7 +117,9 @@ public class CubeGL extends GLESScene {
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
 
-        mLineProgram = createProgram(LINE_VS, LINE_FS);
+        String vs = AssetLoader.readText(mContext, "cube/shaders/GLES/cube_line_vs.glsl");
+        String fs = AssetLoader.readText(mContext, "cube/shaders/GLES/cube_line_fs.glsl");
+        mLineProgram = createProgram(vs, fs);
         if (mLineProgram == 0) {
             Log.e(TAG, "Shader program creation failed");
             return;
@@ -217,7 +205,4 @@ public class CubeGL extends GLESScene {
         GLES30.glDrawArrays(GLES30.GL_LINE_LOOP, 0, CIRCLE_SEGMENTS);
         GLES30.glDisableVertexAttribArray(mLinePositionLoc);
     }
-
-
-
 }

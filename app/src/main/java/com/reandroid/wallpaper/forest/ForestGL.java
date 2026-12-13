@@ -179,25 +179,8 @@ public class ForestGL extends GLESScene {
     // ---- GL init ----
 
     private void initGL() {
-        String vs = "#version 300 es\n"
-                + "in vec4 aPosition;\n"
-                + "in vec2 aTexCoord;\n"
-                + "out vec2 vTexCoord;\n"
-                + "uniform mat4 uMVPMatrix;\n"
-                + "void main() {\n"
-                + "  gl_Position = uMVPMatrix * aPosition;\n"
-                + "  vTexCoord = aTexCoord;\n"
-                + "}";
-        String fs = "#version 300 es\n"
-                + "precision mediump float;\n"
-                + "out vec4 fragColor;\n"
-                + "in vec2 vTexCoord;\n"
-                + "uniform sampler2D uTexture;\n"
-                + "uniform float uAlpha;\n"
-                + "void main() {\n"
-                + "  vec4 c = texture(uTexture, vTexCoord);\n"
-                + "  fragColor = vec4(c.rgb, c.a * uAlpha);\n"
-                + "}";
+        String vs = AssetLoader.readText(mContext, "forest/shaders/GLES/forest_sprite_vs.glsl");
+        String fs = AssetLoader.readText(mContext, "forest/shaders/GLES/forest_sprite_fs.glsl");
 
         mProgram = createProgram(vs, fs);
         mAPosition = GLES30.glGetAttribLocation(mProgram, "aPosition");

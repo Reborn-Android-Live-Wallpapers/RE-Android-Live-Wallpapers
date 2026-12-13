@@ -1,0 +1,10 @@
+#version 300 es
+precision mediump float;
+out vec4 fragColor;
+in vec2 vTexCoord;
+uniform sampler2D uTexture;
+uniform float uAlpha;
+void main() {
+  vec4 c = texture(uTexture, vTexCoord);
+  fragColor = vec4(c.rgb, c.a * uAlpha);
+}
