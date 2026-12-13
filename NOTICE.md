@@ -28,6 +28,7 @@ asset, please open an issue and it will be removed.
 - Samsung platform wallpapers: aurora1, aurora2, bluesea, dandelion, deepsea, forest,
   luminousdots, ocean, oceanwaves, windmill
 - MediaTek platform wallpapers: bokeh, fireworks, microbes, wildworld
+- ZTE platform wallpaper: mushroom
 - Sony: cosmicflow, earth
 - Vivo: silk
 - Android Studio sample: cube

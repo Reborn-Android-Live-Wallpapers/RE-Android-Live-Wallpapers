@@ -1,0 +1,4 @@
+{
+  "plugin": "com.reandroid.wallpaper.mushroom.MushroomPlugin",
+  "previewClass": "com.reandroid.wallpaper.mushroom.MushroomGL"
+}
