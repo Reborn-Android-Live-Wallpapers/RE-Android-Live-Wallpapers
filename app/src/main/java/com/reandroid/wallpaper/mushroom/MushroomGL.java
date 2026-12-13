@@ -82,6 +82,8 @@ public class MushroomGL extends GLESScene {
     private static final float NEAR = 0.1f;
     private static final float FAR = 100.0f;
 
+    private static final String SHADER_DIR = "mushroom/shaders/GLES/";
+
     private final Context mContext;
     private final MushroomScene mScene = new MushroomScene();
 
@@ -183,9 +185,15 @@ public class MushroomGL extends GLESScene {
     protected void onCreate() {
         if (mInitialized || mFailed || mResources == null) return;
 
-        mMeshProgram = createProgram(MESH_VERTEX_SHADER, MESH_FRAGMENT_SHADER);
-        mFlareProgram = createProgram(FLARE_VERTEX_SHADER, FLARE_FRAGMENT_SHADER);
-        mGrassProgram = createProgram(GRASS_VERTEX_SHADER, GRASS_FRAGMENT_SHADER);
+        String meshVs = AssetLoader.readText(mContext, SHADER_DIR + "mushroom_mesh_vs.glsl");
+        String meshFs = AssetLoader.readText(mContext, SHADER_DIR + "mushroom_mesh_fs.glsl");
+        String flareVs = AssetLoader.readText(mContext, SHADER_DIR + "mushroom_flare_vs.glsl");
+        String flareFs = AssetLoader.readText(mContext, SHADER_DIR + "mushroom_flare_fs.glsl");
+        String grassVs = AssetLoader.readText(mContext, SHADER_DIR + "mushroom_grass_vs.glsl");
+        String grassFs = AssetLoader.readText(mContext, SHADER_DIR + "mushroom_grass_fs.glsl");
+        mMeshProgram = createProgram(meshVs, meshFs);
+        mFlareProgram = createProgram(flareVs, flareFs);
+        mGrassProgram = createProgram(grassVs, grassFs);
         if (mMeshProgram == 0 || mFlareProgram == 0 || mGrassProgram == 0) {
             mFailed = true;
             return;
@@ -698,147 +706,4 @@ public class MushroomGL extends GLESScene {
         if (mFlareProgram != 0) GLES30.glDeleteProgram(mFlareProgram);
         if (mGrassProgram != 0) GLES30.glDeleteProgram(mGrassProgram);
     }
-
-    private static final String MESH_VERTEX_SHADER = "#version 300 es\n"
-            + "in vec3 aPosition;\n"
-            + "in vec3 aNormal;\n"
-            + "in vec2 aUv;\n"
-            + "uniform mat4 uMvp;\n"
-            + "uniform mat4 uModel;\n"
-            + "uniform float uFlipV;\n"
-            + "out vec3 vNormal;\n"
-            + "out vec3 vWorldPos;\n"
-            + "out vec2 vUv;\n"
-            + "void main() {\n"
-            + "  vec4 world = uModel * vec4(aPosition, 1.0);\n"
-            + "  vWorldPos = world.xyz;\n"
-            + "  vNormal = mat3(uModel) * aNormal;\n"
-            + "  vUv = vec2(aUv.x, uFlipV > 0.5 ? 1.0 - aUv.y : aUv.y);\n"
-            + "  gl_Position = uMvp * vec4(aPosition, 1.0);\n"
-            + "}\n";
-
-    private static final String MESH_FRAGMENT_SHADER = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec3 vNormal;\n"
-            + "in vec3 vWorldPos;\n"
-            + "in vec2 vUv;\n"
-            + "uniform sampler2D uTex;\n"
-            + "uniform vec3 uLightPos;\n"
-            + "uniform vec3 uCameraPos;\n"
-            + "uniform float uAmbient;\n"
-            + "uniform float uDiffuse;\n"
-            + "uniform float uSpecular;\n"
-            + "uniform float uUnlit;\n"
-            + "uniform float uTwoSided;\n"
-            + "uniform float uOpacity;\n"
-            + "uniform float uAlphaTest;\n"
-            + "out vec4 fragColor;\n"
-            + "void main() {\n"
-            + "  vec4 texel = texture(uTex, vUv);\n"
-            + "  if (uAlphaTest > 0.0 && texel.a < uAlphaTest) discard;\n"
-            + "  vec3 color;\n"
-            + "  if (uUnlit > 0.5) {\n"
-            + "    color = texel.rgb;\n"
-            + "  } else {\n"
-            + "    vec3 n = normalize(vNormal);\n"
-            + "    vec3 l = normalize(uLightPos - vWorldPos);\n"
-            + "    float ndl = dot(n, l);\n"
-            + "    if (uTwoSided > 0.5) ndl = abs(ndl);\n"
-            + "    ndl = max(ndl, 0.0);\n"
-            + "    vec3 v = normalize(uCameraPos - vWorldPos);\n"
-            + "    vec3 h = normalize(l + v);\n"
-            + "    float spec = pow(max(dot(n, h), 0.0), 28.0) * uSpecular;\n"
-            + "    color = texel.rgb * (uAmbient + uDiffuse * ndl) + vec3(spec);\n"
-            + "  }\n"
-            + "  fragColor = vec4(color, texel.a * uOpacity);\n"
-            + "}\n";
-
-    private static final String FLARE_VERTEX_SHADER = "#version 300 es\n"
-            + "in vec2 aPosition;\n"
-            + "in vec2 aUv;\n"
-            + "uniform vec2 uCenter;\n"
-            + "uniform vec2 uSize;\n"
-            + "out vec2 vUv;\n"
-            + "void main() {\n"
-            + "  vUv = aUv;\n"
-            + "  vec2 p = uCenter + aPosition * uSize;\n"
-            + "  gl_Position = vec4(p, 0.0, 1.0);\n"
-            + "}\n";
-
-    private static final String FLARE_FRAGMENT_SHADER = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec2 vUv;\n"
-            + "uniform sampler2D uTex;\n"
-            + "uniform vec4 uColor;\n"
-            + "out vec4 fragColor;\n"
-            + "void main() {\n"
-            + "  vec4 t = texture(uTex, vUv);\n"
-            + "  fragColor = vec4(t.rgb * uColor.rgb, t.a * uColor.a);\n"
-            + "}\n";
-
-    private static final String GRASS_VERTEX_SHADER = "#version 300 es\n"
-            + "in vec2 aLocal;\n"
-            + "in vec3 aRoot;\n"
-            + "in float aYaw;\n"
-            + "in float aHeight;\n"
-            + "in float aWidth;\n"
-            + "in float aBend;\n"
-            + "in float aPhase;\n"
-            + "in vec3 aBaseColor;\n"
-            + "in vec3 aTipColor;\n"
-            + "uniform mat4 uVp;\n"
-            + "uniform float uTime;\n"
-            + "uniform float uPlane;\n"
-            + "out vec3 vColor;\n"
-            + "void main() {\n"
-            + "  float t = aLocal.y;\n"
-            + "  float side = aLocal.x;\n"
-            + "  float c = cos(aYaw);\n"
-            + "  float s = sin(aYaw);\n"
-            + "  vec3 bendDir = vec3(c, 0.0, s);\n"
-            + "  vec3 widthDir = uPlane > 0.5 ? bendDir : vec3(-s, 0.0, c);\n"
-            + "  vec3 ctrl = aRoot + vec3(0.0, aHeight * 0.55, 0.0)\n"
-            + "      + bendDir * aBend * 0.65;\n"
-            + "  vec3 tip = aRoot + vec3(0.0, aHeight, 0.0) + bendDir * aBend;\n"
-            + "  float omt = 1.0 - t;\n"
-            + "  vec3 center = omt * omt * aRoot + 2.0 * omt * t * ctrl + t * t * tip;\n"
-            + "  float halfWidth = aWidth * (1.0 - 0.85 * t) * 0.5;\n"
-            + "  vec3 p = center + widthDir * (side * halfWidth);\n"
-            + "  vec2 root = aRoot.xz;\n"
-            + "  float spatial = dot(root, vec2(0.62, 0.48));\n"
-            + "  float rnd = fract(sin(aPhase * 12.9898) * 43758.5453);\n"
-            + "  float gustA = smoothstep(0.25, 0.9,\n"
-            + "      0.5 + 0.5 * sin(uTime * 0.13 + spatial * 0.37 + rnd * 2.0));\n"
-            + "  float gustB = smoothstep(0.40, 1.0,\n"
-            + "      0.5 + 0.5 * sin(uTime * 0.07 - spatial * 0.22 + 1.7));\n"
-            + "  float gust = 0.55 + 0.55 * gustA + 0.25 * gustB;\n"
-            + "  float tip2 = t * t;\n"
-            + "  float wave1 = sin(uTime * 1.35 + spatial * 0.85 + aPhase * 0.9);\n"
-            + "  float wave2 = sin(uTime * 0.61 - spatial * 0.42 + aPhase * 1.7);\n"
-            + "  float wave3 = sin(uTime * 2.17 + spatial * 1.70 + rnd * 4.0);\n"
-            + "  float sway = (wave1 * 0.045 + wave2 * 0.030 + wave3 * 0.012)\n"
-            + "      * tip2 * gust * (0.70 + 0.30 * rnd);\n"
-            + "  float lean = (0.5 + 0.5 * sin(uTime * 0.09 + spatial * 0.18))\n"
-            + "      * 0.030 * tip2;\n"
-            + "  vec2 wobble = vec2(sin(uTime * 0.19 + spatial * 0.23),\n"
-            + "                     cos(uTime * 0.23 - spatial * 0.17));\n"
-            + "  vec2 windDir = normalize(vec2(0.90, 0.45) + 0.35 * wobble);\n"
-            + "  p.xz += windDir * (sway + lean);\n"
-            + "  vec3 color = mix(aBaseColor, aTipColor, t);\n"
-            + "  vec3 n = normalize(vec3(sin(aPhase) * 0.35, 1.0, cos(aPhase) * 0.35));\n"
-            + "  vec3 l = normalize(vec3(0.35, 0.9, 0.25));\n"
-            + "  float ndl = 0.5 + 0.5 * dot(n, l);\n"
-            + "  float ao = mix(0.62, 1.0, smoothstep(0.0, 0.25, t));\n"
-            + "  vColor = color * (0.72 + 0.32 * ndl) * ao;\n"
-            + "  vColor += vec3(0.020, 0.035, 0.008) * smoothstep(0.72, 1.0, t);\n"
-            + "  gl_Position = uVp * vec4(p, 1.0);\n"
-            + "}\n";
-
-    private static final String GRASS_FRAGMENT_SHADER = "#version 300 es\n"
-            + "precision mediump float;\n"
-            + "in vec3 vColor;\n"
-            + "out vec4 fragColor;\n"
-            + "void main() {\n"
-            + "  fragColor = vec4(vColor, 1.0);\n"
-            + "}\n";
 }
