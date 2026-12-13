@@ -86,6 +86,22 @@ public class MushroomGL extends GLESScene {
 
     private int mMeshProgram;
     private int mFlareProgram;
+    private int mGrassProgram;
+
+    private int mGrassVp;
+    private int mGrassTime;
+    private int mGrassPlane;
+    private int mGrassLocalLoc;
+    private int mGrassRootLoc;
+    private int mGrassYawLoc;
+    private int mGrassHeightLoc;
+    private int mGrassWidthLoc;
+    private int mGrassBendLoc;
+    private int mGrassPhaseLoc;
+    private int mGrassBaseColorLoc;
+    private int mGrassTipColorLoc;
+    private ProceduralGrass mProceduralGrass;
+    private volatile boolean mProceduralGrassEnabled;
 
     private int mMeshMvp;
     private int mMeshModel;
@@ -142,12 +158,14 @@ public class MushroomGL extends GLESScene {
 
     private boolean mInitialized;
     private boolean mFailed;
+    private long mStartTimeMs = -1L;
     /** Number of visible butterflies; each one is the left/right/middle MD2 trio. */
     private volatile int mButterflyCount = DEFAULT_BUTTERFLIES;
 
     public void setPluginPrefs(SharedPreferences prefs) {
         if (prefs == null) return;
         mScene.setAutoOrbit(prefs.getBoolean("mushroom_auto_orbit", true));
+        mProceduralGrassEnabled = prefs.getBoolean("mushroom_procedural_grass", false);
         int count = prefs.getInt("mushroom_butterflies", DEFAULT_BUTTERFLIES);
         if (count < 0) count = 0;
         if (count > MAX_BUTTERFLIES) count = MAX_BUTTERFLIES;
@@ -166,7 +184,8 @@ public class MushroomGL extends GLESScene {
 
         mMeshProgram = createProgram(MESH_VERTEX_SHADER, MESH_FRAGMENT_SHADER);
         mFlareProgram = createProgram(FLARE_VERTEX_SHADER, FLARE_FRAGMENT_SHADER);
-        if (mMeshProgram == 0 || mFlareProgram == 0) {
+        mGrassProgram = createProgram(GRASS_VERTEX_SHADER, GRASS_FRAGMENT_SHADER);
+        if (mMeshProgram == 0 || mFlareProgram == 0 || mGrassProgram == 0) {
             mFailed = true;
             return;
         }
@@ -196,6 +215,19 @@ public class MushroomGL extends GLESScene {
         mFlarePosLoc = GLES30.glGetAttribLocation(mFlareProgram, "aPosition");
         mFlareUvLoc = GLES30.glGetAttribLocation(mFlareProgram, "aUv");
 
+        mGrassVp = GLES30.glGetUniformLocation(mGrassProgram, "uVp");
+        mGrassTime = GLES30.glGetUniformLocation(mGrassProgram, "uTime");
+        mGrassPlane = GLES30.glGetUniformLocation(mGrassProgram, "uPlane");
+        mGrassLocalLoc = GLES30.glGetAttribLocation(mGrassProgram, "aLocal");
+        mGrassRootLoc = GLES30.glGetAttribLocation(mGrassProgram, "aRoot");
+        mGrassYawLoc = GLES30.glGetAttribLocation(mGrassProgram, "aYaw");
+        mGrassHeightLoc = GLES30.glGetAttribLocation(mGrassProgram, "aHeight");
+        mGrassWidthLoc = GLES30.glGetAttribLocation(mGrassProgram, "aWidth");
+        mGrassBendLoc = GLES30.glGetAttribLocation(mGrassProgram, "aBend");
+        mGrassPhaseLoc = GLES30.glGetAttribLocation(mGrassProgram, "aPhase");
+        mGrassBaseColorLoc = GLES30.glGetAttribLocation(mGrassProgram, "aBaseColor");
+        mGrassTipColorLoc = GLES30.glGetAttribLocation(mGrassProgram, "aTipColor");
+
         try {
             mBg = ObjMesh.load(mContext, MODEL_BG);
             mCao = ObjMesh.load(mContext, MODEL_CAO);
@@ -203,6 +235,7 @@ public class MushroomGL extends GLESScene {
             mLight = ObjMesh.load(mContext, MODEL_LIGHT);
             mMogu = ObjMesh.load(mContext, MODEL_MOGU);
             mWater = ObjMesh.load(mContext, MODEL_WATER);
+            mProceduralGrass = ProceduralGrass.create(mContext);
 
             mButterflies = new Md2Mesh[MD2_PATHS.length];
             mTexButterflies = new int[MD2_PATHS.length];
@@ -330,8 +363,13 @@ public class MushroomGL extends GLESScene {
         Matrix.setIdentityM(mModel, 0);
         drawMesh(mFloor, mTexFloor, mModel, false, true, 0.0f, 1.0f, 0.55f, 0.65f, 0.18f, FLIP_OBJ_V);
         drawMesh(mMogu, mTexMogu, mModel, false, false, 0.0f, 1.0f, 0.55f, 0.7f, 0.22f, FLIP_OBJ_V);
-        // Grass is an alpha-cutout card set: discard transparent texels but still write depth.
-        drawMesh(mCao, mTexCao, mModel, false, true, 0.35f, 1.0f, 0.5f, 0.65f, 0.0f, FLIP_OBJ_V);
+        if (mProceduralGrassEnabled && mProceduralGrass != null) {
+            drawProceduralGrass(timeMs);
+            GLES30.glUseProgram(mMeshProgram);
+        } else {
+            // Grass is an alpha-cutout card set: discard transparent texels but still write depth.
+            drawMesh(mCao, mTexCao, mModel, false, true, 0.35f, 1.0f, 0.5f, 0.65f, 0.0f, FLIP_OBJ_V);
+        }
 
         // Butterflies interpolate their two neighbouring MD2 frames each draw.
         GLES30.glUniform1f(mMeshFlipV, FLIP_MD2_V);
@@ -445,6 +483,71 @@ public class MushroomGL extends GLESScene {
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0);
     }
 
+    private void drawProceduralGrass(long timeMs) {
+        if (mStartTimeMs < 0L) mStartTimeMs = timeMs;
+        GLES30.glUseProgram(mGrassProgram);
+        GLES30.glUniformMatrix4fv(mGrassVp, 1, false, mViewProjection, 0);
+        // Keep the shader clock relative; an epoch-millisecond float loses the
+        // per-frame increments long before the blades get a chance to move.
+        GLES30.glUniform1f(mGrassTime, (timeMs - mStartTimeMs) * 0.001f);
+
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, mProceduralGrass.baseVbo);
+        GLES30.glEnableVertexAttribArray(mGrassLocalLoc);
+        GLES30.glVertexAttribPointer(mGrassLocalLoc, 2, GLES30.GL_FLOAT, false, 8, 0);
+        GLES30.glVertexAttribDivisor(mGrassLocalLoc, 0);
+
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, mProceduralGrass.instanceVbo);
+        int stride = ProceduralGrass.FLOATS_PER_INSTANCE * 4;
+        grassInstanceAttrib(mGrassRootLoc, 3, 0, stride);
+        grassInstanceAttrib(mGrassYawLoc, 1, 12, stride);
+        grassInstanceAttrib(mGrassHeightLoc, 1, 16, stride);
+        grassInstanceAttrib(mGrassWidthLoc, 1, 20, stride);
+        grassInstanceAttrib(mGrassBendLoc, 1, 24, stride);
+        grassInstanceAttrib(mGrassPhaseLoc, 1, 28, stride);
+        grassInstanceAttrib(mGrassBaseColorLoc, 3, 32, stride);
+        grassInstanceAttrib(mGrassTipColorLoc, 3, 44, stride);
+
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, mProceduralGrass.ibo);
+        // Blades are two crossed single-sided planes; both sides have to render.
+        GLES30.glDisable(GLES30.GL_CULL_FACE);
+        GLES30.glUniform1f(mGrassPlane, 0.0f);
+        GLES30.glDrawElementsInstanced(
+                GLES30.GL_TRIANGLES, 18, GLES30.GL_UNSIGNED_SHORT, 0,
+                mProceduralGrass.instanceCount);
+        GLES30.glUniform1f(mGrassPlane, 1.0f);
+        GLES30.glDrawElementsInstanced(
+                GLES30.GL_TRIANGLES, 18, GLES30.GL_UNSIGNED_SHORT, 0,
+                mProceduralGrass.instanceCount);
+        GLES30.glEnable(GLES30.GL_CULL_FACE);
+
+        GLES30.glDisableVertexAttribArray(mGrassLocalLoc);
+        GLES30.glDisableVertexAttribArray(mGrassRootLoc);
+        GLES30.glDisableVertexAttribArray(mGrassYawLoc);
+        GLES30.glDisableVertexAttribArray(mGrassHeightLoc);
+        GLES30.glDisableVertexAttribArray(mGrassWidthLoc);
+        GLES30.glDisableVertexAttribArray(mGrassBendLoc);
+        GLES30.glDisableVertexAttribArray(mGrassPhaseLoc);
+        GLES30.glDisableVertexAttribArray(mGrassBaseColorLoc);
+        GLES30.glDisableVertexAttribArray(mGrassTipColorLoc);
+        GLES30.glVertexAttribDivisor(mGrassRootLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassYawLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassHeightLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassWidthLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassBendLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassPhaseLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassBaseColorLoc, 0);
+        GLES30.glVertexAttribDivisor(mGrassTipColorLoc, 0);
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, 0);
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0);
+    }
+
+    private void grassInstanceAttrib(int location, int size, int offset, int stride) {
+        GLES30.glEnableVertexAttribArray(location);
+        GLES30.glVertexAttribPointer(
+                location, size, GLES30.GL_FLOAT, false, stride, offset);
+        GLES30.glVertexAttribDivisor(location, 1);
+    }
+
     private void drawLensFlare() {
         float lightNdcX;
         float lightNdcY;
@@ -525,6 +628,7 @@ public class MushroomGL extends GLESScene {
         if (mLight != null) mLight.release();
         if (mMogu != null) mMogu.release();
         if (mWater != null) mWater.release();
+        if (mProceduralGrass != null) mProceduralGrass.release();
         if (mButterflies != null) {
             for (Md2Mesh mesh : mButterflies) {
                 if (mesh != null) mesh.release();
@@ -545,6 +649,7 @@ public class MushroomGL extends GLESScene {
         }
         if (mMeshProgram != 0) GLES30.glDeleteProgram(mMeshProgram);
         if (mFlareProgram != 0) GLES30.glDeleteProgram(mFlareProgram);
+        if (mGrassProgram != 0) GLES30.glDeleteProgram(mGrassProgram);
     }
 
     private static final String MESH_VERTEX_SHADER =
@@ -626,5 +731,73 @@ public class MushroomGL extends GLESScene {
                     + "void main() {\n"
                     + "  vec4 t = texture(uTex, vUv);\n"
                     + "  fragColor = vec4(t.rgb * uColor.rgb, t.a * uColor.a);\n"
+                    + "}\n";
+
+    private static final String GRASS_VERTEX_SHADER =
+            "#version 300 es\n"
+                    + "in vec2 aLocal;\n"
+                    + "in vec3 aRoot;\n"
+                    + "in float aYaw;\n"
+                    + "in float aHeight;\n"
+                    + "in float aWidth;\n"
+                    + "in float aBend;\n"
+                    + "in float aPhase;\n"
+                    + "in vec3 aBaseColor;\n"
+                    + "in vec3 aTipColor;\n"
+                    + "uniform mat4 uVp;\n"
+                    + "uniform float uTime;\n"
+                    + "uniform float uPlane;\n"
+                    + "out vec3 vColor;\n"
+                    + "void main() {\n"
+                    + "  float t = aLocal.y;\n"
+                    + "  float side = aLocal.x;\n"
+                    + "  float c = cos(aYaw);\n"
+                    + "  float s = sin(aYaw);\n"
+                    + "  vec3 bendDir = vec3(c, 0.0, s);\n"
+                    + "  vec3 widthDir = uPlane > 0.5 ? bendDir : vec3(-s, 0.0, c);\n"
+                    + "  vec3 ctrl = aRoot + vec3(0.0, aHeight * 0.55, 0.0)\n"
+                    + "      + bendDir * aBend * 0.65;\n"
+                    + "  vec3 tip = aRoot + vec3(0.0, aHeight, 0.0) + bendDir * aBend;\n"
+                    + "  float omt = 1.0 - t;\n"
+                    + "  vec3 center = omt * omt * aRoot + 2.0 * omt * t * ctrl + t * t * tip;\n"
+                    + "  float halfWidth = aWidth * (1.0 - 0.85 * t) * 0.5;\n"
+                    + "  vec3 p = center + widthDir * (side * halfWidth);\n"
+                    + "  vec2 root = aRoot.xz;\n"
+                    + "  float spatial = dot(root, vec2(0.62, 0.48));\n"
+                    + "  float rnd = fract(sin(aPhase * 12.9898) * 43758.5453);\n"
+                    + "  float gustA = smoothstep(0.25, 0.9,\n"
+                    + "      0.5 + 0.5 * sin(uTime * 0.13 + spatial * 0.37 + rnd * 2.0));\n"
+                    + "  float gustB = smoothstep(0.40, 1.0,\n"
+                    + "      0.5 + 0.5 * sin(uTime * 0.07 - spatial * 0.22 + 1.7));\n"
+                    + "  float gust = 0.55 + 0.55 * gustA + 0.25 * gustB;\n"
+                    + "  float tip2 = t * t;\n"
+                    + "  float wave1 = sin(uTime * 1.35 + spatial * 0.85 + aPhase * 0.9);\n"
+                    + "  float wave2 = sin(uTime * 0.61 - spatial * 0.42 + aPhase * 1.7);\n"
+                    + "  float wave3 = sin(uTime * 2.17 + spatial * 1.70 + rnd * 4.0);\n"
+                    + "  float sway = (wave1 * 0.045 + wave2 * 0.030 + wave3 * 0.012)\n"
+                    + "      * tip2 * gust * (0.70 + 0.30 * rnd);\n"
+                    + "  float lean = (0.5 + 0.5 * sin(uTime * 0.09 + spatial * 0.18))\n"
+                    + "      * 0.030 * tip2;\n"
+                    + "  vec2 wobble = vec2(sin(uTime * 0.19 + spatial * 0.23),\n"
+                    + "                     cos(uTime * 0.23 - spatial * 0.17));\n"
+                    + "  vec2 windDir = normalize(vec2(0.90, 0.45) + 0.35 * wobble);\n"
+                    + "  p.xz += windDir * (sway + lean);\n"
+                    + "  vec3 color = mix(aBaseColor, aTipColor, t);\n"
+                    + "  vec3 n = normalize(vec3(sin(aPhase) * 0.35, 1.0, cos(aPhase) * 0.35));\n"
+                    + "  vec3 l = normalize(vec3(0.35, 0.9, 0.25));\n"
+                    + "  float ndl = 0.5 + 0.5 * dot(n, l);\n"
+                    + "  float ao = mix(0.62, 1.0, smoothstep(0.0, 0.25, t));\n"
+                    + "  vColor = color * (0.72 + 0.32 * ndl) * ao;\n"
+                    + "  vColor += vec3(0.020, 0.035, 0.008) * smoothstep(0.72, 1.0, t);\n"
+                    + "  gl_Position = uVp * vec4(p, 1.0);\n"
+                    + "}\n";
+
+    private static final String GRASS_FRAGMENT_SHADER =
+            "#version 300 es\n"
+                    + "precision mediump float;\n"
+                    + "in vec3 vColor;\n"
+                    + "out vec4 fragColor;\n"
+                    + "void main() {\n"
+                    + "  fragColor = vec4(vColor, 1.0);\n"
                     + "}\n";
 }

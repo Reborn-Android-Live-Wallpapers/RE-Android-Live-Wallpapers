@@ -1,6 +1,7 @@
 {
   "title": "3D キノコ",
   "mushroom_auto_orbit": "待機中の周回",
+  "mushroom_procedural_grass": "プロシージャル草地",
   "mushroom_butterflies": "蝶の数",
   "desc": "蝶が静かなキノコの森を舞い、水面がゆっくり流れ、光がやわらかく揺らめきます。"
 }

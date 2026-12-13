@@ -1,6 +1,7 @@
 {
   "title": "3D 蘑菇",
   "mushroom_auto_orbit": "待机环绕",
+  "mushroom_procedural_grass": "程序化草地",
   "mushroom_butterflies": "蝴蝶数量",
   "desc": "蝴蝶绕着安静的蘑菇丛飞舞，水面缓缓流动，光晕柔和。"
 }

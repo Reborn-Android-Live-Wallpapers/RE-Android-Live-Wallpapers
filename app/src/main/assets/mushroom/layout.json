@@ -7,6 +7,12 @@
       "default": true
     },
     {
+      "type": "switch",
+      "key": "mushroom_procedural_grass",
+      "title": "mushroom_procedural_grass",
+      "default": false
+    },
+    {
       "type": "seekbar",
       "key": "mushroom_butterflies",
       "title": "mushroom_butterflies",

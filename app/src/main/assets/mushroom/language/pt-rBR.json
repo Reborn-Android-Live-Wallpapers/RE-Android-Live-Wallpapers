@@ -1,6 +1,7 @@
 {
   "title": "Cogumelos 3D",
   "mushroom_auto_orbit": "Órbita em repouso",
+  "mushroom_procedural_grass": "Grama procedural",
   "mushroom_butterflies": "Borboletas",
   "desc": "Borboletas circulam por um bosque de cogumelos, com água corrente e um brilho suave."
 }
