@@ -1,6 +1,7 @@
 package com.reandroid.wallpaper.mushroom;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.opengl.GLES30;
 import android.opengl.GLUtils;
@@ -66,6 +67,8 @@ public class MushroomGL extends GLESScene {
 
     private static final float[] LIGHT_TRANSLATION = {-0.4f, 0.4f, 0.0f};
     private static final float[] BG_TRANSLATION = {0.0f, 0.2f, 0.0f};
+    private static final int DEFAULT_BUTTERFLIES = 2;
+    private static final int MAX_BUTTERFLIES = 6;
     /**
      * The painted backdrop was authored for 16:9; tall screens reveal its top rim.
      * Scale it uniformly so the texture is not stretched, and so the 2x landscape
@@ -139,6 +142,17 @@ public class MushroomGL extends GLESScene {
 
     private boolean mInitialized;
     private boolean mFailed;
+    /** Number of visible butterflies; each one is the left/right/middle MD2 trio. */
+    private volatile int mButterflyCount = DEFAULT_BUTTERFLIES;
+
+    public void setPluginPrefs(SharedPreferences prefs) {
+        if (prefs == null) return;
+        mScene.setAutoOrbit(prefs.getBoolean("mushroom_auto_orbit", true));
+        int count = prefs.getInt("mushroom_butterflies", DEFAULT_BUTTERFLIES);
+        if (count < 0) count = 0;
+        if (count > MAX_BUTTERFLIES) count = MAX_BUTTERFLIES;
+        mButterflyCount = count;
+    }
 
     public MushroomGL(int width, int height, Context context) {
         super(width, height);
@@ -322,10 +336,22 @@ public class MushroomGL extends GLESScene {
         // Butterflies interpolate their two neighbouring MD2 frames each draw.
         GLES30.glUniform1f(mMeshFlipV, FLIP_MD2_V);
         float sequence = mScene.sequence();
-        for (int i = 0; i < mButterflies.length; i++) {
-            Md2Mesh butterfly = mButterflies[i];
-            butterfly.update(sequence);
-            drawMd2(butterfly, mTexButterflies[i], 0.25f);
+        int butterflyCount = mButterflyCount;
+        for (int i = 0; i < butterflyCount; i++) {
+            // The first two copies are the original blue/yellow pair and share the
+            // scene clock. Extras alternate colours and are phase-shifted so they
+            // do not stack on the same point of the loop.
+            int set = i & 1;
+            float butterflySequence = sequence;
+            if (i >= 2) {
+                butterflySequence += 0.37f * (i - 1);
+                butterflySequence -= (float) Math.floor(butterflySequence);
+            }
+            for (int part = 0; part < 3; part++) {
+                int index = set * 3 + part;
+                mButterflies[index].update(butterflySequence);
+                drawMd2(mButterflies[index], mTexButterflies[index], 0.25f);
+            }
         }
 
         // Additive water and light shaft.

@@ -1,4 +1,6 @@
 {
   "title": "Cogumelos 3D",
-  "desc": "Duas borboletas circulam por um bosque de cogumelos, com água corrente e um brilho suave."
+  "mushroom_auto_orbit": "Órbita em repouso",
+  "mushroom_butterflies": "Borboletas",
+  "desc": "Borboletas circulam por um bosque de cogumelos, com água corrente e um brilho suave."
 }

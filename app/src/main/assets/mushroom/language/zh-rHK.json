@@ -1,4 +1,6 @@
 {
   "title": "3D 蘑菇",
-  "desc": "兩隻蝴蝶繞著寧靜的蘑菇叢飛舞，水面緩緩流動，光暈柔和。"
+  "mushroom_auto_orbit": "待機環繞",
+  "mushroom_butterflies": "蝴蝶數量",
+  "desc": "蝴蝶繞著寧靜的蘑菇叢飛舞，水面緩緩流動，光暈柔和。"
 }

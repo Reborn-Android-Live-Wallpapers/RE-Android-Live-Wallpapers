@@ -37,6 +37,7 @@ public final class MushroomScene {
     private float mOrbit;
     private float mKick;
     private int mOrbitDirection = 1;
+    private volatile boolean mAutoOrbit = true;
     private float mWaterAngle;
     private float mSequence;
     private long mLastTime = -1L;
@@ -47,6 +48,11 @@ public final class MushroomScene {
     public void setViewport(int width, int height) {
         // The renderer derives landscape from the same pair; kept for symmetry
         // with the other scenes' lifecycle calls.
+    }
+
+    /** Turns the slow idle camera orbit on or off; touch drag still works either way. */
+    public void setAutoOrbit(boolean enabled) {
+        mAutoOrbit = enabled;
     }
 
     public void update(long timeMs) {
@@ -71,7 +77,7 @@ public final class MushroomScene {
             mOrbitDirection = mKick > 0.0f ? 1 : -1;
             mKick *= (float) Math.pow(KICK_DECAY, dt * 60.0f);
             if (Math.abs(mKick) <= KICK_STOP) mKick = 0.0f;
-        } else {
+        } else if (mAutoOrbit) {
             mOrbit += mOrbitDirection * IDLE_ORBIT_SPEED * dt;
         }
         if (mOrbit > (float) (Math.PI * 2.0)) {

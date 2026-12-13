@@ -1,4 +1,6 @@
 {
   "title": "3D Mushroom",
-  "desc": "Two butterflies circle a quiet mushroom grove while the water drifts and the light glows softly."
+  "mushroom_auto_orbit": "Idle orbit",
+  "mushroom_butterflies": "Butterflies",
+  "desc": "Butterflies circle a quiet mushroom grove while the water drifts and the light glows softly."
 }

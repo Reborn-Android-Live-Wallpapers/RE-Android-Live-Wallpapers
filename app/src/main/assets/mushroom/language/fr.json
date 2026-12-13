@@ -1,4 +1,6 @@
 {
   "title": "Champignons 3D",
-  "desc": "Deux papillons tournoient au-dessus d'une clairière de champignons, entre eau mouvante et halo lumineux."
+  "mushroom_auto_orbit": "Orbite au repos",
+  "mushroom_butterflies": "Papillons",
+  "desc": "Des papillons tournoient au-dessus d'une clairière de champignons, entre eau mouvante et halo lumineux."
 }

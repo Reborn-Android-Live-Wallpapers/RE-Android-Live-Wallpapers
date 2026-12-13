@@ -1,4 +1,6 @@
 {
   "title": "3D-Pilze",
-  "desc": "Zwei Schmetterlinge kreisen über einer stillen Pilzwiese, während Wasser und Licht sanft fließen."
+  "mushroom_auto_orbit": "Leerlauf-Orbit",
+  "mushroom_butterflies": "Schmetterlinge",
+  "desc": "Schmetterlinge kreisen über einer stillen Pilzwiese, während Wasser und Licht sanft fließen."
 }
