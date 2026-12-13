@@ -107,19 +107,27 @@ final class ProceduralGrass {
         instanceBuffer.put(data).position(0);
 
         float[] base = {
-                -1.0f, 0.0f,
-                1.0f, 0.0f,
-                -1.0f, 1.0f / 3.0f,
-                1.0f, 1.0f / 3.0f,
-                -1.0f, 2.0f / 3.0f,
-                1.0f, 2.0f / 3.0f,
-                -1.0f, 1.0f,
-                1.0f, 1.0f,
+            -1.0f,
+            0.0f,
+            1.0f,
+            0.0f,
+            -1.0f,
+            1.0f / 3.0f,
+            1.0f,
+            1.0f / 3.0f,
+            -1.0f,
+            2.0f / 3.0f,
+            1.0f,
+            2.0f / 3.0f,
+            -1.0f,
+            1.0f,
+            1.0f,
+            1.0f,
         };
         short[] indices = {
-                0, 1, 2, 1, 3, 2,
-                2, 3, 4, 3, 5, 4,
-                4, 5, 6, 5, 7, 6,
+            0, 1, 2, 1, 3, 2,
+            2, 3, 4, 3, 5, 4,
+            4, 5, 6, 5, 7, 6,
         };
         FloatBuffer baseBuffer = ByteBuffer.allocateDirect(base.length * 4)
                 .order(ByteOrder.nativeOrder())
@@ -140,8 +148,10 @@ final class ProceduralGrass {
                 GLES30.GL_ARRAY_BUFFER, base.length * 4, baseBuffer, GLES30.GL_STATIC_DRAW);
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ids[2]);
         GLES30.glBufferData(
-                GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.length * 2,
-                indexBuffer, GLES30.GL_STATIC_DRAW);
+                GLES30.GL_ELEMENT_ARRAY_BUFFER,
+                indices.length * 2,
+                indexBuffer,
+                GLES30.GL_STATIC_DRAW);
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0);
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, 0);
 
@@ -177,9 +187,11 @@ final class ProceduralGrass {
         SurfacePoint p = new SurfacePoint();
         p.state = state;
         p.x = floor.vertices[ia] * wa + floor.vertices[ib] * wb + floor.vertices[ic] * wc;
-        p.y = floor.vertices[ia + 1] * wa + floor.vertices[ib + 1] * wb
+        p.y = floor.vertices[ia + 1] * wa
+                + floor.vertices[ib + 1] * wb
                 + floor.vertices[ic + 1] * wc;
-        p.z = floor.vertices[ia + 2] * wa + floor.vertices[ib + 2] * wb
+        p.z = floor.vertices[ia + 2] * wa
+                + floor.vertices[ib + 2] * wb
                 + floor.vertices[ic + 2] * wc;
 
         int ta = floor.triangleUvs[tri * 3] * 2;
@@ -247,7 +259,8 @@ final class ProceduralGrass {
                     String[] bits = p[i].split("/");
                     floor.triangleVertices[fi] = Integer.parseInt(bits[0]) - 1;
                     floor.triangleUvs[fi] = bits.length > 1 && !bits[1].isEmpty()
-                            ? Integer.parseInt(bits[1]) - 1 : 0;
+                            ? Integer.parseInt(bits[1]) - 1
+                            : 0;
                     fi++;
                 }
             }
