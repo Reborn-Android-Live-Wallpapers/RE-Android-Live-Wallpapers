@@ -211,7 +211,7 @@ final class ProceduralGrass {
     }
 
     private static Floor loadFloor(Context context) {
-        String text = AssetLoader.readText(context, "mushroom/models/floor.obj");
+        String text = AssetLoader.readText(context, "mushroom/data/mushroom_floor.obj");
         String[] lines = text.split("\n");
         int vertexLines = 0;
         int uvLines = 0;
@@ -287,7 +287,7 @@ final class ProceduralGrass {
     private static int[] loadGroundPixels(Context context) {
         Bitmap bitmap;
         try {
-            bitmap = AssetLoader.decodeBitmap(context, "mushroom/drawable/floor_d_0.jpg");
+            bitmap = AssetLoader.decodeBitmap(context, "mushroom/drawable/mushroom_floor.jpg");
         } catch (Exception e) {
             return null;
         }

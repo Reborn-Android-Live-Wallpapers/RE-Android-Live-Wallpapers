@@ -27,42 +27,42 @@ public class MushroomGL extends GLESScene {
 
     private static final String TAG = "MushroomGL";
 
-    private static final String MODEL_BG = "mushroom/models/bg.obj";
-    private static final String MODEL_CAO = "mushroom/models/cao.obj";
-    private static final String MODEL_FLOOR = "mushroom/models/floor.obj";
-    private static final String MODEL_LIGHT = "mushroom/models/light.obj";
-    private static final String MODEL_MOGU = "mushroom/models/mogu.obj";
-    private static final String MODEL_WATER = "mushroom/models/water.obj";
+    private static final String MODEL_BG = "mushroom/data/mushroom_bg.obj";
+    private static final String MODEL_GRASS = "mushroom/data/mushroom_grass.obj";
+    private static final String MODEL_FLOOR = "mushroom/data/mushroom_floor.obj";
+    private static final String MODEL_LIGHT = "mushroom/data/mushroom_light.obj";
+    private static final String MODEL_CLUSTER = "mushroom/data/mushroom_cluster.obj";
+    private static final String MODEL_WATER = "mushroom/data/mushroom_water.obj";
 
-    private static final String TEX_BG = "mushroom/drawable/bg_d_0.jpg";
-    private static final String TEX_CAO = "mushroom/drawable/cao_d_0.png";
-    private static final String TEX_FLOOR = "mushroom/drawable/floor_d_0.jpg";
-    private static final String TEX_LIGHT = "mushroom/drawable/light_d.png";
-    private static final String TEX_MOGU = "mushroom/drawable/mogu_d_01.jpg";
-    private static final String TEX_WATER = "mushroom/drawable/water.png";
+    private static final String TEX_BG = "mushroom/drawable/mushroom_bg.jpg";
+    private static final String TEX_GRASS = "mushroom/drawable/mushroom_grass.png";
+    private static final String TEX_FLOOR = "mushroom/drawable/mushroom_floor.jpg";
+    private static final String TEX_LIGHT = "mushroom/drawable/mushroom_light.png";
+    private static final String TEX_CLUSTER = "mushroom/drawable/mushroom_cluster.jpg";
+    private static final String TEX_WATER = "mushroom/drawable/mushroom_water.png";
 
     private static final String[] TEX_BUTTERFLY = {
-            "mushroom/drawable/hudie.jpg",
-            "mushroom/drawable/hudie.jpg",
-            "mushroom/drawable/hudie_d_2.jpg",
-            "mushroom/drawable/hudie_d_1.jpg",
-            "mushroom/drawable/hudie_d_1.jpg",
-            "mushroom/drawable/hudie_d_2.jpg",
+            "mushroom/drawable/mushroom_butterfly_blue.jpg",
+            "mushroom/drawable/mushroom_butterfly_blue.jpg",
+            "mushroom/drawable/mushroom_butterfly_middle.jpg",
+            "mushroom/drawable/mushroom_butterfly_yellow.jpg",
+            "mushroom/drawable/mushroom_butterfly_yellow.jpg",
+            "mushroom/drawable/mushroom_butterfly_middle.jpg",
     };
     private static final String[] MD2_PATHS = {
-            "mushroom/md2/blue-left.md2",
-            "mushroom/md2/blue-right.md2",
-            "mushroom/md2/blue-middle.md2",
-            "mushroom/md2/yellow-left.md2",
-            "mushroom/md2/yellow-right.md2",
-            "mushroom/md2/yellow-middle.md2",
+            "mushroom/data/mushroom_blue_left.md2",
+            "mushroom/data/mushroom_blue_right.md2",
+            "mushroom/data/mushroom_blue_middle.md2",
+            "mushroom/data/mushroom_yellow_left.md2",
+            "mushroom/data/mushroom_yellow_right.md2",
+            "mushroom/data/mushroom_yellow_middle.md2",
     };
 
     private static final String[] TEX_LENS = {
-            "mushroom/drawable/lens1.jpg",
-            "mushroom/drawable/lens2.jpg",
-            "mushroom/drawable/lens3.jpg",
-            "mushroom/drawable/lens4.jpg",
+            "mushroom/drawable/mushroom_lens_01.jpg",
+            "mushroom/drawable/mushroom_lens_02.jpg",
+            "mushroom/drawable/mushroom_lens_03.jpg",
+            "mushroom/drawable/mushroom_lens_04.jpg",
     };
 
     private static final float[] LIGHT_TRANSLATION = {-0.4f, 0.4f, 0.0f};
@@ -130,18 +130,18 @@ public class MushroomGL extends GLESScene {
     private int mFlareUvLoc;
 
     private ObjMesh mBg;
-    private ObjMesh mCao;
+    private ObjMesh mGrass;
     private ObjMesh mFloor;
     private ObjMesh mLight;
-    private ObjMesh mMogu;
+    private ObjMesh mCluster;
     private ObjMesh mWater;
     private Md2Mesh[] mButterflies;
 
     private int mTexBg;
-    private int mTexCao;
+    private int mTexGrass;
     private int mTexFloor;
     private int mTexLight;
-    private int mTexMogu;
+    private int mTexCluster;
     private int mTexWater;
     private int[] mTexButterflies;
     private int[] mTexLens;
@@ -230,10 +230,10 @@ public class MushroomGL extends GLESScene {
 
         try {
             mBg = ObjMesh.load(mContext, MODEL_BG);
-            mCao = ObjMesh.load(mContext, MODEL_CAO);
+            mGrass = ObjMesh.load(mContext, MODEL_GRASS);
             mFloor = ObjMesh.load(mContext, MODEL_FLOOR);
             mLight = ObjMesh.load(mContext, MODEL_LIGHT);
-            mMogu = ObjMesh.load(mContext, MODEL_MOGU);
+            mCluster = ObjMesh.load(mContext, MODEL_CLUSTER);
             mWater = ObjMesh.load(mContext, MODEL_WATER);
             mProceduralGrass = ProceduralGrass.create(mContext);
 
@@ -244,10 +244,10 @@ public class MushroomGL extends GLESScene {
             }
 
             mTexBg = loadTexture(TEX_BG, GLES30.GL_REPEAT);
-            mTexCao = loadTexture(TEX_CAO, GLES30.GL_REPEAT);
+            mTexGrass = loadTexture(TEX_GRASS, GLES30.GL_REPEAT);
             mTexFloor = loadTexture(TEX_FLOOR, GLES30.GL_REPEAT);
             mTexLight = loadTexture(TEX_LIGHT, GLES30.GL_CLAMP_TO_EDGE);
-            mTexMogu = loadTexture(TEX_MOGU, GLES30.GL_CLAMP_TO_EDGE);
+            mTexCluster = loadTexture(TEX_CLUSTER, GLES30.GL_CLAMP_TO_EDGE);
             mTexWater = loadTexture(TEX_WATER, GLES30.GL_CLAMP_TO_EDGE);
             for (int i = 0; i < MD2_PATHS.length; i++) {
                 mTexButterflies[i] = loadTexture(
@@ -362,13 +362,13 @@ public class MushroomGL extends GLESScene {
         drawMesh(mBg, mTexBg, mModel, true, false, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, FLIP_OBJ_V);
         Matrix.setIdentityM(mModel, 0);
         drawMesh(mFloor, mTexFloor, mModel, false, true, 0.0f, 1.0f, 0.55f, 0.65f, 0.18f, FLIP_OBJ_V);
-        drawMesh(mMogu, mTexMogu, mModel, false, false, 0.0f, 1.0f, 0.55f, 0.7f, 0.22f, FLIP_OBJ_V);
+        drawMesh(mCluster, mTexCluster, mModel, false, false, 0.0f, 1.0f, 0.55f, 0.7f, 0.22f, FLIP_OBJ_V);
         if (mProceduralGrassEnabled && mProceduralGrass != null) {
             drawProceduralGrass(timeMs);
             GLES30.glUseProgram(mMeshProgram);
         } else {
             // Grass is an alpha-cutout card set: discard transparent texels but still write depth.
-            drawMesh(mCao, mTexCao, mModel, false, true, 0.35f, 1.0f, 0.5f, 0.65f, 0.0f, FLIP_OBJ_V);
+            drawMesh(mGrass, mTexGrass, mModel, false, true, 0.35f, 1.0f, 0.5f, 0.65f, 0.0f, FLIP_OBJ_V);
         }
 
         // Butterflies interpolate their two neighbouring MD2 frames each draw.
@@ -623,10 +623,10 @@ public class MushroomGL extends GLESScene {
         if (!mInitialized) return;
         mInitialized = false;
         if (mBg != null) mBg.release();
-        if (mCao != null) mCao.release();
+        if (mGrass != null) mGrass.release();
         if (mFloor != null) mFloor.release();
         if (mLight != null) mLight.release();
-        if (mMogu != null) mMogu.release();
+        if (mCluster != null) mCluster.release();
         if (mWater != null) mWater.release();
         if (mProceduralGrass != null) mProceduralGrass.release();
         if (mButterflies != null) {
@@ -635,7 +635,7 @@ public class MushroomGL extends GLESScene {
             }
         }
         int[] textures = {
-                mTexBg, mTexCao, mTexFloor, mTexLight, mTexMogu, mTexWater,
+                mTexBg, mTexGrass, mTexFloor, mTexLight, mTexCluster, mTexWater,
         };
         GLES30.glDeleteTextures(textures.length, textures, 0);
         if (mTexButterflies != null) {
