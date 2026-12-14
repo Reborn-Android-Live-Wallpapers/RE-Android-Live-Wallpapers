@@ -316,13 +316,24 @@ public:
 
     bool createSwapchainResourcesLocked(bool waitIdle = true) {
         destroySwapchainResourcesLocked(waitIdle);
+        if (device_ == VK_NULL_HANDLE || physicalDevice_ == VK_NULL_HANDLE
+                || surface_ == VK_NULL_HANDLE) {
+            return false;
+        }
 
         VkSurfaceCapabilitiesKHR caps{};
         vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice_, surface_, &caps);
         uint32_t fmtCount = 0;
         vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice_, surface_, &fmtCount, nullptr);
         std::vector<VkSurfaceFormatKHR> formats(fmtCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice_, surface_, &fmtCount, formats.data());
+        if (fmtCount > 0) {
+            vkGetPhysicalDeviceSurfaceFormatsKHR(
+                    physicalDevice_, surface_, &fmtCount, formats.data());
+        }
+        if (formats.empty()) {
+            LOGE("no surface formats");
+            return false;
+        }
 
         VkSurfaceFormatKHR selectedFormat = formats[0];
         for (const auto& f : formats) {
@@ -506,8 +517,9 @@ public:
 
     void recoverRenderStateLocked(int w, int h) {
         if (!static_cast<Derived*>(this)->isReadyLocked()) {
-            if (device_ != VK_NULL_HANDLE) vkDeviceWaitIdle(device_);
-            destroySurfaceLocked();
+            if (device_ == VK_NULL_HANDLE || surface_ == VK_NULL_HANDLE) return;
+            vkDeviceWaitIdle(device_);
+            destroySwapchainResourcesLocked();
             createSwapchainResourcesLocked();
             static_cast<Derived*>(this)->recordCommandBuffersLocked(w, h);
         }
