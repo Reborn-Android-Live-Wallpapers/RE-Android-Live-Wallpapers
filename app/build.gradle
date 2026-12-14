@@ -255,6 +255,9 @@ android {
             // assets 由下面的 variant API 按来源分组生成；main 不再直接打包全量 assets。
             assets.srcDirs = []
         }
+        // Keep testing hidden wallpapers without putting their classes in the release APK.
+        maybeCreate('testRelease').java.srcDirs(
+                hiddenAssetDirs.collect { id -> "src/main/java/com/reandroid/wallpaper/${id}" })
         // 单壁纸包沿用所属分组的权限裁剪；不在任何分组里的壁纸使用 main 的完整权限。
         visibleWallpapers.each { w ->
             if (w.group != null) {
@@ -454,6 +457,13 @@ androidComponents {
             outputDir.set(layout.buildDirectory.dir("generated/assets/${variant.name}"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, { it.outputDir })
+    }
+}
+
+// Release already omits hidden assets. Omit their matching Java packages without enabling R8.
+tasks.withType(JavaCompile).configureEach {
+    if (name == 'compileReleaseJavaWithJavac') {
+        exclude(hiddenAssetDirs.collect { id -> "com/reandroid/wallpaper/${id}/**" })
     }
 }
 
