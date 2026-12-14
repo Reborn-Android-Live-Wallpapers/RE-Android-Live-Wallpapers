@@ -314,8 +314,8 @@ public:
 
     // ─── swapchain lifecycle ───
 
-    bool createSwapchainResourcesLocked() {
-        destroySwapchainResourcesLocked();
+    bool createSwapchainResourcesLocked(bool waitIdle = true) {
+        destroySwapchainResourcesLocked(waitIdle);
 
         VkSurfaceCapabilitiesKHR caps{};
         vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice_, surface_, &caps);
@@ -417,14 +417,18 @@ public:
         ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         ai.commandBufferCount = imageCount;
         r = vkAllocateCommandBuffers(device_, &ai, swapchainCommandBuffers_.data());
-        if (r != VK_SUCCESS) { LOGE("vkAllocateCommandBuffers(swapchain) failed: %d", r); return false; }
+        if (r != VK_SUCCESS) {
+            swapchainCommandBuffers_.clear();
+            LOGE("vkAllocateCommandBuffers(swapchain) failed: %d", r);
+            return false;
+        }
 
         return static_cast<Derived*>(this)->onSwapchainCreated();
     }
 
-    void destroySwapchainResourcesLocked() {
+    void destroySwapchainResourcesLocked(bool waitIdle = true) {
         if (device_ == VK_NULL_HANDLE) return;
-        vkDeviceWaitIdle(device_);
+        if (waitIdle) vkDeviceWaitIdle(device_);
 
         if (!swapchainCommandBuffers_.empty()) {
             vkFreeCommandBuffers(device_, commandPool_,
@@ -441,18 +445,18 @@ public:
         if (swapchain_ != VK_NULL_HANDLE) { vkDestroySwapchainKHR(device_, swapchain_, nullptr); swapchain_ = VK_NULL_HANDLE; }
     }
 
-    void destroySurfaceLocked() {
-        if (device_ != VK_NULL_HANDLE) vkDeviceWaitIdle(device_);
-        destroySwapchainResourcesLocked();
+    void destroySurfaceLocked(bool waitIdle = true) {
+        if (waitIdle && device_ != VK_NULL_HANDLE) vkDeviceWaitIdle(device_);
+        destroySwapchainResourcesLocked(waitIdle);
         static_cast<Derived*>(this)->destroyTexturesLocked();
         if (renderPass_ != VK_NULL_HANDLE) { vkDestroyRenderPass(device_, renderPass_, nullptr); renderPass_ = VK_NULL_HANDLE; }
         if (surface_ != VK_NULL_HANDLE) { vkDestroySurfaceKHR(instance_, surface_, nullptr); surface_ = VK_NULL_HANDLE; }
     }
 
-    void destroyDeviceLocked() {
+    void destroyDeviceLocked(bool waitIdle = true) {
         if (device_ == VK_NULL_HANDLE) return;
-        vkDeviceWaitIdle(device_);
-        destroySurfaceLocked();
+        if (waitIdle) vkDeviceWaitIdle(device_);
+        destroySurfaceLocked(waitIdle);
         if (commandPool_ != VK_NULL_HANDLE) { vkDestroyCommandPool(device_, commandPool_, nullptr); commandPool_ = VK_NULL_HANDLE; }
         if (imageAvailableSemaphore_ != VK_NULL_HANDLE) { vkDestroySemaphore(device_, imageAvailableSemaphore_, nullptr); imageAvailableSemaphore_ = VK_NULL_HANDLE; }
         if (renderFinishedSemaphore_ != VK_NULL_HANDLE) { vkDestroySemaphore(device_, renderFinishedSemaphore_, nullptr); renderFinishedSemaphore_ = VK_NULL_HANDLE; }

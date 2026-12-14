@@ -70,7 +70,7 @@ void VkPassRenderer::createBuffer(const std::string& name, uint32_t strideBytes,
     if (device_ != VK_NULL_HANDLE) {
         ok = createBufferLocked(name, entry);
     }
-    if (ok) buffers_[name] = entry;
+    if (ok) buffers_[name] = std::move(entry);
 }
 
 void VkPassRenderer::createTexture(const std::string& name) {
@@ -114,7 +114,8 @@ void VkPassRenderer::setTexturePixels(const std::string& name, const int32_t* ar
     tex.pendingHeight = height;
     tex.dirty = true;
 
-    if (device_ != VK_NULL_HANDLE && commandPool_ != VK_NULL_HANDLE) {
+    if (recoveryResult_ == VK_SUCCESS && device_ != VK_NULL_HANDLE
+            && commandPool_ != VK_NULL_HANDLE) {
         uploadPendingTexturesLocked(false);
         refreshDescriptorsLocked();
     }
@@ -124,9 +125,13 @@ void VkPassRenderer::uploadBuffer(const std::string& name, const void* data, siz
     if (data == nullptr) return;
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = buffers_.find(name);
-    if (it == buffers_.end() || it->second.mapped == nullptr) return;
-    const size_t copy = std::min(bytes, static_cast<size_t>(it->second.size));
-    std::memcpy(it->second.mapped, data, copy);
+    if (it == buffers_.end()) return;
+    BufferEntry& entry = it->second;
+    const size_t copy = std::min(bytes, static_cast<size_t>(entry.size));
+    if (copy == 0) return;
+    if (entry.contents.size() < copy) entry.contents.resize(copy);
+    std::memcpy(entry.contents.data(), data, copy);
+    entry.dirtyBytes = std::max(entry.dirtyBytes, copy);
 }
 
 void VkPassRenderer::setPushConstants(int passIndex, const float* values, size_t floatCount) {
@@ -395,6 +400,20 @@ bool VkPassRenderer::createPipelinesLocked() {
 }
 
 bool VkPassRenderer::onSwapchainCreated() {
+    // The acquire of this image on a later frame guarantees its previous present wait is done.
+    presentSemaphores_.resize(swapchainImages_.size(), VK_NULL_HANDLE);
+    VkSemaphoreCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    for (auto& semaphore : presentSemaphores_) {
+        VkSemaphore created = VK_NULL_HANDLE;
+        VkResult result = vkCreateSemaphore(device_, &info, nullptr, &created);
+        if (result != VK_SUCCESS) {
+            LOGE("Failed to create present semaphore: %d", result);
+            destroyPresentSemaphoresLocked();
+            return false;
+        }
+        semaphore = created;
+    }
     if (commandPool_ != VK_NULL_HANDLE) {
         uploadPendingTexturesLocked(true);
     }
@@ -410,6 +429,7 @@ bool VkPassRenderer::isSceneReadyLocked() const {
 }
 
 void VkPassRenderer::destroyTexturesLocked() {
+    if (device_ == VK_NULL_HANDLE) return;
     // 只销毁 GPU 资源；pending 像素保留，surface 重建后可以重新上传
     for (auto& entry : textures_) {
         TextureEntry& tex = entry.second;
@@ -420,7 +440,19 @@ void VkPassRenderer::destroyTexturesLocked() {
     }
 }
 
+void VkPassRenderer::destroyPresentSemaphoresLocked() {
+    if (device_ == VK_NULL_HANDLE) {
+        presentSemaphores_.clear();
+        return;
+    }
+    for (auto semaphore : presentSemaphores_) {
+        if (semaphore != VK_NULL_HANDLE) vkDestroySemaphore(device_, semaphore, nullptr);
+    }
+    presentSemaphores_.clear();
+}
+
 void VkPassRenderer::destroyPipelinesLocked() {
+    destroyPresentSemaphoresLocked();
     runtime_.clear();
     for (auto& entry : pipelineCache_) {
         if (entry.second != VK_NULL_HANDLE) vkDestroyPipeline(device_, entry.second, nullptr);
@@ -465,6 +497,12 @@ bool VkPassRenderer::createBufferLocked(const std::string& name, BufferEntry& en
     vkBindBufferMemory(device_, entry.buffer, entry.memory, 0);
     if (vkMapMemory(device_, entry.memory, 0, entry.size, 0, &entry.mapped) != VK_SUCCESS) {
         entry.mapped = nullptr;
+        destroyBufferLocked(entry);
+        return false;
+    }
+    if (!entry.contents.empty()) {
+        std::memcpy(entry.mapped, entry.contents.data(), entry.contents.size());
+        entry.dirtyBytes = 0;
     }
     return true;
 }
@@ -523,10 +561,11 @@ void VkPassRenderer::refreshDescriptorsLocked() {
 
 // ─────────────────────────── frame loop ───────────────────────────
 
-void VkPassRenderer::recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIndex) {
+VkResult VkPassRenderer::recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIndex) {
     VkCommandBufferBeginInfo begin{};
     begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    if (vkBeginCommandBuffer(cmd, &begin) != VK_SUCCESS) return;
+    VkResult result = vkBeginCommandBuffer(cmd, &begin);
+    if (result != VK_SUCCESS) return result;
 
     VkClearValue clear{};
     clear.color.float32[0] = clearColor_[0];
@@ -582,36 +621,72 @@ void VkPassRenderer::recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIndex)
     }
 
     vkCmdEndRenderPass(cmd);
-    vkEndCommandBuffer(cmd);
+    return vkEndCommandBuffer(cmd);
 }
 
 void VkPassRenderer::drawFrame() {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (recoveryResult_ != VK_SUCCESS) {
+        recoverFrameLoopLocked();
+        return;
+    }
     if (!isReadyLocked()) return;
+    if (inFlightFence_ == VK_NULL_HANDLE || imageAvailableSemaphore_ == VK_NULL_HANDLE
+            || presentSemaphores_.size() != swapchainImages_.size()) {
+        requestRecoveryLocked(VK_ERROR_INITIALIZATION_FAILED);
+        return;
+    }
 
-    vkWaitForFences(device_, 1, &inFlightFence_, VK_TRUE, UINT64_MAX);
+    constexpr uint64_t waitNs = 50'000'000; // Let the render thread observe a stop between waits.
+    VkResult result = vkWaitForFences(device_, 1, &inFlightFence_, VK_TRUE, waitNs);
+    if (result == VK_TIMEOUT) {
+        noteWaitTimeoutLocked(VK_TIMEOUT);
+        return;
+    }
+    if (result != VK_SUCCESS) {
+        requestRecoveryLocked(result);
+        return;
+    }
+
+    // The preceding frame can no longer read these buffers after its fence signals.
+    for (auto& namedBuffer : buffers_) {
+        BufferEntry& entry = namedBuffer.second;
+        if (entry.mapped != nullptr && entry.dirtyBytes > 0) {
+            std::memcpy(entry.mapped, entry.contents.data(), entry.dirtyBytes);
+            entry.dirtyBytes = 0;
+        }
+    }
 
     uint32_t imageIndex = 0;
     VkResult acquire = vkAcquireNextImageKHR(
-            device_, swapchain_, UINT64_MAX, imageAvailableSemaphore_,
+            device_, swapchain_, waitNs, imageAvailableSemaphore_,
             VK_NULL_HANDLE, &imageIndex);
-    if (acquire == VK_ERROR_SURFACE_LOST_KHR) {
-        if (window_ != nullptr) createOrUpdateSurfaceLocked(window_, width_, height_);
+    if (acquire == VK_TIMEOUT || acquire == VK_NOT_READY) {
+        noteWaitTimeoutLocked(VK_ERROR_OUT_OF_DATE_KHR);
         return;
     }
-    if (acquire == VK_ERROR_OUT_OF_DATE_KHR || acquire == VK_SUBOPTIMAL_KHR) {
-        recreateSwapchainLocked();
+    if (acquire != VK_SUCCESS && acquire != VK_SUBOPTIMAL_KHR) {
+        requestRecoveryLocked(acquire);
         return;
     }
-    if (acquire != VK_SUCCESS) {
-        LOGE("vkAcquireNextImageKHR failed: %d", acquire);
+    waitStallResult_ = VK_SUCCESS;
+    if (imageIndex >= presentSemaphores_.size()
+            || presentSemaphores_[imageIndex] == VK_NULL_HANDLE
+            || imageIndex >= swapchainCommandBuffers_.size()
+            || imageIndex >= swapchainFramebuffers_.size()) {
+        requestRecoveryLocked(VK_ERROR_INITIALIZATION_FAILED);
         return;
     }
 
     VkCommandBuffer cmd = swapchainCommandBuffers_[imageIndex];
-    vkResetCommandBuffer(cmd, 0);
-    recordFrameLocked(cmd, imageIndex);
+    result = vkResetCommandBuffer(cmd, 0);
+    if (result == VK_SUCCESS) result = recordFrameLocked(cmd, imageIndex);
+    if (result != VK_SUCCESS) {
+        requestRecoveryLocked(result);
+        return;
+    }
 
+    VkSemaphore presentSemaphore = presentSemaphores_[imageIndex];
     VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
     VkSubmitInfo submit{};
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -621,25 +696,117 @@ void VkPassRenderer::drawFrame() {
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &cmd;
     submit.signalSemaphoreCount = 1;
-    submit.pSignalSemaphores = &renderFinishedSemaphore_;
+    submit.pSignalSemaphores = &presentSemaphore;
 
-    vkResetFences(device_, 1, &inFlightFence_);
-    if (vkQueueSubmit(graphicsQueue_, 1, &submit, inFlightFence_) != VK_SUCCESS) {
-        LOGE("vkQueueSubmit failed");
+    result = vkResetFences(device_, 1, &inFlightFence_);
+    if (result == VK_SUCCESS) result = vkQueueSubmit(graphicsQueue_, 1, &submit, inFlightFence_);
+    if (result != VK_SUCCESS) {
+        requestRecoveryLocked(result);
         return;
     }
 
     VkPresentInfoKHR present{};
     present.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     present.waitSemaphoreCount = 1;
-    present.pWaitSemaphores = &renderFinishedSemaphore_;
+    present.pWaitSemaphores = &presentSemaphore;
     present.swapchainCount = 1;
     present.pSwapchains = &swapchain_;
     present.pImageIndices = &imageIndex;
-    vkQueuePresentKHR(graphicsQueue_, &present);
+    result = vkQueuePresentKHR(graphicsQueue_, &present);
+    if (result != VK_SUCCESS) requestRecoveryLocked(result);
+    else if (acquire == VK_SUBOPTIMAL_KHR) requestRecoveryLocked(acquire);
+}
+
+bool VkPassRenderer::isDrawable() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return recoveryResult_ == VK_SUCCESS && isReadyLocked();
 }
 
 // ─────────────────────────── lifecycle ───────────────────────────
+
+void VkPassRenderer::noteWaitTimeoutLocked(VkResult recoveryResult) {
+    const auto now = std::chrono::steady_clock::now();
+    if (waitStallResult_ != recoveryResult) {
+        waitStallResult_ = recoveryResult;
+        waitStallStart_ = now;
+    } else if (now - waitStallStart_ >= std::chrono::milliseconds(1500)) {
+        LOGE("No Vulkan frame progress for 1.5 seconds");
+        requestRecoveryLocked(recoveryResult, true);
+    }
+}
+
+void VkPassRenderer::requestRecoveryLocked(VkResult result, bool fromTimeout) {
+    recoveryResult_ = result;
+    recoveryTimedOut_ = fromTimeout;
+    recoveryAttempts_ = 0;
+    waitStallResult_ = VK_SUCCESS;
+    nextRecoveryAttempt_ = {};
+    if (result != VK_SUBOPTIMAL_KHR && result != VK_ERROR_OUT_OF_DATE_KHR) {
+        LOGE("Vulkan frame failed: %d; scheduling recovery", result);
+    }
+}
+
+void VkPassRenderer::recoverFrameLoopLocked() {
+    const auto now = std::chrono::steady_clock::now();
+    if (window_ == nullptr || now < nextRecoveryAttempt_) return;
+
+    const VkResult result = recoveryResult_;
+    const bool timedOut = recoveryTimedOut_;
+    // A timed-out fence or lost device may never answer an unbounded device wait.
+    const bool skipWait = timedOut || result == VK_ERROR_DEVICE_LOST || result == VK_TIMEOUT;
+    bool deviceReady = false;
+    if (!skipWait && device_ != VK_NULL_HANDLE) {
+        deviceReady = vkDeviceWaitIdle(device_) == VK_SUCCESS;
+    }
+    const bool swapchainIssue =
+            result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR;
+    bool recovered = false;
+    if (swapchainIssue && device_ != VK_NULL_HANDLE && (deviceReady || timedOut)) {
+        destroySwapchainResourcesLocked(!timedOut);
+        recovered = createSwapchainResourcesLocked(!timedOut);
+    } else if (deviceReady) {
+        // An acquired image may have left this semaphore signaled and the fence unsignaled.
+        if (imageAvailableSemaphore_ != VK_NULL_HANDLE) {
+            vkDestroySemaphore(device_, imageAvailableSemaphore_, nullptr);
+        }
+        imageAvailableSemaphore_ = VK_NULL_HANDLE;
+        VkSemaphoreCreateInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        if (vkCreateSemaphore(device_, &info, nullptr, &imageAvailableSemaphore_) == VK_SUCCESS) {
+            recreateInFlightFenceLocked();
+            if (inFlightFence_ != VK_NULL_HANDLE) {
+                if (result == VK_ERROR_SURFACE_LOST_KHR) {
+                    recovered = createOrUpdateSurfaceLocked(window_, width_, height_);
+                } else {
+                    destroySwapchainResourcesLocked();
+                    recovered = createSwapchainResourcesLocked();
+                }
+            }
+        }
+    } else {
+        releaseDeviceResourcesLocked(false);
+        recovered = createInstanceLocked("VkPass")
+                && createOrUpdateSurfaceLocked(window_, width_, height_)
+                && imageAvailableSemaphore_ != VK_NULL_HANDLE
+                && inFlightFence_ != VK_NULL_HANDLE;
+    }
+
+    if (recovered) {
+        recoveryResult_ = VK_SUCCESS;
+        recoveryTimedOut_ = false;
+        recoveryAttempts_ = 0;
+        nextRecoveryAttempt_ = {};
+    } else {
+        destroySwapchainResourcesLocked(false);
+        // Escalate an unsuccessful surface/swapchain rebuild to a fresh device.
+        recoveryResult_ = VK_ERROR_DEVICE_LOST;
+        recoveryTimedOut_ = false;
+        ++recoveryAttempts_;
+        const uint32_t shift = std::min<uint32_t>(recoveryAttempts_ - 1, 5);
+        const uint32_t delayMs = std::min<uint32_t>(250u << shift, 5000u);
+        nextRecoveryAttempt_ = now + std::chrono::milliseconds(delayMs);
+    }
+}
 
 bool VkPassRenderer::createOrUpdateSurface(JNIEnv* env, jobject surface,
                                            int width, int height) {
@@ -654,10 +821,20 @@ bool VkPassRenderer::createOrUpdateSurface(JNIEnv* env, jobject surface,
     if (window_ != nullptr) ANativeWindow_release(window_);
     window_ = window;
 
+    if (recoveryResult_ != VK_SUCCESS) {
+        if (recoveryResult_ != VK_ERROR_DEVICE_LOST && recoveryResult_ != VK_TIMEOUT) {
+            recoveryResult_ = VK_ERROR_SURFACE_LOST_KHR;
+        }
+        nextRecoveryAttempt_ = {};
+        recoveryAttempts_ = 0;
+        // The render thread owns recovery, which can wait on the device.
+        return true;
+    }
+    waitStallResult_ = VK_SUCCESS;
     if (!createOrUpdateSurfaceLocked(window_, width, height)) {
-        ANativeWindow_release(window_);
-        window_ = nullptr;
-        return false;
+        destroySwapchainResourcesLocked();
+        requestRecoveryLocked(VK_ERROR_DEVICE_LOST);
+        return true;
     }
     uploadPendingTexturesLocked(true);
     refreshDescriptorsLocked();
@@ -666,27 +843,28 @@ bool VkPassRenderer::createOrUpdateSurface(JNIEnv* env, jobject surface,
 
 void VkPassRenderer::onSurfaceDestroyed() {
     std::lock_guard<std::mutex> lock(mutex_);
-    destroySurfaceLocked();
+    waitStallResult_ = VK_SUCCESS;
+    if (recoveryResult_ != VK_SUCCESS) {
+        const bool skipWait = recoveryTimedOut_ || recoveryResult_ == VK_ERROR_DEVICE_LOST
+                || recoveryResult_ == VK_TIMEOUT;
+        releaseDeviceResourcesLocked(!skipWait);
+        recoveryResult_ = VK_SUCCESS;
+        recoveryTimedOut_ = false;
+        recoveryAttempts_ = 0;
+        nextRecoveryAttempt_ = {};
+    } else {
+        destroySurfaceLocked();
+    }
     if (window_ != nullptr) {
         ANativeWindow_release(window_);
         window_ = nullptr;
     }
 }
 
-void VkPassRenderer::destroy() {
-    std::lock_guard<std::mutex> lock(mutex_);
+void VkPassRenderer::releaseDeviceResourcesLocked(bool waitIdle) {
     if (device_ != VK_NULL_HANDLE) {
-        vkDeviceWaitIdle(device_);
+        destroySurfaceLocked(waitIdle);
         for (auto& entry : buffers_) destroyBufferLocked(entry.second);
-        buffers_.clear();
-        for (auto& entry : textures_) {
-            TextureEntry& tex = entry.second;
-            if (tex.view) vkDestroyImageView(device_, tex.view, nullptr);
-            if (tex.sampler) vkDestroySampler(device_, tex.sampler, nullptr);
-            if (tex.image) vkDestroyImage(device_, tex.image, nullptr);
-            if (tex.memory) vkFreeMemory(device_, tex.memory, nullptr);
-        }
-        textures_.clear();
         if (descriptorPool_ != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(device_, descriptorPool_, nullptr);
             descriptorPool_ = VK_NULL_HANDLE;
@@ -696,11 +874,26 @@ void VkPassRenderer::destroy() {
             descriptorSetLayout_ = VK_NULL_HANDLE;
         }
     }
+    destroyDeviceLocked(waitIdle);
+    // Device creation can fail after the instance and surface have been created.
+    if (instance_ != VK_NULL_HANDLE) {
+        destroySurfaceLocked(waitIdle);
+        vkDestroyInstance(instance_, nullptr);
+        instance_ = VK_NULL_HANDLE;
+        physicalDevice_ = VK_NULL_HANDLE;
+    }
+}
+
+void VkPassRenderer::destroy() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const bool skipWait = recoveryResult_ != VK_SUCCESS
+            && (recoveryTimedOut_ || recoveryResult_ == VK_ERROR_DEVICE_LOST
+                || recoveryResult_ == VK_TIMEOUT);
+    releaseDeviceResourcesLocked(!skipWait);
     if (window_ != nullptr) {
         ANativeWindow_release(window_);
         window_ = nullptr;
     }
-    destroyDeviceLocked();
 }
 
 // ─────────────────────────── JNI ───────────────────────────
@@ -862,6 +1055,11 @@ static void JNICALL nRenderFrame(JNIEnv*, jclass, jlong handle) {
     if (auto* renderer = asRenderer(handle)) renderer->drawFrame();
 }
 
+static jboolean JNICALL nIsDrawable(JNIEnv*, jclass, jlong handle) {
+    auto* renderer = asRenderer(handle);
+    return renderer != nullptr && renderer->isDrawable() ? JNI_TRUE : JNI_FALSE;
+}
+
 static jboolean JNICALL nIsSupported(JNIEnv*, jclass) {
     return vkIsVulkanSupported() ? JNI_TRUE : JNI_FALSE;
 }
@@ -889,6 +1087,7 @@ static const JNINativeMethod kMethods[] = {
      reinterpret_cast<void*>(nSurfaceChanged)},
     {"nSurfaceDestroyed", "(J)V", reinterpret_cast<void*>(nSurfaceDestroyed)},
     {"nRenderFrame", "(J)V", reinterpret_cast<void*>(nRenderFrame)},
+    {"nIsDrawable", "(J)Z", reinterpret_cast<void*>(nIsDrawable)},
     {"nIsSupported", "()Z", reinterpret_cast<void*>(nIsSupported)},
 };
 

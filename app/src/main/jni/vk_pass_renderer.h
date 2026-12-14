@@ -6,6 +6,7 @@
 
 #include "vk_common.h"
 
+#include <chrono>
 #include <map>
 #include <unordered_map>
 #include <utility>
@@ -64,6 +65,8 @@ public:
     void setVertexCount(int passIndex, uint32_t vertexCount);
 
     void drawFrame();
+    /** Whether the swapchain is currently ready to receive a normally rendered frame. */
+    bool isDrawable();
 
     bool createOrUpdateSurface(JNIEnv* env, jobject surface, int width, int height);
     void onSurfaceDestroyed();
@@ -88,6 +91,9 @@ private:
         uint32_t capacityVertices = 0;
         bool dynamic = false;
         void* mapped = nullptr;
+        // Keep the last upload so device recreation can restore the buffer.
+        std::vector<uint8_t> contents;
+        size_t dirtyBytes = 0;
     };
 
     struct TextureEntry {
@@ -119,7 +125,12 @@ private:
     /** force=true：surface 重建后无条件重传所有 pending；false：只传有新像素的。 */
     bool uploadPendingTexturesLocked(bool force);
     void refreshDescriptorsLocked();
-    void recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIndex);
+    VkResult recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIndex);
+    void destroyPresentSemaphoresLocked();
+    void noteWaitTimeoutLocked(VkResult recoveryResult);
+    void requestRecoveryLocked(VkResult result, bool fromTimeout = false);
+    void recoverFrameLoopLocked();
+    void releaseDeviceResourcesLocked(bool waitIdle = true);
 
     static constexpr uint32_t kMaxTextures = 8;
 
@@ -134,6 +145,13 @@ private:
     // 同一壁纸的很多 pass 共用 shader/布局（例如每个精灵一个 pass），按描述去重
     std::map<std::string, VkPipeline> pipelineCache_;
     std::map<uint32_t, VkPipelineLayout> layoutCache_;
+    std::vector<VkSemaphore> presentSemaphores_;
+    VkResult recoveryResult_ = VK_SUCCESS;
+    bool recoveryTimedOut_ = false;
+    uint32_t recoveryAttempts_ = 0;
+    VkResult waitStallResult_ = VK_SUCCESS;
+    std::chrono::steady_clock::time_point waitStallStart_{};
+    std::chrono::steady_clock::time_point nextRecoveryAttempt_{};
     ANativeWindow* window_ = nullptr;
     int width_ = 0;
     int height_ = 0;

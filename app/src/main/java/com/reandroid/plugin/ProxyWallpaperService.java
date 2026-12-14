@@ -3,7 +3,10 @@ package com.reandroid.plugin;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.opengl.EGL14;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
@@ -49,10 +52,14 @@ public class ProxyWallpaperService extends WallpaperService {
     private class ProxyEngine extends Engine {
 
         private WallpaperPlugin mPlugin;
-        private volatile WallpaperEngine mEngine;
-        private PluginHostImpl mHost;
-        private Thread mRenderThread;
-        private volatile boolean mRunning;
+        private WallpaperEngine mEngine;
+        private RenderThread mRenderThread;
+        /** VK engine's own render thread, awaited before the surface is torn down. */
+        private Thread mVkRenderThread;
+
+        private boolean mVkReleasePending;
+        private boolean mSurfaceCreated;
+        private final Handler mMainHandler = new Handler(Looper.getMainLooper());
         private volatile boolean mVisible;
         private String mCurrentPluginId;
         private int mLastFormat;
@@ -70,17 +77,11 @@ public class ProxyWallpaperService extends WallpaperService {
          * "壁纸卡住，进一次应用再退出来才动"。而其它回调说明系统正在用我们，那就该画。
          */
         private volatile boolean mDriven;
-        /** 上一次下发给系统的 surface 帧率提示，避免每帧重复调用。0 = 还没发过。 */
-        private int mLastFrameRateHint;
-
-        /** 仅用于状态变化时打一行日志，别每帧刷。 */
-        private boolean mRendering;
-
         /** 停泊的上限：就算没有任何事件，也会醒来重新判断一次，不会无限期卡住。 */
         private static final long PARK_TIMEOUT_MS = 2000L;
 
-        /** destroyEngine 等渲染线程退出的上限（跑在主线程上，所以取短）。 */
-        private static final long JOIN_TIMEOUT_MS = 500L;
+        private static final long SURFACE_STOP_TIMEOUT_MS = 500L;
+        private static final long RENDER_RETRY_DELAY_MS = 1000L;
 
         @Override
         public void onCreate(SurfaceHolder surfaceHolder) {
@@ -105,11 +106,14 @@ public class ProxyWallpaperService extends WallpaperService {
                 mPlugin = loadPlugin(pluginId);
                 if (mPlugin == null) {
                     Log.e(TAG, "Failed to load plugin: " + pluginId);
+                    mCurrentPluginId = null;
                     return;
                 }
-                mHost = new PluginHostImpl(ProxyWallpaperService.this, pluginId);
-                mEngine = mPlugin.createEngine(ProxyWallpaperService.this, mHost);
-                if (mEngine != null) {
+                PluginHostImpl host = new PluginHostImpl(ProxyWallpaperService.this, pluginId);
+                mEngine = mPlugin.createEngine(ProxyWallpaperService.this, host);
+                if (mEngine == null) {
+                    destroyEngine();
+                } else {
                     mEngine.onCreate(getSurfaceHolder());
                     mEngine.setPreview(isPreview());
                     // 画布当前的 frame 才是权威，拿不到再退回上次记录的尺寸
@@ -134,57 +138,114 @@ public class ProxyWallpaperService extends WallpaperService {
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Plugin init failed", e);
+                destroyEngine();
             }
         }
 
         private void destroyEngine() {
-            Log.d(TAG, "destroyEngine: lastSize=" + mLastWidth + "x" + mLastHeight);
-            mRunning = false;
+            WallpaperEngine engine = mEngine;
+            WallpaperPlugin plugin = mPlugin;
+            mEngine = null;
+            mPlugin = null;
+            mCurrentPluginId = null;
             if (mRenderThread != null) {
-                synchronized (mLock) {
-                    mLock.notifyAll();
+                if (!mRenderThread.stopRequested) {
+                    mRenderThread.stopRequested = true;
+                    mRenderThread.interrupt();
+                    watchRenderStop(mRenderThread);
                 }
-                mRenderThread.interrupt();
-                /*
-                 * 上限取得短：这个 join 跑在**主线程**上（可见性/surface 回调都是），
-                 * 而实测主线程在这条路径上被按住过 500-668ms。线程没退干净不算致命 ——
-                 * 下面的注释说明了它会自行清理；把主线程卡住才是更糟的那个。
-                 */
-                long deadline = System.currentTimeMillis() + JOIN_TIMEOUT_MS;
-                while (mRenderThread.isAlive() && System.currentTimeMillis() < deadline) {
-                    try {
-                        mRenderThread.join(Math.max(1L, deadline - System.currentTimeMillis()));
-                    } catch (InterruptedException ignored) {
-                        Thread.currentThread().interrupt();
-                    }
+                return;
+            }
+            if (engine instanceof BaseVKPluginEngine) {
+                mVkReleasePending = true;
+                mVkRenderThread = ((BaseVKPluginEngine) engine)
+                        .destroyAsync(() -> mMainHandler.post(() -> {
+                            releasePlugin(engine, plugin);
+                            mVkRenderThread = null;
+                            mVkReleasePending = false;
+                            createEngineIfReady();
+                        }));
+                watchRenderStop(mVkRenderThread);
+                return;
+            }
+            releaseEngine(engine, plugin);
+        }
+
+        private void releaseEngine(WallpaperEngine engine, WallpaperPlugin plugin) {
+            if (engine != null) {
+                try {
+                    engine.onDestroy();
+                } catch (Exception e) {
+                    Log.e(TAG, "Plugin onDestroy crashed", e);
                 }
-                if (mRenderThread.isAlive()) {
-                    Log.w(TAG, "渲染线程 " + JOIN_TIMEOUT_MS + "ms 内未退出，交给它自行清理");
+                try {
+                    engine.release();
+                } catch (Exception e) {
+                    Log.e(TAG, "Engine release failed", e);
                 }
-                mRenderThread = null;
             }
-            /*
-             * 不在这里清零 mLastWidth/mLastHeight：切换壁纸时 surface 根本没换，
-             * 系统不会再发一次 onSurfaceChanged，而 createEngine() 靠这两个值决定
-             * 要不要通知新引擎尺寸。清掉之后若 getSurfaceFrame() 也拿不到有效尺寸
-             * （切换瞬间很常见），新引擎就永远收不到尺寸通知，EGL 建不起来，画面会
-             * 一直停在上一个壁纸的最后一帧。保留旧值最多让新引擎先用错一次尺寸，
-             * 随后系统回调会纠正；拿不到尺寸则完全画不出来，代价不对称。
-             */
-            if (mEngine != null) {
-                mEngine.onDestroy();
-                mEngine.release();
-                mEngine = null;
+            releasePlugin(engine, plugin);
+        }
+
+        private void releasePlugin(WallpaperEngine engine, WallpaperPlugin plugin) {
+            try {
+                if (plugin != null) plugin.release();
+            } catch (Exception e) {
+                Log.e(TAG, "Plugin release failed", e);
+            } finally {
+                if (engine != null) WallpaperSettings.clearSharedPreferences(engine);
             }
-            if (mPlugin != null) {
-                mPlugin.release();
-                mPlugin = null;
+        }
+
+        private void watchRenderStop(Thread thread) {
+            if (thread != null) {
+                mMainHandler.postDelayed(
+                        () -> {
+                            if (thread.isAlive()) Log.w(TAG, thread.getName() + " has not stopped");
+                        },
+                        PARK_TIMEOUT_MS);
             }
-            WallpaperSettings.clearSharedPreferences();
+        }
+
+        private void awaitSurfaceRendererStop(Thread thread) {
+            if (thread != null) {
+                try {
+                    thread.join(SURFACE_STOP_TIMEOUT_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                if (thread.isAlive()) Log.w(TAG, "Surface destroyed while renderer is stopping");
+            }
+        }
+
+        private void createEngineIfReady() {
+            // Wait for the previous renderer to detach from the surface before reusing it.
+            if (!mSurfaceCreated || mRenderThread != null || mVkReleasePending || mEngine != null) {
+                return;
+            }
+            String activeId = getActivePlugin(ProxyWallpaperService.this);
+            if (activeId == null) return;
+            createEngine(activeId);
+            if (mEngine != null && mVisible) mEngine.onVisibilityChanged(true);
+            ensureRenderThread();
+        }
+
+        private void onRenderThreadFinished(RenderThread thread) {
+            mRenderThread = null;
+            mEngine = null;
+            mPlugin = null;
+            mCurrentPluginId = null;
+            releaseEngine(thread.engine, thread.plugin);
+            if (thread.stopRequested) {
+                createEngineIfReady();
+            } else if (mSurfaceCreated) {
+                mMainHandler.postDelayed(this::createEngineIfReady, RENDER_RETRY_DELAY_MS);
+            }
         }
 
         @Override
         public void onDestroy() {
+            mSurfaceCreated = false;
             destroyEngine();
             super.onDestroy();
         }
@@ -198,16 +259,19 @@ public class ProxyWallpaperService extends WallpaperService {
                 mDriven = false;
             }
             if (visible) {
-                synchronized (mLock) {
-                    mLock.notifyAll();
-                }
                 // Detect plugin ID change (user switched to a different wallpaper
                 // via settings while this engine was running): recreate the engine.
                 String activeId = getActivePlugin(ProxyWallpaperService.this);
-                if (activeId != null && !activeId.equals(mCurrentPluginId)) {
+                if (mEngine != null && activeId != null && !activeId.equals(mCurrentPluginId)) {
                     Log.i(TAG, "Plugin changed: " + mCurrentPluginId + " -> " + activeId);
                     destroyEngine();
-                    createEngine(activeId);
+                }
+                if (mEngine == null) {
+                    createEngineIfReady();
+                    return;
+                }
+                synchronized (mLock) {
+                    mLock.notifyAll();
                 }
             }
             if (mEngine != null) mEngine.onVisibilityChanged(visible);
@@ -224,13 +288,8 @@ public class ProxyWallpaperService extends WallpaperService {
              * 框架此刻已经保证 surface 可用，所以引擎能在 onCreate 里直接把 EGL 建起来。
              */
             mDriven = true;
-            if (mEngine == null) {
-                String activeId = getActivePlugin(ProxyWallpaperService.this);
-                if (activeId != null) {
-                    createEngine(activeId);
-                }
-            }
-            ensureRenderThread();
+            mSurfaceCreated = true;
+            createEngineIfReady();
         }
 
         // ---- Engine callbacks forwarded under mLock (mirrors GLESWallpaper.mSceneLock) ----
@@ -250,6 +309,7 @@ public class ProxyWallpaperService extends WallpaperService {
             mLastHeight = height;
             // 系统在给我们配 surface，等于说这块画面在用（见 mDriven）。
             mDriven = true;
+            if (mEngine == null) return;
             synchronized (mLock) {
                 mLock.notifyAll();
                 if (mEngine != null) {
@@ -265,7 +325,9 @@ public class ProxyWallpaperService extends WallpaperService {
 
         @Override
         public void onSurfaceDestroyed(SurfaceHolder holder) {
+            mSurfaceCreated = false;
             destroyEngine();
+            awaitSurfaceRendererStop(mRenderThread != null ? mRenderThread : mVkRenderThread);
             super.onSurfaceDestroyed(holder);
         }
 
@@ -279,6 +341,7 @@ public class ProxyWallpaperService extends WallpaperService {
                 int yPixelOffset) {
             // 桌面在滚动就是在用它 —— 顺带把可能停泊住的渲染循环叫醒（见 mDriven）。
             mDriven = true;
+            if (mEngine == null) return;
             synchronized (mLock) {
                 mLock.notifyAll();
                 if (mEngine != null) {
@@ -301,6 +364,7 @@ public class ProxyWallpaperService extends WallpaperService {
         public void onTouchEvent(MotionEvent event) {
             // 摸得到就说明它在屏幕上（见 mDriven）。
             mDriven = true;
+            if (mEngine == null) return;
             synchronized (mLock) {
                 mLock.notifyAll();
                 if (mEngine != null) {
@@ -330,6 +394,7 @@ public class ProxyWallpaperService extends WallpaperService {
                     || WallpaperManager.COMMAND_DROP.equals(action)) {
                 mDriven = true;
             }
+            if (mEngine == null) return null;
             synchronized (mLock) {
                 mLock.notifyAll();
                 if (mEngine != null) {
@@ -344,78 +409,102 @@ public class ProxyWallpaperService extends WallpaperService {
         }
 
         private void ensureRenderThread() {
-            if (mRenderThread != null) return;
+            if (mRenderThread != null || mEngine == null) return;
             /*
              * 引擎自带渲染线程时，宿主这条循环没事可做 —— 它的 drawFrame 是空实现，
              * 起起来只会空转（VK 插件就是如此：它有自己的 GalaxyVKThread 之类）。
              * 生命周期事件照旧转发给它，它自己会起停。
              */
-            WallpaperEngine engine = mEngine;
-            if (engine != null && engine.isSelfDriven()) {
+            if (mEngine.isSelfDriven()) {
                 Log.d(TAG, "引擎自带渲染线程，宿主不驱动");
                 return;
             }
-            mRunning = true;
-            mRenderThread = new Thread("ProxyEngineRenderer") {
-                @Override
-                public void run() {
+            mRenderThread = new RenderThread(mEngine, mPlugin);
+            mRenderThread.start();
+        }
+
+        private final class RenderThread extends Thread {
+            private final WallpaperEngine engine;
+            private final WallpaperPlugin plugin;
+            private volatile boolean stopRequested;
+
+            RenderThread(WallpaperEngine engine, WallpaperPlugin plugin) {
+                super("ProxyEngineRenderer");
+                this.engine = engine;
+                this.plugin = plugin;
+            }
+
+            @Override
+            public void run() {
+                try {
                     Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
-                    Log.d(TAG, "Render thread started, engine=" + (mEngine != null));
-                    int frameCount = 0;
-                    while (mRunning) {
-                        if (mVisible || mDriven) {
-                            if (!mRendering) {
-                                mRendering = true;
-                                Log.d(TAG, "渲染恢复: visible=" + mVisible + " driven=" + mDriven);
-                            }
-                            long frameStart = System.currentTimeMillis();
-                            mFrameRate.syncPerfSettingsIfNeeded(frameStart);
-                            // 目标帧率变了才重新告诉系统（每秒最多一次，不是每帧）
-                            int hintFps = mFrameRate.getTargetFps();
-                            if (hintFps != mLastFrameRateHint) {
-                                mLastFrameRateHint = hintFps;
-                                SurfaceHolder sh = getSurfaceHolder();
-                                FrameRateManager.applySurfaceFrameRateHint(
-                                        sh != null ? sh.getSurface() : null, hintFps);
-                            }
-                            synchronized (mLock) {
-                                if (mEngine != null) {
-                                    try {
-                                        mEngine.drawFrame(frameStart);
-                                        if (++frameCount == 60) {
-                                            Log.d(TAG, "Rendered 60 frames OK");
-                                            frameCount = 0;
-                                        }
-                                    } catch (Exception e) {
-                                        // 单帧异常不应杀死渲染线程，否则壁纸会永久冻结；
-                                        // 继续渲染，帧率节流仍在循环内生效。
-                                        Log.e(TAG, "drawFrame crashed", e);
-                                    }
-                                }
-                            }
-                            long frameCost = System.currentTimeMillis() - frameStart;
-                            mFrameRate.recordFrameCost(frameCost);
-                            long sleepMs = mFrameRate.pacingSleepMs(frameCost);
-                            try {
-                                Thread.sleep(sleepMs);
-                            } catch (InterruptedException ignored) {
-                            }
-                        } else {
-                            if (mRendering) {
-                                mRendering = false;
-                                Log.d(TAG, "渲染停泊: 平台报不可见且无其它回调");
-                            }
-                            synchronized (mLock) {
+                    render();
+                } catch (RuntimeException e) {
+                    Log.e(TAG, "Render thread crashed", e);
+                } finally {
+                    EGL14.eglReleaseThread();
+                    mMainHandler.post(() -> onRenderThreadFinished(this));
+                }
+            }
+
+            private void render() {
+                int frameCount = 0;
+                int lastFrameRateHint = 0;
+                boolean rendering = false;
+                while (!stopRequested) {
+                    if (mVisible || mDriven) {
+                        if (!rendering) {
+                            rendering = true;
+                            Log.d(TAG, "渲染恢复: visible=" + mVisible + " driven=" + mDriven);
+                        }
+                        long frameStart = System.currentTimeMillis();
+                        mFrameRate.syncPerfSettingsIfNeeded(frameStart);
+                        // 目标帧率变了才重新告诉系统（每秒最多一次，不是每帧）
+                        int hintFps = mFrameRate.getTargetFps();
+                        if (hintFps != lastFrameRateHint) {
+                            lastFrameRateHint = hintFps;
+                            SurfaceHolder sh = getSurfaceHolder();
+                            FrameRateManager.applySurfaceFrameRateHint(
+                                    sh != null ? sh.getSurface() : null, hintFps);
+                        }
+                        synchronized (mLock) {
+                            if (!stopRequested) {
                                 try {
-                                    mLock.wait(PARK_TIMEOUT_MS);
-                                } catch (InterruptedException ignored) {
+                                    engine.drawFrame(frameStart);
+                                    if (++frameCount == 60) {
+                                        Log.d(TAG, "Rendered 60 frames OK");
+                                        frameCount = 0;
+                                    }
+                                } catch (Exception e) {
+                                    // 单帧异常不应杀死渲染线程，否则壁纸会永久冻结；
+                                    // 继续渲染，帧率节流仍在循环内生效。
+                                    Log.e(TAG, "drawFrame crashed", e);
                                 }
+                            }
+                        }
+                        long frameCost = System.currentTimeMillis() - frameStart;
+                        mFrameRate.recordFrameCost(frameCost);
+                        long sleepMs = mFrameRate.pacingSleepMs(frameCost);
+                        try {
+                            Thread.sleep(sleepMs);
+                        } catch (InterruptedException ignored) {
+                        }
+                    } else {
+                        if (rendering) {
+                            rendering = false;
+                            Log.d(TAG, "渲染停泊: 平台报不可见且无其它回调");
+                        }
+                        synchronized (mLock) {
+                            try {
+                                if (!stopRequested && !mVisible && !mDriven) {
+                                    mLock.wait(PARK_TIMEOUT_MS);
+                                }
+                            } catch (InterruptedException ignored) {
                             }
                         }
                     }
                 }
-            };
-            mRenderThread.start();
+            }
         }
 
         private WallpaperPlugin loadPlugin(String pluginId) throws Exception {

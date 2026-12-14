@@ -9,16 +9,21 @@ import androidx.preference.PreferenceManager;
 import com.reandroid.gles.GLESWallpaper;
 
 public class WallpaperSettings {
-    private static volatile android.content.SharedPreferences sInjectedPrefs;
+    private static volatile SharedPreferences sInjectedPrefs;
+    private static Object sPrefsOwner;
 
     /** Called by VK/plugin engines to inject plugin-isolated prefs. */
-    public static void setSharedPreferences(android.content.SharedPreferences prefs) {
+    public static synchronized void setSharedPreferences(Object owner, SharedPreferences prefs) {
+        sPrefsOwner = owner;
         sInjectedPrefs = prefs;
     }
 
     /** Called when engine is destroyed to prevent settings leakage across plugins. */
-    public static void clearSharedPreferences() {
-        sInjectedPrefs = null;
+    public static synchronized void clearSharedPreferences(Object owner) {
+        if (sPrefsOwner == owner) {
+            sInjectedPrefs = null;
+            sPrefsOwner = null;
+        }
     }
 
     public static final String KEY_GLOBAL_FRAME_RATE = "global_frame_rate";
@@ -65,7 +70,8 @@ public class WallpaperSettings {
     }
 
     private static SharedPreferences prefs() {
-        if (sInjectedPrefs != null) return sInjectedPrefs;
+        SharedPreferences injected = sInjectedPrefs;
+        if (injected != null) return injected;
         Context ctx = getContext();
         if (ctx == null) return null;
         return PreferenceManager.getDefaultSharedPreferences(ctx);

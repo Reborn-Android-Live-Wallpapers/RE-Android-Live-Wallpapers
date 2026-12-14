@@ -30,8 +30,12 @@ public abstract class BaseVKPluginEngine implements WallpaperEngine, Runnable {
     /** 上一次下发给系统的 surface 帧率提示，避免每帧重复调用。0 = 还没发过。 */
     private int mLastFrameRateHint;
 
+    private boolean mDestroying;
+
     private final SharedPreferences.OnSharedPreferenceChangeListener mPrefsListener =
-            (prefs, key) -> onPluginPrefsChanged();
+            (prefs, key) -> {
+                if (!mDestroying) onPluginPrefsChanged();
+            };
 
     public BaseVKPluginEngine(Context context, WallpaperPluginHost host) {
         mContext = context;
@@ -77,7 +81,7 @@ public abstract class BaseVKPluginEngine implements WallpaperEngine, Runnable {
     @Override
     public void onCreate(SurfaceHolder holder) {
         mHolder = holder;
-        WallpaperSettings.setSharedPreferences(mHost.getSharedPreferences());
+        WallpaperSettings.setSharedPreferences(this, mHost.getSharedPreferences());
         try {
             mHost.getSharedPreferences().registerOnSharedPreferenceChangeListener(mPrefsListener);
         } catch (Exception e) {
@@ -87,15 +91,60 @@ public abstract class BaseVKPluginEngine implements WallpaperEngine, Runnable {
 
     @Override
     public void onDestroy() {
+        unregisterPreferences();
+        stopRenderer();
+        try {
+            releaseNative();
+        } finally {
+            mSurfaceCreated = false;
+            WallpaperSettings.clearSharedPreferences(this);
+        }
+    }
+
+    private void unregisterPreferences() {
+        if (mDestroying) return;
+        mDestroying = true;
         try {
             mHost.getSharedPreferences().unregisterOnSharedPreferenceChangeListener(mPrefsListener);
         } catch (Exception e) {
             Log.w(getLogTag(), "Failed to unregister prefs change listener", e);
         }
-        stopRenderer();
-        releaseNative();
-        mSurfaceCreated = false;
-        WallpaperSettings.clearSharedPreferences();
+    }
+
+    /**
+     * The host discards this engine. Finish rendering before disposing of its native handles.
+     *
+     * @return the engine's render thread that was asked to stop, or null if it never started.
+     */
+    final Thread destroyAsync(Runnable onComplete) {
+        unregisterPreferences();
+        Thread renderThread = mThread;
+        mRunning = false;
+        if (renderThread != null) renderThread.interrupt();
+        new Thread(
+                        () -> {
+                            boolean interrupted = false;
+                            if (renderThread != null) {
+                                while (renderThread.isAlive()) {
+                                    try {
+                                        renderThread.join();
+                                    } catch (InterruptedException e) {
+                                        interrupted = true;
+                                    }
+                                }
+                            }
+                            try {
+                                onDestroy();
+                            } catch (RuntimeException e) {
+                                Log.e(getLogTag(), "Native renderer release failed", e);
+                            } finally {
+                                onComplete.run();
+                                if (interrupted) Thread.currentThread().interrupt();
+                            }
+                        },
+                        getLogTag() + "Release")
+                .start();
+        return renderThread;
     }
 
     @Override
@@ -196,7 +245,7 @@ public abstract class BaseVKPluginEngine implements WallpaperEngine, Runnable {
 
     // --- Render thread ---
     protected void startRenderer() {
-        if (mThread != null || !mVisible) return;
+        if (mThread != null || !mVisible || mDestroying) return;
         /*
          * 这里**不要求** surface 此刻有效：galaxy4 的渲染线程要早于 surface 起来，
          * 由循环里的 ensureSurfaceReady() 补创建。就绪之前 canRenderFrame() 为 false，
@@ -281,7 +330,7 @@ public abstract class BaseVKPluginEngine implements WallpaperEngine, Runnable {
                     FrameRateManager.applySurfaceFrameRateHint(mCurrentSurface, hintFps);
                 }
                 boolean ready = canRenderFrame();
-                if (ready) {
+                if (ready && mRunning) {
                     try {
                         syncTexturesIfNeeded();
                         renderFrame();
@@ -320,9 +369,15 @@ public abstract class BaseVKPluginEngine implements WallpaperEngine, Runnable {
 
     protected void releaseNative() {
         if (mRendererHandle != 0L) {
-            onSurfaceDestroyedNative();
-            destroyRenderer();
-            mRendererHandle = 0L;
+            try {
+                onSurfaceDestroyedNative();
+            } finally {
+                try {
+                    destroyRenderer();
+                } finally {
+                    mRendererHandle = 0L;
+                }
+            }
         }
     }
 }

@@ -81,6 +81,11 @@ public abstract class VkPassRendererDelegate implements VkRendererDelegate {
     @Override
     public void renderFrame() {
         if (!surfaceReady || frame == null || handle == 0) return;
+        if (!VkPassNative.nIsDrawable(handle)) {
+            // Let the native render thread drive recovery without per-frame scene work.
+            VkPassNative.nRenderFrame(handle);
+            return;
+        }
         updateFrame(frame, SystemClock.uptimeMillis());
         VkPassNative.nRenderFrame(handle);
     }

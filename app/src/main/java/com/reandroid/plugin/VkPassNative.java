@@ -74,5 +74,8 @@ public final class VkPassNative {
 
     static native void nRenderFrame(long handle);
 
+    /** Whether the native swapchain is ready for a normal frame (false while recovering). */
+    static native boolean nIsDrawable(long handle);
+
     public static native boolean nIsSupported();
 }
