@@ -49,7 +49,10 @@ JARS = [
      "/jackson-module-parameter-names-2.22.1"),
     ("jsr305-3.0.2", "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2"),
 ]
-MAVEN = "https://repo1.maven.org/maven2"
+MAVEN_MIRRORS = [
+    "https://repo1.maven.org/maven2",
+    "https://repo.maven.apache.org/maven2",
+]
 CACHE = os.path.join("build", "format-jars")
 MAIN_CLASS = "com.palantir.javaformat.java.Main"
 
@@ -91,11 +94,28 @@ def ensure_jars():
         if os.path.exists(local) and os.path.getsize(local) > 0:
             continue
         print("下载 %s" % name)
-        result = subprocess.run(["curl", "-sSL", "--fail", "--max-time", "300",
-                                 "-o", local, "%s/%s.jar" % (MAVEN, remote.format(v=FORMATTER_VERSION))])
-        if result.returncode != 0 or not os.path.exists(local):
-            sys.exit("下载失败：%s（离线环境请先联网跑一次，或手动放进 %s）"
-                     % (remote, CACHE))
+        remote_path = remote.format(v=FORMATTER_VERSION)
+        tmp = local + ".part"
+        last_error = ""
+        for mirror in MAVEN_MIRRORS:
+            for _ in range(2):
+                result = subprocess.run(
+                    ["curl", "-sSL", "--fail", "--connect-timeout", "20", "--max-time", "300",
+                     "-o", tmp, "%s/%s.jar" % (mirror, remote_path)],
+                    capture_output=True, text=True)
+                if result.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+                    os.replace(tmp, local)
+                    last_error = ""
+                    break
+                last_error = result.stderr.strip() or (
+                    "curl exit %d" % result.returncode)
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            if not last_error:
+                break
+        if last_error:
+            sys.exit("下载失败：%s（离线环境请先联网跑一次，或手动放进 %s）\n%s"
+                     % (remote_path, CACHE, last_error))
     return [os.path.join(CACHE, name + ".jar") for name in local_names]
 
 
