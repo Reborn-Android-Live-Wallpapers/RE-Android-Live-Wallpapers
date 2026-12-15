@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "스펙트럼 막대 높이",
+  "musicvis_spectrum_bar_height_summary": "100은 원래 높이입니다. 값을 낮추면 최대 높이가 제한되고, 높이면 막대가 더 길어집니다.",
   "title": "주파수 스펙트럼",
   "pref_vis3_group_audio": "오디오",
   "pref_vis3_group_recolor": "색상 변경",

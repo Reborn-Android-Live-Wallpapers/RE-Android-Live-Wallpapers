@@ -13,6 +13,15 @@
           "default": "false"
         },
         {
+          "type": "seekbar",
+          "key": "musicvis_spectrum_bar_height",
+          "title": "musicvis_spectrum_bar_height",
+          "summary": "musicvis_spectrum_bar_height_summary",
+          "min": 25,
+          "max": 200,
+          "default": 100
+        },
+        {
           "type": "list",
           "key": "musicvis_fft_size",
           "title": "musicvis_fft_size",

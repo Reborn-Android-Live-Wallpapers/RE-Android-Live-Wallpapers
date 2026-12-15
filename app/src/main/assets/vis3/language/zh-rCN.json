@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "频谱条高度",
+  "musicvis_spectrum_bar_height_summary": "100 为原始高度。调低可限制峰值高度，调高可让频谱条伸得更远。",
   "title": "频谱",
   "pref_vis3_group_audio": "音频",
   "pref_vis3_group_recolor": "着色",

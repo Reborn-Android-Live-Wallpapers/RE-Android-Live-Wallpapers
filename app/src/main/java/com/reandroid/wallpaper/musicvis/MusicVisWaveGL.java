@@ -147,6 +147,7 @@ public class MusicVisWaveGL extends GLESScene {
         s.updateBuffers();
         s.updateAdjustBuffer();
         s.updateMvp();
+        s.applySpectrumBarHeight();
 
         uploadBuffers(s);
 

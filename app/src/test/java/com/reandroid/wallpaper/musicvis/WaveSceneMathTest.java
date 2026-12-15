@@ -10,6 +10,48 @@ import org.junit.Test;
  */
 public class WaveSceneMathTest {
 
+    @Test
+    public void spectrumHeightCapsStrongBarsAndScalesShortOnes() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        scene.setSpectrumBarHeight(50);
+        scene.mPointData[1] = 1000f;
+        scene.mPointData[5] = -1000f;
+        scene.mPointData[9] = 100f;
+        scene.updateBuffers();
+        scene.updateMvp();
+        scene.applySpectrumBarHeight();
+
+        assertEquals(0.5f, scene.mPositions[1] * scene.mMvp[5], 0.001f);
+        assertEquals(-0.5f, scene.mPositions[3] * scene.mMvp[5], 0.001f);
+        assertEquals(50f, scene.mPositions[5], 0.001f);
+        assertEquals(1000f, scene.mPointData[1], 0.001f);
+    }
+
+    @Test
+    public void spectrumHeightPreservesDefaultAndClampsHigherPreferenceValues() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        scene.mPointData[1] = 1000f;
+        scene.updateBuffers();
+        scene.updateMvp();
+        scene.applySpectrumBarHeight();
+        assertEquals(1000f, scene.mPositions[1], 0.001f);
+
+        scene.setSpectrumBarHeight(300);
+        scene.applySpectrumBarHeight();
+        assertEquals(2000f, scene.mPositions[1], 0.001f);
+    }
+
+    @Test
+    public void spectrumHeightLeavesPcmAlone() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.PCM, null);
+        scene.setSpectrumBarHeight(25);
+        scene.mPointData[1] = 1000f;
+        scene.updateBuffers();
+        scene.updateMvp();
+        scene.applySpectrumBarHeight();
+        assertEquals(1000f, scene.mPositions[1], 0.001f);
+    }
+
     // ---- Idle wave generation ----
 
     @Test

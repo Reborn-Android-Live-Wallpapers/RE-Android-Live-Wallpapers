@@ -340,6 +340,7 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
             s.updateBuffers();
             s.updateAdjustBuffer();
             s.updateMvp();
+            s.applySpectrumBarHeight();
 
             boolean recolor = s.mRecolorEnabled;
             boolean strip = s.mUseTriangleStrip;

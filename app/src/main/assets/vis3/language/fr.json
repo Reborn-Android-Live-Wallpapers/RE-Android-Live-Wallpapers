@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "Hauteur des barres du spectre",
+  "musicvis_spectrum_bar_height_summary": "100 correspond à la hauteur d’origine. Les valeurs basses limitent les crêtes, les valeurs élevées allongent les barres.",
   "title": "Spectre",
   "pref_vis3_group_audio": "Audio",
   "pref_vis3_group_recolor": "Recolorer",

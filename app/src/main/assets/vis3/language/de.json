@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "Höhe der Spektrumbalken",
+  "musicvis_spectrum_bar_height_summary": "100 entspricht der ursprünglichen Höhe. Kleinere Werte begrenzen Spitzen, größere lassen die Balken weiter reichen.",
   "title": "Spektrum",
   "pref_vis3_group_audio": "Audio",
   "pref_vis3_group_recolor": "Umfärben",

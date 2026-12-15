@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "স্পেকট্রাম বারের উচ্চতা",
+  "musicvis_spectrum_bar_height_summary": "১০০ হলো মূল উচ্চতা। কম মান সর্বোচ্চ উচ্চতা সীমিত করে, বেশি মান বারকে আরও লম্বা করে।",
   "title": "স্পেকট্রাম",
   "pref_vis3_group_audio": "অডিও",
   "pref_vis3_group_recolor": "রঙ পরিবর্তন",

@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "Altura de las barras del espectro",
+  "musicvis_spectrum_bar_height_summary": "100 es la altura original. Los valores bajos limitan los picos y los altos alargan las barras.",
   "title": "Espectro",
   "pref_vis3_group_audio": "Audio",
   "pref_vis3_group_recolor": "Recolorear",

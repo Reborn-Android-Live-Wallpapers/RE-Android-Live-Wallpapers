@@ -35,6 +35,10 @@ public final class WaveScene extends AudioVisBase {
      */
     static final float FALL_DECAY = 0.95f;
 
+    private static final String PREF_SPECTRUM_BAR_HEIGHT = "musicvis_spectrum_bar_height";
+    private static final int DEFAULT_BAR_HEIGHT = 100;
+    private volatile float mSpectrumBarScale = 1f;
+
     final Mode mMode;
 
     // Wave data — GL renderer reads these arrays after update
@@ -191,6 +195,13 @@ public final class WaveScene extends AudioVisBase {
         }
         mRotationMode = mode;
         mSlowFall = p.getBoolean("musicvis_slow_fall", false);
+        if (mMode == Mode.FFT) {
+            setSpectrumBarHeight(safeGetInt(p, PREF_SPECTRUM_BAR_HEIGHT, DEFAULT_BAR_HEIGHT));
+        }
+    }
+
+    void setSpectrumBarHeight(int percent) {
+        mSpectrumBarScale = Math.max(25, Math.min(200, percent)) / 100f;
     }
 
     /** 桌面每页的偏移步长，来自 {@code onOffsetsChanged} 的 xStep。 */
@@ -746,6 +757,22 @@ public final class WaveScene extends AudioVisBase {
             mTexCoords[out + 1] = mPointData[base + 3];
             mTexCoords[out + 2] = mPointData[base + 6];
             mTexCoords[out + 3] = mPointData[base + 7];
+        }
+    }
+
+    /** Apply the standalone Spectrum setting after projection and vertex positions are updated. */
+    void applySpectrumBarHeight() {
+        float scale = mSpectrumBarScale;
+        if (mMode != Mode.FFT || scale == 1f) return;
+
+        // A bar's world Y projects onto both screen axes when the scene rotates.
+        float clipUnitsPerBarUnit = Math.max(Math.abs(mMvp[4]), Math.abs(mMvp[5]));
+        float maxHalfHeight = scale < 1f && clipUnitsPerBarUnit > 0f
+                ? scale / clipUnitsPerBarUnit
+                : Float.POSITIVE_INFINITY;
+        for (int i = 1; i < mPositions.length; i += 2) {
+            float scaled = mPositions[i] * scale;
+            mPositions[i] = Math.copySign(Math.min(Math.abs(scaled), maxHalfHeight), scaled);
         }
     }
 

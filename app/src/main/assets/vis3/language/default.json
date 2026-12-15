@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "Spectrum bar height",
+  "musicvis_spectrum_bar_height_summary": "100 is the original height. Lower values limit peaks; higher values make bars reach farther.",
   "title": "Spectrum",
   "pref_vis3_group_audio": "Audio",
   "pref_vis3_group_recolor": "Recolor",

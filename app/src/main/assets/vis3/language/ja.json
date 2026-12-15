@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "スペクトラムバーの高さ",
+  "musicvis_spectrum_bar_height_summary": "100 が元の高さです。値を下げるとピークの高さが抑えられ、上げるとバーが長くなります。",
   "title": "スペクトル",
   "pref_vis3_group_audio": "オーディオ",
   "pref_vis3_group_recolor": "色変更",

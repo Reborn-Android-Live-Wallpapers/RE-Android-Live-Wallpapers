@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "स्पेक्ट्रम बार की ऊँचाई",
+  "musicvis_spectrum_bar_height_summary": "100 मूल ऊँचाई है। कम मान अधिकतम ऊँचाई घटाते हैं और अधिक मान बार को लंबा करते हैं।",
   "title": "स्पेक्ट्रम",
   "pref_vis3_group_audio": "ऑडियो",
   "pref_vis3_group_recolor": "रंग बदलें",

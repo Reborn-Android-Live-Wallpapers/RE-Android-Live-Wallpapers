@@ -1,4 +1,6 @@
 {
+  "musicvis_spectrum_bar_height": "Высота полос спектра",
+  "musicvis_spectrum_bar_height_summary": "100 — исходная высота. Меньшие значения ограничивают пики, а большие удлиняют полосы.",
   "title": "Спектр",
   "pref_vis3_group_audio": "Аудио",
   "pref_vis3_group_recolor": "Перекраска",
