@@ -128,25 +128,32 @@ public class GroupCardDecoration extends RecyclerView.ItemDecoration {
 
     private void drawGroup(
             Canvas c, RecyclerView parent, CardGroupPreference group, int first, int last) {
+        View anchor = null;
         View firstView = null;
         View lastView = null;
         for (int k = 0; k < parent.getChildCount(); k++) {
             View child = parent.getChildAt(k);
             int pos = parent.getChildAdapterPosition(child);
             if (pos < first || pos > last) continue;
+            if (anchor == null) anchor = child;
             if (pos == first) firstView = child;
             if (pos == last) lastView = child;
         }
-        if (firstView == null && lastView == null) return;
+        if (anchor == null) return;
 
-        View anchor = firstView != null ? firstView : lastView;
         float left = anchor.getLeft();
         float right = anchor.getRight();
-        float top = firstView != null ? firstView.getTop() : 0f;
-        float bottom = lastView != null ? lastView.getBottom() : parent.getHeight();
+        // A tall group can fill the viewport while both boundary rows have been recycled.
+        // Continue its side edges beyond the viewport so no artificial corner or shadow appears.
+        float edgeExtension = mRadius + Math.max(2f * mElevation, SHADOW_LAYERS * mShadowStep);
+        float top = firstView != null ? firstView.getTop() : -edgeExtension;
+        float bottom = lastView != null ? lastView.getBottom() : parent.getHeight() + edgeExtension;
         if (bottom <= top) return;
 
+        int save = c.save();
+        c.clipRect(0, 0, parent.getWidth(), parent.getHeight());
         drawCard(c, group, left, top, right, bottom);
+        c.restoreToCount(save);
 
         // 分隔线画在卡片填充之上：标题下、条目之间各一条
         for (int k = 0; k < parent.getChildCount(); k++) {
