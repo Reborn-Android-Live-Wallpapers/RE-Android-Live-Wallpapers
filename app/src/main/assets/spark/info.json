@@ -1,0 +1,5 @@
+{
+  "plugin": "com.reandroid.wallpaper.spark.SparkPlugin",
+  "previewClass": "com.reandroid.wallpaper.spark.SparkGL",
+  "permissions": []
+}
