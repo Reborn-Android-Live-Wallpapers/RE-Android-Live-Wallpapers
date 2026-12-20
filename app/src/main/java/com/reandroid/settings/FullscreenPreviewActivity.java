@@ -232,7 +232,11 @@ public class FullscreenPreviewActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         if (mPreview != null) {
-            mPreview.stopRenderer();
+            if (isFinishing()) {
+                mPreview.releaseRenderer();
+            } else {
+                mPreview.stopRenderer();
+            }
         }
         super.onStop();
     }
@@ -242,7 +246,7 @@ public class FullscreenPreviewActivity extends AppCompatActivity {
         cancelSnap();
         endTracking();
         if (mPreview != null) {
-            mPreview.stopRenderer();
+            mPreview.releaseRenderer();
             mPreview = null;
         }
         super.onDestroy();

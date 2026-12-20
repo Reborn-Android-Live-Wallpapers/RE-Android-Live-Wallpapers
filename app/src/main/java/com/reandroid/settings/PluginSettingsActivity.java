@@ -120,7 +120,11 @@ public class PluginSettingsActivity extends AppCompatActivity
     protected void onStop() {
         if (mToolbarHelper != null) mToolbarHelper.onStop();
         if (mPreview != null) {
-            mPreview.stopRenderer();
+            if (isFinishing()) {
+                mPreview.releaseRenderer();
+            } else {
+                mPreview.stopRenderer();
+            }
             mPreviewStopped = true;
         }
         super.onStop();
@@ -130,7 +134,7 @@ public class PluginSettingsActivity extends AppCompatActivity
     protected void onDestroy() {
         if (mToolbarHelper != null) mToolbarHelper.onDestroy();
         if (mPreview != null) {
-            mPreview.stopRenderer();
+            mPreview.releaseRenderer();
             mPreviewView = null;
             mPreview = null;
         }
@@ -249,8 +253,8 @@ public class PluginSettingsActivity extends AppCompatActivity
     private void createPreviewView() {
         if (mPreviewContainer == null) return;
         if (mPreviewView != null) {
+            if (mPreview != null) mPreview.releaseRenderer();
             mPreviewContainer.removeView(mPreviewView);
-            if (mPreview != null) mPreview.stopRenderer();
             mPreviewView = null;
             mPreview = null;
         }

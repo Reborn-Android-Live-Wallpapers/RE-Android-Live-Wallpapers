@@ -293,11 +293,30 @@ public:
 
     void destroy() {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (device_ != VK_NULL_HANDLE) {
+            vkDeviceWaitIdle(device_);
+            if (particleMappedMemory_ != nullptr) {
+                vkUnmapMemory(device_, particleMemory_);
+                particleMappedMemory_ = nullptr;
+            }
+            if (particleBuffer_ != VK_NULL_HANDLE) {
+                vkDestroyBuffer(device_, particleBuffer_, nullptr);
+                particleBuffer_ = VK_NULL_HANDLE;
+            }
+            if (particleMemory_ != VK_NULL_HANDLE) {
+                vkFreeMemory(device_, particleMemory_, nullptr);
+                particleMemory_ = VK_NULL_HANDLE;
+            }
+            destroyDeviceLocked(false);
+        } else if (instance_ != VK_NULL_HANDLE) {
+            destroySurfaceLocked(false);
+            vkDestroyInstance(instance_, nullptr);
+            instance_ = VK_NULL_HANDLE;
+        }
         if (window_ != nullptr) {
             ANativeWindow_release(window_);
             window_ = nullptr;
         }
-        destroyDeviceLocked();
     }
 
 // CRTP hooks called by VkRendererBase (public access required)

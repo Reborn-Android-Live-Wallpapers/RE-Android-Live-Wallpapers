@@ -712,11 +712,31 @@ public:
 
     void destroy() {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (device_ != VK_NULL_HANDLE) {
+            vkDeviceWaitIdle(device_);
+            // Geometry buffers are device-owned and survive ordinary surface replacement.
+            destroyMappedBufferLocked(grassVertexBuffer_, grassVertexMemory_, grassVertexMapped_);
+            destroyMappedBufferLocked(grassIndexBuffer_, grassIndexMemory_, grassIndexMapped_);
+            destroyMappedBufferLocked(sunVertexBuffer_, sunVertexMemory_, sunVertexMapped_);
+            destroyMappedBufferLocked(dandelionVertexBuffer_, dandelionVertexMemory_, dandelionVertexMapped_);
+            destroyMappedBufferLocked(fireflyVertexBuffer_, fireflyVertexMemory_, fireflyVertexMapped_);
+            destroyMappedBufferLocked(fireflyFlareVertexBuffer_, fireflyFlareVertexMemory_, fireflyFlareVertexMapped_);
+            destroyMappedBufferLocked(moonVertexBuffer_, moonVertexMemory_, moonVertexMapped_);
+            destroyMappedBufferLocked(starWhiteVertexBuffer_, starWhiteVertexMemory_, starWhiteVertexMapped_);
+            destroyMappedBufferLocked(starWarmVertexBuffer_, starWarmVertexMemory_, starWarmVertexMapped_);
+            destroyMappedBufferLocked(starCoolVertexBuffer_, starCoolVertexMemory_, starCoolVertexMapped_);
+            destroyMappedBufferLocked(starYellowVertexBuffer_, starYellowVertexMemory_, starYellowVertexMapped_);
+            destroyWeatherVertexBufferLocked();
+            destroyDeviceLocked(false);
+        } else if (instance_ != VK_NULL_HANDLE) {
+            destroySurfaceLocked(false);
+            vkDestroyInstance(instance_, nullptr);
+            instance_ = VK_NULL_HANDLE;
+        }
         if (window_ != nullptr) {
             ANativeWindow_release(window_);
             window_ = nullptr;
         }
-        destroyDeviceLocked();
     }
 
 // CRTP hooks called by VkRendererBase (public access required)
@@ -819,9 +839,25 @@ public:
         if (vkMapMemory(device_, outMem, 0, size, 0, &outMapped) != VK_SUCCESS) {
             LOGE("vkMapMemory failed");
             outMapped = nullptr;
+            destroyMappedBufferLocked(outBuf, outMem, outMapped);
             return false;
         }
         return true;
+    }
+
+    void destroyMappedBufferLocked(VkBuffer& buffer, VkDeviceMemory& memory, void*& mapped) {
+        if (mapped != nullptr && memory != VK_NULL_HANDLE) {
+            vkUnmapMemory(device_, memory);
+        }
+        mapped = nullptr;
+        if (buffer != VK_NULL_HANDLE) {
+            vkDestroyBuffer(device_, buffer, nullptr);
+            buffer = VK_NULL_HANDLE;
+        }
+        if (memory != VK_NULL_HANDLE) {
+            vkFreeMemory(device_, memory, nullptr);
+            memory = VK_NULL_HANDLE;
+        }
     }
 
     void uploadGrassGeometryLocked(JNIEnv* env,
@@ -2848,18 +2884,7 @@ public:
     }
 
     void destroyWeatherVertexBufferLocked() {
-        if (weatherVertexMapped_ != nullptr && weatherVertexMemory_ != VK_NULL_HANDLE) {
-            vkUnmapMemory(device_, weatherVertexMemory_);
-            weatherVertexMapped_ = nullptr;
-        }
-        if (weatherVertexBuffer_ != VK_NULL_HANDLE) {
-            vkDestroyBuffer(device_, weatherVertexBuffer_, nullptr);
-            weatherVertexBuffer_ = VK_NULL_HANDLE;
-        }
-        if (weatherVertexMemory_ != VK_NULL_HANDLE) {
-            vkFreeMemory(device_, weatherVertexMemory_, nullptr);
-            weatherVertexMemory_ = VK_NULL_HANDLE;
-        }
+        destroyMappedBufferLocked(weatherVertexBuffer_, weatherVertexMemory_, weatherVertexMapped_);
         weatherVertexCapacityFloats_ = 0;
     }
 

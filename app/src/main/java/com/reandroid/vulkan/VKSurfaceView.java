@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -22,6 +23,9 @@ import com.reandroid.plugin.WallpaperPreview;
 public class VKSurfaceView extends SurfaceView
         implements SurfaceHolder.Callback, Runnable, WallpaperPreview {
 
+    private static final long SURFACE_STOP_TIMEOUT_MS = 150L;
+    private static final long RENDERER_STOP_TIMEOUT_MS = 2000L;
+
     /** 壁纸特有的那部分；本类只管线程、surface 生命周期与配速。 */
     private final VkRendererDelegate mDelegate;
 
@@ -32,6 +36,7 @@ public class VKSurfaceView extends SurfaceView
 
     protected final Object mSceneLock = new Object();
     protected boolean mNativeSurfaceAlive;
+    private boolean mReleased;
     protected int mWidth, mHeight;
 
     /*
@@ -70,6 +75,7 @@ public class VKSurfaceView extends SurfaceView
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
+        if (mReleased) return;
         ensureScene();
         ensureRenderer();
         Surface surface = holder.getSurface();
@@ -82,6 +88,7 @@ public class VKSurfaceView extends SurfaceView
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        if (mReleased) return;
         mWidth = width;
         mHeight = height;
         ensureScene();
@@ -108,6 +115,10 @@ public class VKSurfaceView extends SurfaceView
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        if (mReleased) {
+            awaitRendererStop(mThread, SURFACE_STOP_TIMEOUT_MS);
+            return;
+        }
         stopRenderer();
         if (mNativeSurfaceAlive && mRendererCreated) {
             onSurfaceDestroyedNative();
@@ -139,7 +150,9 @@ public class VKSurfaceView extends SurfaceView
     @Override
     protected void onVisibilityChanged(View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        mDelegate.onVisibilityChanged(visibility == VISIBLE);
+        if (mDelegate != null && !mReleased) {
+            mDelegate.onVisibilityChanged(visibility == VISIBLE);
+        }
     }
 
     // ---- 公共生命周期 ----
@@ -152,15 +165,48 @@ public class VKSurfaceView extends SurfaceView
         stopRenderer();
     }
 
+    @Override
     public void releaseRenderer() {
-        stopRenderer();
-        if (mRendererCreated) {
-            if (mNativeSurfaceAlive) {
-                onSurfaceDestroyedNative();
-                mNativeSurfaceAlive = false;
+        if (mReleased) return;
+        mReleased = true;
+
+        Thread renderer = requestRendererStop();
+        try {
+            mDelegate.onVisibilityChanged(false);
+        } catch (RuntimeException e) {
+            Log.e(getLogTag(), "Failed to stop preview scene resources", e);
+        }
+        if (!mRendererCreated) return;
+
+        boolean hadNativeSurface = mNativeSurfaceAlive;
+        mNativeSurfaceAlive = false;
+        mRendererCreated = false;
+        // Native teardown can wait for the GPU. Retire only after this view's worker has exited.
+        new Thread(() -> finishRelease(renderer, hadNativeSurface), getThreadName() + "-release")
+                .start();
+    }
+
+    private void finishRelease(Thread renderer, boolean hadNativeSurface) {
+        boolean interrupted = false;
+        if (renderer != null) {
+            while (renderer.isAlive()) {
+                try {
+                    renderer.join();
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
             }
-            destroyRenderer();
-            mRendererCreated = false;
+        }
+        try {
+            try {
+                if (hadNativeSurface) onSurfaceDestroyedNative();
+            } finally {
+                destroyRenderer();
+            }
+        } catch (RuntimeException e) {
+            Log.e(getLogTag(), "Failed to release Vulkan preview", e);
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt();
         }
     }
 
@@ -181,8 +227,10 @@ public class VKSurfaceView extends SurfaceView
                 try {
                     if (mRendererCreated && mDelegate.isReady()) {
                         synchronized (mSceneLock) {
-                            syncTexturesIfNeeded();
-                            renderFrame();
+                            if (mRunning) {
+                                syncTexturesIfNeeded();
+                                renderFrame();
+                            }
                         }
                     }
                 } catch (Exception e) {
@@ -203,14 +251,14 @@ public class VKSurfaceView extends SurfaceView
         } finally {
             // 线程退出时释放槽位，使 startRenderer 可以重新启动（异常/中断退出也能恢复）
             if (mThread == Thread.currentThread()) {
-                mThread = null;
                 mRunning = false;
+                mThread = null;
             }
         }
     }
 
     protected void startRenderer() {
-        if (mRunning || mWidth <= 0 || mHeight <= 0) return;
+        if (mReleased || mThread != null || mWidth <= 0 || mHeight <= 0) return;
         mRunning = true;
         mThread = new Thread(this, getThreadName());
         mThread.start();
@@ -219,22 +267,25 @@ public class VKSurfaceView extends SurfaceView
     /** public 是为了满足 {@link WallpaperPreview}；pauseRenderer() 本来就公开这一件事。 */
     @Override
     public void stopRenderer() {
-        mRunning = false;
-        // 捕获局部引用：渲染线程退出时会把 mThread 置 null，
-        // 若直接读字段，join 期间线程退出会导致 mThread.isAlive() NPE。
+        awaitRendererStop(requestRendererStop(), RENDERER_STOP_TIMEOUT_MS);
+    }
+
+    private Thread requestRendererStop() {
         Thread thread = mThread;
+        mRunning = false;
+        if (thread != null) thread.interrupt();
+        return thread;
+    }
+
+    private void awaitRendererStop(Thread thread, long timeoutMs) {
         if (thread != null) {
-            long deadline = System.currentTimeMillis() + 2000L;
-            while (thread.isAlive() && System.currentTimeMillis() < deadline) {
-                try {
-                    thread.join(Math.max(1L, deadline - System.currentTimeMillis()));
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                }
+            try {
+                thread.join(timeoutMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
             if (thread.isAlive()) {
-                android.util.Log.e(getLogTag(), "Render thread did not exit within 2s");
-                // 保留引用：由渲染线程退出时自行清理，避免旧线程未结束时又启动新线程导致并发渲染
+                Log.w(getLogTag(), "Render thread is still stopping after " + timeoutMs + "ms");
             }
         }
     }
@@ -243,11 +294,12 @@ public class VKSurfaceView extends SurfaceView
 
     @Override
     public Object getScene() {
-        return mDelegate.getScene();
+        return mReleased ? null : mDelegate.getScene();
     }
 
     @Override
     public void setPreviewScroll(float page, int pages) {
+        if (mReleased) return;
         float step = pages > 1 ? 1f / (pages - 1) : 0f;
         float xOffset = step * page;
         mDelegate.onScrollStep(step);
