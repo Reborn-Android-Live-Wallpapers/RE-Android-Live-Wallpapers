@@ -38,6 +38,7 @@ public class ForestGL extends GLESScene {
     private int[] mTexIndex;
     private FloatBuffer mVertexBG, mVertexOverlay;
     private FloatBuffer mVertexStem, mVertexParticle;
+    private FloatBuffer mVertexBall;
     private FloatBuffer mTexCoordDefault;
 
     private boolean mGlReady;
@@ -82,6 +83,11 @@ public class ForestGL extends GLESScene {
     };
     private static final float[] VERTEX_PARTICLE = {0, 0, 0, 20, 0, 0, 0, 20, 0, 20, 20, 0};
     private static final float[] VERTEX_STEM = {0, 0, 0, 36, 0, 0, 0, 320, 0, 36, 320, 0};
+    /** 以原点为中心的 1x1 四边形，光球按半径缩放。 */
+    private static final float[] VERTEX_BALL = {
+        -0.5f, -0.5f, 0, 0.5f, -0.5f, 0, -0.5f, 0.5f, 0, 0.5f, 0.5f, 0
+    };
+
     private static final float[] TEX_COORD_DEFAULT = {0, 1, 1, 1, 0, 0, 1, 0};
 
     public ForestGL(int width, int height, Context context) {
@@ -126,6 +132,11 @@ public class ForestGL extends GLESScene {
         mScene.applyPrefs(prefs);
     }
 
+    /** 电池电量变化（引擎每 5 秒轮询）。 */
+    public void setBatteryLevel(int level) {
+        mScene.setBatteryLevel(level);
+    }
+
     @Override
     public void onTouchEvent(MotionEvent event) {
         if (event == null) return;
@@ -168,6 +179,7 @@ public class ForestGL extends GLESScene {
 
         drawBackground();
         drawStems();
+        drawBalls();
         drawParticles();
 
         GLES30.glDisableVertexAttribArray(mAPosition);
@@ -213,6 +225,7 @@ public class ForestGL extends GLESScene {
         mVertexOverlay = makeBuffer(VERTEX_OVERLAY);
         mVertexStem = makeBuffer(VERTEX_STEM);
         mVertexParticle = makeBuffer(VERTEX_PARTICLE);
+        mVertexBall = makeBuffer(VERTEX_BALL);
         mTexCoordDefault = makeBuffer(TEX_COORD_DEFAULT);
     }
 
@@ -228,14 +241,14 @@ public class ForestGL extends GLESScene {
 
     private void loadTextures() {
         String[] assetNames = {
-            "forest_bg_16_16",
-            "forest_bg_overlay_256_512",
-            "forest_bg2_16_16",
-            "forest_particle_32_32",
-            "forest_stem_a_64_512",
-            "forest_stem_b_01_64_512",
-            "forest_stem_c_64_512",
-            "forest_stem_b_02_64_512"
+            "forest_bg",
+            "forest_bg_overlay",
+            "forest_bg_night",
+            "forest_particle",
+            "forest_stem_a",
+            "forest_stem_b",
+            "forest_stem_c",
+            "forest_stem_b_2"
         };
 
         mTexIndex = new int[assetNames.length];
@@ -329,6 +342,36 @@ public class ForestGL extends GLESScene {
         }
     }
 
+    /** TAT 原版电量光球：挂在藤蔓贴图坐标系里，随藤蔓一起摆动。 */
+    private void drawBalls() {
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+        bindTexture(mTexIndex[3]);
+        bindVertex(mVertexBall);
+        bindTexCoord(mTexCoordDefault);
+
+        for (int i = 0; i < ForestScene.MAX_BALLS; i++) {
+            ForestScene.Ball b = mScene.mBalls[i];
+            if (b.renderAlpha <= 0.001f) continue;
+            if (b.group >= mScene.mVisibleStemCount) continue;
+            ForestScene.Stem s = mScene.mStems[b.group];
+
+            Matrix.setIdentityM(mModelMatrix, 0);
+            Matrix.translateM(mModelMatrix, 0, mScene.mXOffset + s.x, mScene.mLandscapeY, 0);
+            Matrix.translateM(mModelMatrix, 0, ForestScene.STEM_WIDTH, ForestScene.STEM_HEIGHT, 0);
+            Matrix.rotateM(mModelMatrix, 0, s.angle, 0, 0, 1);
+            float localX = -(1f - b.u) * ForestScene.STEM_WIDTH * mSpriteAspect + b.offsetX;
+            float localY = -b.v * ForestScene.STEM_HEIGHT + b.offsetY;
+            Matrix.translateM(mModelMatrix, 0, localX, localY, 0);
+            Matrix.scaleM(mModelMatrix, 0, b.size * mSpriteAspect, b.size, 1f);
+
+            setAlpha(b.renderAlpha);
+            computeMVP();
+            GLES30.glUniformMatrix4fv(mUMVPMatrix, 1, false, mMVPMatrix, 0);
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4);
+        }
+    }
+
     private void drawParticles() {
         // 粒子使用标准非预乘混合
         GLES30.glEnable(GLES30.GL_BLEND);
@@ -349,6 +392,24 @@ public class ForestGL extends GLESScene {
                     mModelMatrix, 0, -ForestScene.PARTICLE_GAP_X, -ForestScene.PARTICLE_GAP_Y, 1);
 
             setAlpha(p.outTime);
+            computeMVP();
+            GLES30.glUniformMatrix4fv(mUMVPMatrix, 1, false, mMVPMatrix, 0);
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4);
+        }
+
+        // TAT 原版触摸星点
+        for (int i = 0; i < ForestScene.MAX_FLUFF_PARTICLES; i++) {
+            ForestScene.FluffParticle p = mScene.mFluffParticles[i];
+            if (p.active != 1 || p.drawAlpha <= 0.001f || p.drawSize <= 0f) continue;
+
+            float s = p.drawSize / 20f;
+            Matrix.setIdentityM(mModelMatrix, 0);
+            Matrix.translateM(mModelMatrix, 0, p.x, p.y, 0);
+            Matrix.scaleM(mModelMatrix, 0, s * mSpriteAspect, s, 1f);
+            Matrix.translateM(
+                    mModelMatrix, 0, -ForestScene.PARTICLE_GAP_X, -ForestScene.PARTICLE_GAP_Y, 0);
+
+            setAlpha(p.drawAlpha);
             computeMVP();
             GLES30.glUniformMatrix4fv(mUMVPMatrix, 1, false, mMVPMatrix, 0);
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4);

@@ -10,5 +10,9 @@
   "forest_overlay_strength_label_140": "उज्ज्वल",
   "forest_stem_count": "लताओं की संख्या",
   "forest_touch_particles": "स्पर्श कण",
-  "forest_daynight": "दिन-रात चक्र"
+  "forest_daynight": "दिन-रात चक्र",
+  "forest_battery_balls": "बैटरी चमकते गोले",
+  "forest_particle_style": "स्पर्श कण शैली",
+  "forest_particle_style_label_original": "मूल",
+  "forest_particle_style_label_classic": "क्लासिक"
 }

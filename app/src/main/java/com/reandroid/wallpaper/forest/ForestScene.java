@@ -17,6 +17,7 @@ final class ForestScene {
     static final float STEM_HEIGHT = 320.0f;
     static final int MAX_STEM = 12;
     static final int MAX_PARTICLES = 200;
+    static final int MAX_FLUFF_PARTICLES = 96;
     static final int FRAME_A = 320;
     static final int PARTICLE_FRAME = 30;
     static final float PARTICLE_GAP_X = 10.0f;
@@ -28,14 +29,32 @@ final class ForestScene {
     static final float PARTICLE_RANDOM_LIMIT = 0.25f;
     static final float LANDSCAPE_Y = 40.0f;
 
+    // ---- TAT 原版（Forest-TAT）的设计值 ----
+    static final float TAT_DESIGN_H = 800.0f;
+    static final float TAT_SCALE = SCREEN_H / TAT_DESIGN_H;
+    static final float BATTERY_BALL_COUNT = 46.0f;
+    static final long BALL_PULSE_PERIOD_MS = 2100L;
+    static final long BALL_HIDE_MS = 2000L;
+    static final float FLUFF_SIZE_IN_MS = 300.0f;
+    static final float FLUFF_FADE_IN_MS = 300.0f;
+    static final float FLUFF_FADE_OUT_MS = 1000.0f;
+    /** 原版 gravity acceleration=40，angle=270（屏幕上方向），换算到 y 轴向上的世界坐标。 */
+    static final float FLUFF_ACCEL_Y = 40.0f * TAT_SCALE;
+
+    static final float[] FLUFF_STATE_SIZES = {41.0f, 20.0f, 16.0f, 24.0f};
+
     // ---- 设置 ----
     static final String PREF_BG_THEME = "forest_bg_theme";
     static final String PREF_OVERLAY_STRENGTH = "forest_overlay_strength";
     static final String PREF_STEM_COUNT = "forest_stem_count";
     static final String PREF_TOUCH_PARTICLES = "forest_touch_particles";
     static final String PREF_DAYNIGHT = "forest_daynight";
+    static final String PREF_BATTERY_BALLS = "forest_battery_balls";
+    static final String PREF_PARTICLE_STYLE = "forest_particle_style";
     static final String VALUE_BG_WARM = "warm";
     static final String VALUE_BG_NIGHT = "night";
+    static final String VALUE_PARTICLE_ORIGINAL = "original";
+    static final String VALUE_PARTICLE_CLASSIC = "classic";
 
     /** 竖屏 12 根 + 横屏 12 根；前 6 个坐标与原版一致，新增的插在中间与两侧。 */
     static final float[] STEM_DEFAULT_X = {
@@ -81,6 +100,46 @@ final class ForestScene {
         112f, 140f, 148.8f, 176.8f, 192f, 108f, 116f, 128f, 160f, 184f
     };
 
+    // ---- TAT 原版星点（挂在四根主藤蔓上的光球） ----
+    // 数据来自 v_wallpaper.tml 的 <ball>：x/y 是相对藤蔓贴图左上角的像素坐标，
+    // index 决定电量阈值与闪烁起始延迟，size 是贴图宽度（设计像素，800 高）。
+    static final int MAX_BALLS = 64;
+    /** TML 光球模板里的 dockLayout 边长 41，贴图居中。 */
+    static final float BALL_LAYOUT_HALF = 20.5f;
+    /** 四根主藤蔓在 TAT 原版里的贴图宽度（A/B/C/D，D 复用 B 的贴图）。 */
+    static final int[] BALL_GROUP_WIDTH = {79, 75, 91, 75};
+
+    static final int[] BALL_GROUP = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+        3, 3, 3, 3, 3, 3, 3, 3
+    };
+    static final float[] BALL_X = {
+        40, 5, 49, 17, 12, 41, 22, 47, 53, 18, 10, 35, 26, -8, 20, -10, 19, -15, 24, 16, -11, 25,
+        -9, 30, -24, 0, 26, 22, 5, 26, 29, -13, 19, -11, 17, -11, 19, -7, -7, 18, -5, 13, -3, 23,
+        8, 44, 27, -6, 22, -12, 21, -13, 26, 16, -9, 27, -7, 29, -21, -2, 25, 24, 5, 26
+    };
+    static final float[] BALL_Y = {
+        9, 37, 81, 84, 136, 150, 193, 294, 337, 409, 498, 588, 69, 85, 92, 129, 164, 195, 217, 248,
+        256, 283, 317, 349, 366, 452, 485, 525, 542, 590, 11, 33, 77, 100, 151, 165, 194, 202, 248,
+        299, 330, 369, 380, 448, 583, 684, 69, 82, 93, 127, 162, 196, 217, 245, 259, 281, 319, 350,
+        367, 450, 486, 523, 542, 590
+    };
+    static final int[] BALL_INDEX = {
+        45, 22, 9, 15, 34, 28, 5, 20, 30, 4, 13, 41, 42, 12, 39, 17, 35, 2, 33, 6, 23, 26, 11, 1,
+        21, 29, 7, 44, 16, 37, 46, 24, 19, 31, 8, 40, 25, 36, 10, 3, 32, 14, 38, 18, 43, 27, 44, 11,
+        29, 7, 37, 21, 23, 26, 33, 6, 12, 16, 2, 39, 1, 42, 17, 35
+    };
+    static final int[] BALL_SIZE = {
+        41, 34, 28, 38, 24, 48, 22, 36, 41, 18, 20, 24, 32, 44, 40, 16, 20, 28, 18, 26, 42, 30, 41,
+        46, 36, 20, 24, 14, 18, 16, 30, 24, 38, 46, 26, 42, 30, 24, 34, 30, 16, 18, 20, 16, 26, 30,
+        44, 32, 20, 28, 40, 16, 42, 41, 18, 46, 26, 30, 20, 36, 14, 24, 16, 18
+    };
+
+    static final int BALL_HIDDEN = 0;
+    static final int BALL_VISIBLE = 1;
+    static final int BALL_HIDING = 2;
+
     // ---- data types ----
     static final class Stem {
         int texIndex;
@@ -110,6 +169,31 @@ final class ForestScene {
         float scaleWeight;
     }
 
+    /** TAT 原版触摸星点（emitter 25/s × 200ms = 每根藤蔓 5 颗，带初速度与加速度）。 */
+    static final class FluffParticle {
+        int active;
+        float x, y;
+        float vx, vy;
+        float ageMs, lifeMs;
+        float delayMs;
+        float baseSize;
+        float drawSize;
+        float drawAlpha;
+    }
+
+    /** TAT 原版电量光球：亮度随电量阈值出现/消失，显示时脉动闪烁。 */
+    static final class Ball {
+        int group;
+        float u, v;
+        int index;
+        float size;
+        int state;
+        long stateStartMs;
+        float hideStartAlpha;
+        float renderAlpha;
+        float offsetX, offsetY;
+    }
+
     // ---- state ----
     private final Random mRandom = new Random();
 
@@ -121,9 +205,12 @@ final class ForestScene {
 
     final Stem[] mStems = new Stem[MAX_STEM];
     final Particle[] mParticles = new Particle[MAX_PARTICLES];
+    final FluffParticle[] mFluffParticles = new FluffParticle[MAX_FLUFF_PARTICLES];
+    final Ball[] mBalls = new Ball[MAX_BALLS];
     float[][] mParticlePos;
     int mParticleCount;
     int mParticleStartYCount;
+    int mFluffNext;
 
     int mAccel;
     int mAccelFrame;
@@ -132,17 +219,23 @@ final class ForestScene {
     float mOverlayOutTime;
     float mOverlayWeight = 0.01f;
 
-    // 设置值：背景夜色、光晕倍率、可见藤蔓数、触摸粒子
+    // 设置值：背景夜色、光晕倍率、可见藤蔓数、触摸粒子、电量光球、粒子风格
     boolean mNightBackground;
     float mOverlayScale = 1f;
     int mVisibleStemCount = MAX_STEM;
     boolean mTouchParticles = true;
     boolean mDayNightEnabled;
+    boolean mBatteryBallsEnabled = true;
+    boolean mClassicParticles = false;
+    int mBatteryLevel = 100;
     /** 1 = 白天, 0 = 夜晚；仅日夜变换开启时有效。 */
     float mDayFactor = 1f;
 
     private final ForestDayNight mDayNight = new ForestDayNight();
     private boolean mPreview;
+
+    private long mLastUpdateMs;
+    private boolean mHasLastUpdate;
 
     // touch
     static final int ACTION_DOWN = 0, ACTION_UP = 1, ACTION_MOVE = 2;
@@ -163,6 +256,9 @@ final class ForestScene {
         mVisibleStemCount = Math.max(3, Math.min(MAX_STEM, stems));
         mTouchParticles = prefBool(prefs, PREF_TOUCH_PARTICLES, true);
         mDayNightEnabled = prefBool(prefs, PREF_DAYNIGHT, false);
+        mBatteryBallsEnabled = prefBool(prefs, PREF_BATTERY_BALLS, true);
+        Object style = prefs.getAll().get(PREF_PARTICLE_STYLE);
+        mClassicParticles = style instanceof String && VALUE_PARTICLE_CLASSIC.equals(style);
     }
 
     /** 布尔设置：兼容旧版本把它存成字符串的情况。 */
@@ -180,6 +276,13 @@ final class ForestScene {
     void setPreview(boolean preview) {
         mPreview = preview;
         mDayNight.setPreview(preview);
+    }
+
+    void setBatteryLevel(int level) {
+        if (level < 0) {
+            return;
+        }
+        mBatteryLevel = Math.min(100, Math.max(0, level));
     }
 
     private static int prefInt(SharedPreferences prefs, String key, int def) {
@@ -200,6 +303,25 @@ final class ForestScene {
         }
         for (int i = 0; i < MAX_PARTICLES; i++) {
             mParticles[i] = new Particle();
+        }
+        for (int i = 0; i < MAX_FLUFF_PARTICLES; i++) {
+            mFluffParticles[i] = new FluffParticle();
+        }
+        initBalls();
+    }
+
+    private void initBalls() {
+        for (int i = 0; i < MAX_BALLS; i++) {
+            Ball b = new Ball();
+            b.group = BALL_GROUP[i];
+            // TML 里 <ball x y> 是 41x41 dockLayout 的左上角，光球贴图在布局里居中，
+            // 所以光球中心要加半个布局边长。
+            b.u = (BALL_X[i] + BALL_LAYOUT_HALF) / BALL_GROUP_WIDTH[b.group];
+            b.v = (BALL_Y[i] + BALL_LAYOUT_HALF) / TAT_DESIGN_H;
+            b.index = BALL_INDEX[i];
+            b.size = BALL_SIZE[i] * TAT_SCALE;
+            b.state = BALL_HIDDEN;
+            mBalls[i] = b;
         }
     }
 
@@ -262,8 +384,30 @@ final class ForestScene {
         updateDayNight();
         updateOverlay();
         updateStems();
+        float dtMs = computeDeltaMs(nowMs);
         updateParticles();
+        updateFluff(dtMs);
+        updateBalls(nowMs);
         return true;
+    }
+
+    private float computeDeltaMs(long nowMs) {
+        if (!mHasLastUpdate) {
+            mHasLastUpdate = true;
+            mLastUpdateMs = nowMs;
+            return 0f;
+        }
+        long dt = nowMs - mLastUpdateMs;
+        mLastUpdateMs = nowMs;
+        if (dt <= 0L) return 0f;
+        // 卡顿或后台恢复时不让粒子瞬移
+        return Math.min(100L, dt);
+    }
+
+    /** 竖直方向每个世界单位比水平方向多占的像素倍数（与 GL/VK 的 spriteAspect 一致）。 */
+    float spriteAspect() {
+        if (mScreenWidth <= 0 || mScreenHeight <= 0) return 1f;
+        return (mScreenHeight * SCREEN_W) / ((float) mScreenWidth * SCREEN_H);
     }
 
     private void updateDayNight() {
@@ -347,6 +491,101 @@ final class ForestScene {
         }
     }
 
+    private void updateFluff(float dtMs) {
+        for (int i = 0; i < MAX_FLUFF_PARTICLES; i++) {
+            FluffParticle p = mFluffParticles[i];
+            if (p.active != 1) continue;
+            float step = dtMs;
+            if (p.delayMs > 0f) {
+                if (p.delayMs >= step) {
+                    p.delayMs -= step;
+                    p.drawAlpha = 0f;
+                    p.drawSize = 0f;
+                    continue;
+                }
+                step -= p.delayMs;
+                p.delayMs = 0f;
+            }
+            p.ageMs += step;
+            if (p.ageMs >= p.lifeMs) {
+                p.active = 0;
+                p.drawAlpha = 0f;
+                continue;
+            }
+            float stepSec = step / 1000f;
+            p.x += p.vx * stepSec;
+            p.y += p.vy * stepSec;
+            p.vy += FLUFF_ACCEL_Y * stepSec;
+            float grow = Math.min(1f, p.ageMs / FLUFF_SIZE_IN_MS);
+            float fadeIn = Math.min(1f, p.ageMs / FLUFF_FADE_IN_MS);
+            float remain = p.lifeMs - p.ageMs;
+            float fadeOut = Math.min(1f, Math.max(0f, remain / FLUFF_FADE_OUT_MS));
+            p.drawSize = p.baseSize * grow;
+            p.drawAlpha = Math.min(fadeIn, fadeOut);
+        }
+    }
+
+    private void updateBalls(long nowMs) {
+        float threshold = BATTERY_BALL_COUNT * mBatteryLevel / 100f;
+        float aspect = spriteAspect();
+        for (int i = 0; i < MAX_BALLS; i++) {
+            Ball b = mBalls[i];
+            // 电量联动开启时按原版 batteryballs > index / < index 判定（等于阈值时未定义，
+            // 这里按 >= 显示）；关闭时回到 TAT 基础表现：光球全显示，不再受电量限制。
+            boolean show = !mBatteryBallsEnabled || threshold >= b.index;
+            if (b.state == BALL_HIDDEN) {
+                if (show) {
+                    b.state = BALL_VISIBLE;
+                    b.stateStartMs = nowMs;
+                    b.renderAlpha = 0.2f;
+                    b.offsetX = 0f;
+                    b.offsetY = 0f;
+                } else {
+                    b.renderAlpha = 0f;
+                }
+            } else if (b.state == BALL_VISIBLE) {
+                if (!show) {
+                    b.state = BALL_HIDING;
+                    b.stateStartMs = nowMs;
+                    b.hideStartAlpha = b.renderAlpha;
+                } else {
+                    long elapsed = nowMs - b.stateStartMs - (b.index / 2);
+                    if (elapsed < 0L) elapsed = 0L;
+                    long r = elapsed % BALL_PULSE_PERIOD_MS;
+                    float t = r / (float) BALL_PULSE_PERIOD_MS;
+                    float triangle = 1f - Math.abs(2f * t - 1f);
+                    b.renderAlpha = 0.2f + 0.8f * triangle;
+                    b.offsetX = 0f;
+                    b.offsetY = 0f;
+                }
+            } else {
+                // BALL_HIDING：2 秒内淡出并上浮 ±10 的横向摆动
+                if (show) {
+                    b.state = BALL_VISIBLE;
+                    b.stateStartMs = nowMs;
+                    b.offsetX = 0f;
+                    b.offsetY = 0f;
+                } else {
+                    long elapsed = nowMs - b.stateStartMs;
+                    if (elapsed >= BALL_HIDE_MS) {
+                        b.state = BALL_HIDDEN;
+                        b.renderAlpha = 0f;
+                        b.offsetX = 0f;
+                        b.offsetY = 0f;
+                    } else {
+                        float progress = Math.max(0f, elapsed / (float) BALL_HIDE_MS);
+                        b.renderAlpha = b.hideStartAlpha * (1f - progress);
+                        // 屏幕坐标 y=-200 是向上，世界坐标向上为正
+                        b.offsetY = 200f * TAT_SCALE * progress;
+                        float swayPx = (float) Math.sin(progress * Math.PI * 2.0) * -10f;
+                        float tw = BALL_GROUP_WIDTH[b.group];
+                        b.offsetX = swayPx / tw * STEM_WIDTH * aspect;
+                    }
+                }
+            }
+        }
+    }
+
     // ---- touch ----
 
     private int checkPressPoint(float x, float y) {
@@ -362,6 +601,14 @@ final class ForestScene {
         if (!mTouchParticles) {
             return;
         }
+        if (mClassicParticles) {
+            createClassicParticle();
+        } else {
+            triggerFluff(mCurArea - 1);
+        }
+    }
+
+    private void createClassicParticle() {
         float offsetY = mLandscape ? PARTICLE_LANDSCAPE_Y : 0.0f;
         for (int i = 0; i < 5; i++) {
             if (mParticleCount > MAX_PARTICLES - 5) mParticleCount = 0;
@@ -376,6 +623,60 @@ final class ForestScene {
             mParticleCount++;
             mParticleStartYCount++;
             if (mParticleStartYCount >= 50) mParticleStartYCount = 0;
+        }
+    }
+
+    /** TAT 原版：点击藤蔓触发 fluff emitter，25 个/秒持续约 200ms，共 5 颗。 */
+    private void triggerFluff(int stemIndex) {
+        if (stemIndex < 0 || stemIndex >= MAX_STEM) return;
+        Stem stem = mStems[stemIndex];
+        float aspect = spriteAspect();
+        int tw = tatStemWidth(stem.texIndex);
+        float u = 25f / tw;
+        float v = mLandscape ? 150f / 480f : 300f / TAT_DESIGN_H;
+        float localX = -(1f - u) * STEM_WIDTH * aspect;
+        float localY = -v * STEM_HEIGHT;
+        double rad = Math.toRadians(stem.angle);
+        float cos = (float) Math.cos(rad);
+        float sin = (float) Math.sin(rad);
+        float spawnX = mXOffset + stem.x + STEM_WIDTH + cos * localX - sin * localY;
+        float spawnY = mLandscapeY + STEM_HEIGHT + sin * localX + cos * localY;
+
+        for (int k = 0; k < 5; k++) {
+            FluffParticle p = mFluffParticles[mFluffNext];
+            mFluffNext = (mFluffNext + 1) % MAX_FLUFF_PARTICLES;
+            p.active = 1;
+            p.x = spawnX + (mRandom.nextFloat() - 0.5f) * 4f * aspect;
+            p.y = spawnY + (mRandom.nextFloat() - 0.5f) * 12f;
+            float angleDeg = -70f + (mRandom.nextFloat() - 0.5f) * 20f;
+            float speedPx = 80f + (mRandom.nextFloat() - 0.5f) * 30f;
+            float speed = speedPx * TAT_SCALE;
+            double a = Math.toRadians(angleDeg);
+            // 屏幕角度 0° 向右、90° 向下；世界坐标 y 向上，横向按屏幕比例补偿。
+            p.vx = (float) Math.cos(a) * speed * aspect;
+            p.vy = -(float) Math.sin(a) * speed;
+            p.ageMs = 0f;
+            p.lifeMs = 1500f + (mRandom.nextFloat() - 0.5f) * 500f;
+            p.delayMs = k * 40f;
+            int state = mRandom.nextInt(FLUFF_STATE_SIZES.length);
+            p.baseSize = FLUFF_STATE_SIZES[state] * TAT_SCALE;
+            p.drawSize = 0f;
+            p.drawAlpha = 0f;
+        }
+    }
+
+    private static int tatStemWidth(int textureIndex) {
+        switch (textureIndex) {
+            case 4:
+                return 79; // stem A
+            case 5:
+                return 75; // stem B
+            case 6:
+                return 91; // stem C
+            case 7:
+                return 75; // stem B (D)
+            default:
+                return 79;
         }
     }
 
@@ -413,6 +714,11 @@ final class ForestScene {
         }
         mParticleCount = 0;
         mParticleStartYCount = 0;
+        mFluffNext = 0;
+        for (int i = 0; i < MAX_FLUFF_PARTICLES; i++) {
+            mFluffParticles[i].active = 0;
+            mFluffParticles[i].drawAlpha = 0f;
+        }
     }
 
     private void initStems() {

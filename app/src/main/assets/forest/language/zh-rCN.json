@@ -11,5 +11,9 @@
   "forest_stem_count": "藤蔓数量",
   "forest_touch_particles": "触摸粒子",
   "forest_daynight": "日夜变换",
+  "forest_battery_balls": "电量光球",
+  "forest_particle_style": "触摸粒子样式",
+  "forest_particle_style_label_original": "原版",
+  "forest_particle_style_label_classic": "经典",
   "desc": "阳光穿过摇曳的藤蔓，粒子在空中漂浮。"
 }

@@ -10,5 +10,9 @@
   "forest_overlay_strength_label_140": "Hell",
   "forest_stem_count": "Rankenanzahl",
   "forest_touch_particles": "Berührungspartikel",
-  "forest_daynight": "Tag-Nacht-Wechsel"
+  "forest_daynight": "Tag-Nacht-Wechsel",
+  "forest_battery_balls": "Akku-Leuchtkugeln",
+  "forest_particle_style": "Stil der Berührungspartikel",
+  "forest_particle_style_label_original": "Original",
+  "forest_particle_style_label_classic": "Klassisch"
 }

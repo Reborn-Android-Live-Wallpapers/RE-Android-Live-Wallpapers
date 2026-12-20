@@ -49,9 +49,30 @@
     },
     {
       "type": "switch",
+      "key": "forest_battery_balls",
+      "title": "forest_battery_balls",
+      "default": "true"
+    },
+    {
+      "type": "switch",
       "key": "forest_touch_particles",
       "title": "forest_touch_particles",
       "default": "true"
+    },
+    {
+      "type": "list",
+      "key": "forest_particle_style",
+      "title": "forest_particle_style",
+      "default": "original",
+      "values": [
+        "original",
+        "classic"
+      ],
+      "labels": [
+        "forest_particle_style_label_original",
+        "forest_particle_style_label_classic"
+      ],
+      "dependency": "forest_touch_particles"
     }
   ]
 }

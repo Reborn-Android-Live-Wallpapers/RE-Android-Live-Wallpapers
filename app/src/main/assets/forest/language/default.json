@@ -11,5 +11,9 @@
   "forest_stem_count": "Vine count",
   "forest_touch_particles": "Touch particles",
   "forest_daynight": "Day–night cycle",
+  "forest_battery_balls": "Battery glow orbs",
+  "forest_particle_style": "Touch particle style",
+  "forest_particle_style_label_original": "Original",
+  "forest_particle_style_label_classic": "Classic",
   "desc": "Sunlight filters through swaying vines while particles drift in the air."
 }

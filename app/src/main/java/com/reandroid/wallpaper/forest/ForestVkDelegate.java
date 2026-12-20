@@ -3,6 +3,8 @@ package com.reandroid.wallpaper.forest;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.os.BatteryManager;
+import android.util.Log;
 import android.view.MotionEvent;
 
 import com.reandroid.plugin.VkPass;
@@ -41,7 +43,12 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
 
     private static final int MAX_STEMS = ForestScene.MAX_STEM;
     private static final int MAX_PARTICLES = ForestScene.MAX_PARTICLES;
-    private static final int MAX_PARTICLE_VERTICES = MAX_PARTICLES * VERTICES_PER_QUAD;
+    private static final int MAX_FLUFF_PARTICLES = ForestScene.MAX_FLUFF_PARTICLES;
+    private static final int MAX_PARTICLE_VERTICES =
+            (MAX_PARTICLES + MAX_FLUFF_PARTICLES) * VERTICES_PER_QUAD;
+    private static final int MAX_BALLS = ForestScene.MAX_BALLS;
+    private static final int MAX_BALL_VERTICES = MAX_BALLS * VERTICES_PER_QUAD;
+    private static final long BATTERY_INTERVAL_MS = 5000L;
 
     private static final String VS_ASSET = "shaders/forest_vk.vert.spv";
     private static final String FS_ASSET = "shaders/forest_vk.frag.spv";
@@ -67,14 +74,14 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
     };
 
     private static final String[] TEXTURE_ASSETS = {
-        "forest/drawable/forest_bg_16_16.png",
-        "forest/drawable/forest_bg_overlay_256_512.png",
-        "forest/drawable/forest_particle_32_32.png",
-        "forest/drawable/forest_stem_a_64_512.png",
-        "forest/drawable/forest_stem_b_01_64_512.png",
-        "forest/drawable/forest_stem_c_64_512.png",
-        "forest/drawable/forest_stem_b_02_64_512.png",
-        "forest/drawable/forest_bg2_16_16.png",
+        "forest/drawable/forest_bg.png",
+        "forest/drawable/forest_bg_overlay.png",
+        "forest/drawable/forest_particle.png",
+        "forest/drawable/forest_stem_a.png",
+        "forest/drawable/forest_stem_b.png",
+        "forest/drawable/forest_stem_c.png",
+        "forest/drawable/forest_stem_b_2.png",
+        "forest/drawable/forest_bg_night.png",
     };
 
     /** 与 ForestScene.STEM_TEXTURE_INDEX 一致（GLES 编号 4..7 对应 VK 的 3..6）。 */
@@ -87,6 +94,7 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
     private static final String BUF_BG_NIGHT = "forest_buf_bg_night";
     private static final String BUF_OVERLAY = "forest_buf_overlay";
     private static final String BUF_STEM = "forest_buf_stem";
+    private static final String BUF_BALL = "forest_buf_ball";
     private static final String BUF_PARTICLE = "forest_buf_particle";
 
     private ForestScene mScene;
@@ -100,14 +108,17 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
     private VkPass mBgNightPass;
     private VkPass mOverlayPass;
     private final VkPass[] mStemPasses = new VkPass[MAX_STEMS];
+    private VkPass mBallPass;
     private VkPass mParticlePass;
 
     private ByteBuffer mBgVertices;
     private ByteBuffer mBgNightVertices;
     private ByteBuffer mOverlayVertices;
     private final ByteBuffer mStemVertices = allocateVertices(VERTICES_PER_QUAD);
+    private ByteBuffer mBallVertices;
     private ByteBuffer mParticleVertices;
     private int mParticleCount;
+    private long mLastBatteryCheck;
 
     private final float[] mStemPush = new float[16];
     private final float[] mModelMatrix = new float[16];
@@ -220,12 +231,14 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
         mBgVertices = allocateVertices(VERTICES_PER_QUAD);
         mBgNightVertices = allocateVertices(VERTICES_PER_QUAD);
         mOverlayVertices = allocateVertices(VERTICES_PER_QUAD);
+        mBallVertices = allocateVertices(MAX_BALL_VERTICES);
         mParticleVertices = allocateVertices(MAX_PARTICLE_VERTICES);
 
         scene.createBuffer(BUF_BG, STRIDE_BYTES, VERTICES_PER_QUAD, true);
         scene.createBuffer(BUF_BG_NIGHT, STRIDE_BYTES, VERTICES_PER_QUAD, true);
         scene.createBuffer(BUF_OVERLAY, STRIDE_BYTES, VERTICES_PER_QUAD, true);
         scene.createBuffer(BUF_STEM, STRIDE_BYTES, VERTICES_PER_QUAD, true);
+        scene.createBuffer(BUF_BALL, STRIDE_BYTES, MAX_BALL_VERTICES, true);
         scene.createBuffer(BUF_PARTICLE, STRIDE_BYTES, MAX_PARTICLE_VERTICES, true);
 
         // 草的本地 quad：位置保持世界坐标，逐株变换由 push constant 完成。
@@ -290,6 +303,21 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
             mStemPasses[i] = pass;
         }
 
+        // 电量光球：挂在藤蔓坐标系里，旋转后的四边形烘进顶点（与粒子共用贴图）。
+        mBallPass = scene.add(new VkPass(
+                        VS_ASSET,
+                        FS_ASSET,
+                        attribs,
+                        STRIDE_BYTES,
+                        VkPass.TOPOLOGY_TRIANGLE_LIST,
+                        VkPass.BLEND_ALPHA))
+                .buffer(BUF_BALL, 0)
+                .pushConstants(PUSH_BYTES)
+                .blendFactors(
+                        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE_MINUS_SRC_ALPHA,
+                        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE_MINUS_SRC_ALPHA);
+        mBallPass.texture(0, TEX_PARTICLE);
+
         // 粒子：同样是非预乘 alpha，一次 pass 画完。
         mParticlePass = scene.add(new VkPass(
                         VS_ASSET,
@@ -317,6 +345,7 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
     @Override
     protected void updateFrame(VkPassFrame frame, long timeMs) {
         if (mScene == null) return;
+        if (!mPreview) pollBattery(timeMs);
         mScene.update(timeMs);
 
         // 背景
@@ -354,12 +383,22 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
             frame.pushConstants(mStemPasses[i], mStemPush);
         }
 
+        // 电量光球
+        drawBalls(frame);
+
         // 粒子
         mParticleCount = 0;
         for (int i = 0; i < MAX_PARTICLES; i++) {
             ForestScene.Particle particle = mScene.mParticles[i];
             if (particle.active != 1) continue;
             appendParticle(particle);
+        }
+        for (int i = 0; i < MAX_FLUFF_PARTICLES; i++) {
+            ForestScene.FluffParticle particle = mScene.mFluffParticles[i];
+            if (particle.active != 1 || particle.drawAlpha <= 0.001f || particle.drawSize <= 0f) {
+                continue;
+            }
+            appendFluff(particle);
         }
         int particleVertices = mParticleCount * VERTICES_PER_QUAD;
         frame.setVertexCount(mParticlePass, particleVertices);
@@ -385,7 +424,7 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
     }
 
     private void appendParticle(ForestScene.Particle particle) {
-        if (mParticleCount >= MAX_PARTICLES) return;
+        if (mParticleCount >= MAX_PARTICLES + MAX_FLUFF_PARTICLES) return;
         // GLES: translate(p) * translate(move) * scale(scaleWeight * aspect, scaleWeight)
         float centerX = particle.x + particle.moveX;
         float centerY = particle.y + particle.moveY;
@@ -400,6 +439,96 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
         int floatIndex = mParticleCount * VERTICES_PER_QUAD * FLOATS_PER_VERTEX;
         writeQuad(mParticleVertices, floatIndex, left, bottom, right, top, particle.outTime);
         mParticleCount++;
+    }
+
+    private void appendFluff(ForestScene.FluffParticle particle) {
+        if (mParticleCount >= MAX_PARTICLES + MAX_FLUFF_PARTICLES) return;
+        float halfW = particle.drawSize * spriteAspect() * 0.5f;
+        float halfH = particle.drawSize * 0.5f;
+        float left = (particle.x - halfW) / (SCREEN_W * 0.5f) - 1.0f;
+        float right = (particle.x + halfW) / (SCREEN_W * 0.5f) - 1.0f;
+        float bottom = (particle.y - halfH) / (SCREEN_H * 0.5f) - 1.0f;
+        float top = (particle.y + halfH) / (SCREEN_H * 0.5f) - 1.0f;
+
+        int floatIndex = mParticleCount * VERTICES_PER_QUAD * FLOATS_PER_VERTEX;
+        writeQuad(mParticleVertices, floatIndex, left, bottom, right, top, particle.drawAlpha);
+        mParticleCount++;
+    }
+
+    /** 电量光球：与 GLES 的 drawBalls 保持同一套变换顺序。 */
+    private void drawBalls(VkPassFrame frame) {
+        float aspect = spriteAspect();
+        int count = 0;
+        for (int i = 0; i < MAX_BALLS; i++) {
+            ForestScene.Ball b = mScene.mBalls[i];
+            if (b.renderAlpha <= 0.001f) continue;
+            if (b.group >= mScene.mVisibleStemCount) continue;
+            ForestScene.Stem s = mScene.mStems[b.group];
+
+            float radians = (float) Math.toRadians(s.angle);
+            float cos = (float) Math.cos(radians);
+            float sin = (float) Math.sin(radians);
+            float originX = mScene.mXOffset + s.x + STEM_W;
+            float originY = mScene.mLandscapeY + STEM_H;
+            float localX = -(1f - b.u) * STEM_W * aspect + b.offsetX;
+            float localY = -b.v * STEM_H + b.offsetY;
+            float centerX = originX + cos * localX - sin * localY;
+            float centerY = originY + sin * localX + cos * localY;
+
+            float halfW = b.size * aspect * 0.5f;
+            float halfH = b.size * 0.5f;
+            float axisXx = cos * halfW;
+            float axisXy = sin * halfW;
+            float axisYx = -sin * halfH;
+            float axisYy = cos * halfH;
+
+            float blx = toNdcX(centerX - axisXx - axisYx);
+            float bly = toNdcY(centerY - axisXy - axisYy);
+            float brx = toNdcX(centerX + axisXx - axisYx);
+            float bry = toNdcY(centerY + axisXy - axisYy);
+            float tlx = toNdcX(centerX - axisXx + axisYx);
+            float tly = toNdcY(centerY - axisXy + axisYy);
+            float trx = toNdcX(centerX + axisXx + axisYx);
+            float tryY = toNdcY(centerY + axisXy + axisYy);
+
+            int floatIndex = count * VERTICES_PER_QUAD * FLOATS_PER_VERTEX;
+            floatIndex = putVertex(mBallVertices, floatIndex, blx, bly, 0f, 1f, b.renderAlpha);
+            floatIndex = putVertex(mBallVertices, floatIndex, brx, bry, 1f, 1f, b.renderAlpha);
+            floatIndex = putVertex(mBallVertices, floatIndex, tlx, tly, 0f, 0f, b.renderAlpha);
+            floatIndex = putVertex(mBallVertices, floatIndex, tlx, tly, 0f, 0f, b.renderAlpha);
+            floatIndex = putVertex(mBallVertices, floatIndex, brx, bry, 1f, 1f, b.renderAlpha);
+            putVertex(mBallVertices, floatIndex, trx, tryY, 1f, 0f, b.renderAlpha);
+            count++;
+        }
+        int vertices = count * VERTICES_PER_QUAD;
+        frame.setVertexCount(mBallPass, vertices);
+        if (vertices > 0) {
+            frame.upload(BUF_BALL, mBallVertices, vertices * STRIDE_BYTES);
+        }
+        frame.pushConstants(mBallPass, CLIP_CORRECTION);
+    }
+
+    private static float toNdcX(float worldX) {
+        return worldX / (SCREEN_W * 0.5f) - 1.0f;
+    }
+
+    private static float toNdcY(float worldY) {
+        return worldY / (SCREEN_H * 0.5f) - 1.0f;
+    }
+
+    /** 与 ForestEngine / DandelionVkDelegate 相同：每 5 秒读一次电量。 */
+    private void pollBattery(long nowMs) {
+        if (mScene == null) return;
+        if (mLastBatteryCheck != 0L && nowMs - mLastBatteryCheck < BATTERY_INTERVAL_MS) return;
+        mLastBatteryCheck = nowMs;
+        try {
+            BatteryManager bm = (BatteryManager) context.getSystemService(Context.BATTERY_SERVICE);
+            if (bm != null) {
+                mScene.setBatteryLevel(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+            }
+        } catch (RuntimeException e) {
+            Log.w(logTag(), "battery read failed", e);
+        }
     }
 
     /** GLES: translate(x,y) * translate(STEM_W,STEM_H) * rotateZ(angle) * translate(-STEM_W,-STEM_H)。 */

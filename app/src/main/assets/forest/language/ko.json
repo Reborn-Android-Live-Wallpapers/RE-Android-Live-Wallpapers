@@ -10,5 +10,9 @@
   "forest_overlay_strength_label_140": "밝게",
   "forest_stem_count": "덩굴 수",
   "forest_touch_particles": "터치 입자",
-  "forest_daynight": "낮과 밤"
+  "forest_daynight": "낮과 밤",
+  "forest_battery_balls": "배터리 빛 구슬",
+  "forest_particle_style": "터치 입자 스타일",
+  "forest_particle_style_label_original": "오리지널",
+  "forest_particle_style_label_classic": "클래식"
 }

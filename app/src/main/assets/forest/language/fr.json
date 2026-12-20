@@ -10,5 +10,9 @@
   "forest_overlay_strength_label_140": "Lumineux",
   "forest_stem_count": "Nombre de lianes",
   "forest_touch_particles": "Particules au toucher",
-  "forest_daynight": "Cycle jour-nuit"
+  "forest_daynight": "Cycle jour-nuit",
+  "forest_battery_balls": "Orbes luminosos de batterie",
+  "forest_particle_style": "Style des particules au toucher",
+  "forest_particle_style_label_original": "Original",
+  "forest_particle_style_label_classic": "Classique"
 }
