@@ -1,0 +1,17 @@
+{
+  "title": "蛍光",
+  "fluorescence_color": "点の配色",
+  "fluorescence_scale": "点の拡大縮小",
+  "fluorescence_speed": "移動速度",
+  "fluorescence_amount": "点の数",
+  "fluorescence_pattern": "動作パターン",
+  "fluorescence_color_label_0": "青",
+  "fluorescence_color_label_1": "緑",
+  "fluorescence_color_label_2": "オレンジ",
+  "fluorescence_pattern_label_0": "パターン 1",
+  "fluorescence_pattern_label_1": "パターン 2",
+  "fluorescence_pattern_label_2": "パターン 3",
+  "fluorescence_pattern_label_3": "パターン 4",
+  "fluorescence_pattern_label_4": "パターン 5",
+  "desc": "色とりどりの光る点が暗い背景を漂い、明滅しながら消えていきます。"
+}

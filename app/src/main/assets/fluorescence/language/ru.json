@@ -1,0 +1,17 @@
+{
+  "title": "Флуоресценция",
+  "fluorescence_color": "Цветовая схема точек",
+  "fluorescence_scale": "Масштаб точек",
+  "fluorescence_speed": "Скорость движения",
+  "fluorescence_amount": "Количество точек",
+  "fluorescence_pattern": "Шаблон движения",
+  "fluorescence_color_label_0": "Синий",
+  "fluorescence_color_label_1": "Зелёный",
+  "fluorescence_color_label_2": "Оранжевый",
+  "fluorescence_pattern_label_0": "Узор 1",
+  "fluorescence_pattern_label_1": "Узор 2",
+  "fluorescence_pattern_label_2": "Узор 3",
+  "fluorescence_pattern_label_3": "Узор 4",
+  "fluorescence_pattern_label_4": "Узор 5",
+  "desc": "Светящиеся цветные точки дрейфуют, пульсируют и исчезают на тёмном фоне."
+}

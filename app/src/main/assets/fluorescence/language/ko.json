@@ -1,0 +1,17 @@
+{
+  "title": "형광",
+  "fluorescence_color": "점의 색상 구성표",
+  "fluorescence_scale": "점의 크기 조정",
+  "fluorescence_speed": "움직임 속도",
+  "fluorescence_amount": "점의 개수",
+  "fluorescence_pattern": "움직임 패턴",
+  "fluorescence_color_label_0": "파랑",
+  "fluorescence_color_label_1": "녹색",
+  "fluorescence_color_label_2": "주황",
+  "fluorescence_pattern_label_0": "패턴 1",
+  "fluorescence_pattern_label_1": "패턴 2",
+  "fluorescence_pattern_label_2": "패턴 3",
+  "fluorescence_pattern_label_3": "패턴 4",
+  "fluorescence_pattern_label_4": "패턴 5",
+  "desc": "다채로운 빛나는 점들이 어두운 배경 위를 떠다니며 반짝이고 사라집니다."
+}

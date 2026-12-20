@@ -1,0 +1,17 @@
+{
+  "title": "फ्लोरेसेंस",
+  "fluorescence_color": "बिंदु रंग योजना",
+  "fluorescence_scale": "बिंदु पैमाना",
+  "fluorescence_speed": "गति की रफ्तार",
+  "fluorescence_amount": "बिंदुओं की मात्रा",
+  "fluorescence_pattern": "गति पैटर्न",
+  "fluorescence_color_label_0": "नीला",
+  "fluorescence_color_label_1": "हरा",
+  "fluorescence_color_label_2": "नारंगी",
+  "fluorescence_pattern_label_0": "पैटर्न १",
+  "fluorescence_pattern_label_1": "पैटर्न २",
+  "fluorescence_pattern_label_2": "पैटर्न ३",
+  "fluorescence_pattern_label_3": "पैटर्न ४",
+  "fluorescence_pattern_label_4": "पैटर्न ५",
+  "desc": "रंगीन चमकते बिंदु गहरे पृष्ठभूमि पर तैरते, स्पंदित होते और मिटते हैं।"
+}

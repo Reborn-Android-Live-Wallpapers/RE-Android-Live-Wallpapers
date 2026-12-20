@@ -1,0 +1,17 @@
+{
+  "title": "Fluoreszenz",
+  "fluorescence_color": "Farbschema der Punkte",
+  "fluorescence_scale": "Punktgröße",
+  "fluorescence_speed": "Bewegungsgeschwindigkeit",
+  "fluorescence_amount": "Anzahl der Punkte",
+  "fluorescence_pattern": "Bewegungsmuster",
+  "fluorescence_color_label_0": "Blau",
+  "fluorescence_color_label_1": "Grün",
+  "fluorescence_color_label_2": "Orange",
+  "fluorescence_pattern_label_0": "Muster 1",
+  "fluorescence_pattern_label_1": "Muster 2",
+  "fluorescence_pattern_label_2": "Muster 3",
+  "fluorescence_pattern_label_3": "Muster 4",
+  "fluorescence_pattern_label_4": "Muster 5",
+  "desc": "Leuchtende farbige Punkte treiben, pulsieren und verblassen vor dunklem Hintergrund."
+}

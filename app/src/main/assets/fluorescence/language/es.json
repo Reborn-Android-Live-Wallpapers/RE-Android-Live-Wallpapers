@@ -1,0 +1,17 @@
+{
+  "title": "Fluorescencia",
+  "fluorescence_color": "Esquema de color del punto",
+  "fluorescence_scale": "Escala del punto",
+  "fluorescence_speed": "Velocidad de movimiento",
+  "fluorescence_amount": "Cantidad de puntos",
+  "fluorescence_pattern": "Patrón de movimiento",
+  "fluorescence_color_label_0": "Azul",
+  "fluorescence_color_label_1": "Verde",
+  "fluorescence_color_label_2": "Naranja",
+  "fluorescence_pattern_label_0": "Patrón 1",
+  "fluorescence_pattern_label_1": "Patrón 2",
+  "fluorescence_pattern_label_2": "Patrón 3",
+  "fluorescence_pattern_label_3": "Patrón 4",
+  "fluorescence_pattern_label_4": "Patrón 5",
+  "desc": "Puntos luminosos de colores flotan, palpitan y se desvanecen sobre un fondo oscuro."
+}

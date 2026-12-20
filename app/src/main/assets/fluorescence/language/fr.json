@@ -1,0 +1,17 @@
+{
+  "title": "Fluorescence",
+  "fluorescence_color": "Palette de couleurs des points",
+  "fluorescence_scale": "Échelle des points",
+  "fluorescence_speed": "Vitesse de déplacement",
+  "fluorescence_amount": "Quantité de points",
+  "fluorescence_pattern": "Motif de déplacement",
+  "fluorescence_color_label_0": "Bleu",
+  "fluorescence_color_label_1": "Vert",
+  "fluorescence_color_label_2": "Orange",
+  "fluorescence_pattern_label_0": "Motif 1",
+  "fluorescence_pattern_label_1": "Motif 2",
+  "fluorescence_pattern_label_2": "Motif 3",
+  "fluorescence_pattern_label_3": "Motif 4",
+  "fluorescence_pattern_label_4": "Motif 5",
+  "desc": "Des points lumineux colorés dérivent, pulsent et s'estompent sur un fond sombre."
+}

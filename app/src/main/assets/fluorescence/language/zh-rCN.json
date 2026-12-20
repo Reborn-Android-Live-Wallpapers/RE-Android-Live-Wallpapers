@@ -1,0 +1,17 @@
+{
+  "title": "荧光",
+  "fluorescence_color": "点的配色方案",
+  "fluorescence_scale": "点的缩放",
+  "fluorescence_speed": "运动速度",
+  "fluorescence_amount": "点的数量",
+  "fluorescence_pattern": "运动模式",
+  "fluorescence_color_label_0": "蓝色",
+  "fluorescence_color_label_1": "绿色",
+  "fluorescence_color_label_2": "橙色",
+  "fluorescence_pattern_label_0": "模式 1",
+  "fluorescence_pattern_label_1": "模式 2",
+  "fluorescence_pattern_label_2": "模式 3",
+  "fluorescence_pattern_label_3": "模式 4",
+  "fluorescence_pattern_label_4": "模式 5",
+  "desc": "彩色发光点在暗色背景上漂浮、脉动与消逝。"
+}

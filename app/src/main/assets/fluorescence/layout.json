@@ -1,0 +1,64 @@
+{
+  "prefs": [
+    {
+      "type": "list",
+      "key": "fluorescence_color",
+      "title": "fluorescence_color",
+      "default": "0",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ],
+      "labels": [
+        "fluorescence_color_label_0",
+        "fluorescence_color_label_1",
+        "fluorescence_color_label_2"
+      ]
+    },
+    {
+      "type": "seekbar",
+      "key": "fluorescence_scale",
+      "title": "fluorescence_scale",
+      "default": "100",
+      "min": 50,
+      "max": 150
+    },
+    {
+      "type": "seekbar",
+      "key": "fluorescence_speed",
+      "title": "fluorescence_speed",
+      "default": "100",
+      "min": 10,
+      "max": 100
+    },
+    {
+      "type": "seekbar",
+      "key": "fluorescence_amount",
+      "title": "fluorescence_amount",
+      "default": "50",
+      "min": 10,
+      "max": 200
+    },
+    {
+      "type": "list",
+      "key": "fluorescence_pattern",
+      "title": "fluorescence_pattern",
+      "default": "0",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "labels": [
+        "fluorescence_pattern_label_0",
+        "fluorescence_pattern_label_1",
+        "fluorescence_pattern_label_2",
+        "fluorescence_pattern_label_3",
+        "fluorescence_pattern_label_4"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Fluorescence",
+  "fluorescence_color": "Dot colour scheme",
+  "fluorescence_scale": "Dot scale",
+  "fluorescence_speed": "Motion speed",
+  "fluorescence_amount": "Dot quantity",
+  "fluorescence_pattern": "Motion pattern",
+  "fluorescence_color_label_0": "Blue",
+  "fluorescence_color_label_1": "Green",
+  "fluorescence_color_label_2": "Orange",
+  "fluorescence_pattern_label_0": "Pattern 1",
+  "fluorescence_pattern_label_1": "Pattern 2",
+  "fluorescence_pattern_label_2": "Pattern 3",
+  "fluorescence_pattern_label_3": "Pattern 4",
+  "fluorescence_pattern_label_4": "Pattern 5",
+  "desc": "Glowing coloured dots drift, pulse and fade across a dark background."
+}

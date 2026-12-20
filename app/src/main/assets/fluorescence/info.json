@@ -1,0 +1,6 @@
+{
+  "plugin": "com.reandroid.wallpaper.fluorescence.FluorescencePlugin",
+  "pluginVk": "com.reandroid.wallpaper.fluorescence.FluorescenceVKPlugin",
+  "previewClass": "com.reandroid.wallpaper.fluorescence.FluorescenceGL",
+  "permissions": []
+}
