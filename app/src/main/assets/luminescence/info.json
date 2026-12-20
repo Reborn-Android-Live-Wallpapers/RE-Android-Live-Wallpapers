@@ -1,5 +1,6 @@
 {
   "plugin": "com.reandroid.wallpaper.luminescence.LuminescencePlugin",
+  "pluginVk": "com.reandroid.wallpaper.luminescence.LuminescenceVKPlugin",
   "previewClass": "com.reandroid.wallpaper.luminescence.LuminescenceGL",
   "permissions": []
 }

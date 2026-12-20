@@ -57,6 +57,8 @@ public class LayersOfLightAssetsTest {
         assertTrue(info.contains(
                 "\"plugin\": \"com.reandroid.wallpaper.layersoflight.LayersOfLightPlugin\""));
         assertTrue(info.contains(
+                "\"pluginVk\": \"com.reandroid.wallpaper.layersoflight.LayersOfLightVKPlugin\""));
+        assertTrue(info.contains(
                 "\"previewClass\": \"com.reandroid.wallpaper.layersoflight.LayersOfLightGL\""));
         assertTrue(info.contains("\"permissions\": []"));
 

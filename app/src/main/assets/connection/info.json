@@ -1,5 +1,6 @@
 {
   "plugin": "com.reandroid.wallpaper.connection.ConnectionPlugin",
   "previewClass": "com.reandroid.wallpaper.connection.ConnectionGL",
+  "pluginVk": "com.reandroid.wallpaper.connection.ConnectionVKPlugin",
   "permissions": []
 }

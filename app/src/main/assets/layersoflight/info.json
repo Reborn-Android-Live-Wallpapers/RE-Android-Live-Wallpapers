@@ -1,5 +1,6 @@
 {
   "plugin": "com.reandroid.wallpaper.layersoflight.LayersOfLightPlugin",
+  "pluginVk": "com.reandroid.wallpaper.layersoflight.LayersOfLightVKPlugin",
   "previewClass": "com.reandroid.wallpaper.layersoflight.LayersOfLightGL",
   "permissions": []
 }

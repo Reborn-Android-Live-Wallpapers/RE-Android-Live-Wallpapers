@@ -1,0 +1,25 @@
+#version 450
+
+// Sparks ripple 片元着色器 —— 移植自 assets/spark/shaders/GLES/spark_ripple_fs.glsl。
+// 采样贴图后整体乘 k_ObjectColor.g；背景三条暗曲线就是靠 g = 48/255 压暗的。
+
+layout(set = 0, binding = 0) uniform sampler2D uTex;
+
+layout(push_constant) uniform PushConstants {
+    mat4 uMVP;
+    vec4 uObjectColor;
+    vec4 uUvRect;
+    float uClock;
+} pc;
+
+layout(location = 0) in vec2 vUV;
+layout(location = 1) in float vEdgeFade;
+
+layout(location = 0) out vec4 fragColor;
+
+void main() {
+    vec4 surfaceColorA = texture(uTex, vUV);
+    vec4 color = surfaceColorA * pc.uObjectColor.g;
+    color.a *= vEdgeFade;
+    fragColor = color;
+}

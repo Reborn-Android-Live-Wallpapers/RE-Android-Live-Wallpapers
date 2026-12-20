@@ -66,7 +66,7 @@ public class SparkAssetsTest {
         assertTrue(info.contains("\"plugin\": \"com.reandroid.wallpaper.spark.SparkPlugin\""));
         assertTrue(info.contains("\"previewClass\": \"com.reandroid.wallpaper.spark.SparkGL\""));
         assertTrue(info.contains("\"permissions\": []"));
-        assertFalse("只做 GLES，不应声明 pluginVk", info.contains("pluginVk"));
+        assertTrue(info.contains("\"pluginVk\": \"com.reandroid.wallpaper.spark.SparkVKPlugin\""));
 
         String layout = read(new File(ROOT, "layout.json"));
         assertTrue(

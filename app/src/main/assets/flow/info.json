@@ -1,5 +1,6 @@
 {
   "plugin": "com.reandroid.wallpaper.flow.FlowPlugin",
   "previewClass": "com.reandroid.wallpaper.flow.FlowGL",
+  "pluginVk": "com.reandroid.wallpaper.flow.FlowVKPlugin",
   "permissions": []
 }
