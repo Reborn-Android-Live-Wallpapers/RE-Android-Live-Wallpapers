@@ -27,6 +27,7 @@ asset, please open an issue and it will be removed.
   polarclock, vis1-vis5
 - Samsung platform wallpapers: aurora1, aurora2, bluesea, dandelion, deepsea, forest,
   luminousdots, ocean, oceanwaves, windmill
+- TAT Live Wallpapers: connection, flow, layersoflight, luminescence, spark
 - MediaTek platform wallpapers: bokeh, fireworks, microbes, wildworld
 - ZTE platform wallpaper: mushroom
 - Sony: cosmicflow, earth
