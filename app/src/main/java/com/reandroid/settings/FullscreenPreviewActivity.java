@@ -203,6 +203,12 @@ public class FullscreenPreviewActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (mPreview != null) mPreview.resumeRenderer();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         reapplyPage();

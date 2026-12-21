@@ -19,6 +19,9 @@ public interface WallpaperPreview {
     /** 停掉渲染线程（页面不可见时调用）。 */
     void stopRenderer();
 
+    /** Resume a retained preview when its host returns to the foreground. */
+    default void resumeRenderer() {}
+
     /** Permanently release a preview that the host is discarding. Called on the UI thread. */
     default void releaseRenderer() {
         stopRenderer();

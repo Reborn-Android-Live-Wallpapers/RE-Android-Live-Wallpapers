@@ -1,6 +1,8 @@
 package com.reandroid.vulkan;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -24,7 +26,6 @@ public class VKSurfaceView extends SurfaceView
         implements SurfaceHolder.Callback, Runnable, WallpaperPreview {
 
     private static final long SURFACE_STOP_TIMEOUT_MS = 150L;
-    private static final long RENDERER_STOP_TIMEOUT_MS = 2000L;
 
     /** 壁纸特有的那部分；本类只管线程、surface 生命周期与配速。 */
     private final VkRendererDelegate mDelegate;
@@ -36,7 +37,14 @@ public class VKSurfaceView extends SurfaceView
 
     protected final Object mSceneLock = new Object();
     protected boolean mNativeSurfaceAlive;
+    // Surface callbacks and the retirement completion all update these on the UI thread.
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private SurfaceHolder mSurfaceHolder;
+    private boolean mSurfaceChangePending;
+    private boolean mRetiring;
+    private boolean mPaused;
     private boolean mReleased;
+    private Boolean mPendingVisibility;
     protected int mWidth, mHeight;
 
     /*
@@ -75,15 +83,7 @@ public class VKSurfaceView extends SurfaceView
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        if (mReleased) return;
-        ensureScene();
-        ensureRenderer();
-        Surface surface = holder.getSurface();
-        if (surface != null && surface.isValid() && mWidth > 0 && mHeight > 0) {
-            mNativeSurfaceAlive = true;
-            onSurfaceCreatedNative(surface);
-        }
-        startRenderer();
+        if (!mReleased) mSurfaceHolder = holder;
     }
 
     @Override
@@ -91,39 +91,43 @@ public class VKSurfaceView extends SurfaceView
         if (mReleased) return;
         mWidth = width;
         mHeight = height;
-        ensureScene();
-        synchronized (mSceneLock) {
-            onSceneResize(width, height);
-        }
-        ensureRenderer();
-        Surface surface = holder.getSurface();
-        if (surface != null && surface.isValid()) {
-            if (mNativeSurfaceAlive) {
-                onSurfaceChangedNative(surface);
-            } else {
-                /*
-                 * surfaceCreated 时还拿不到尺寸（mWidth/mHeight 为 0），原生 surface 没有建；
-                 * 第一次 surfaceChanged 就是真正的创建时机。delegate 只在 onSurfaceCreated
-                 * 里把 surfaceReady 置 true，走 onSurfaceChanged 会让渲染线程永远空转。
-                 */
-                mNativeSurfaceAlive = true;
-                onSurfaceCreatedNative(surface);
-            }
-        }
-        startRenderer();
+        mSurfaceChangePending = true;
+        updateSurfaceAndStart();
     }
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
-        if (mReleased) {
-            awaitRendererStop(mThread, SURFACE_STOP_TIMEOUT_MS);
-            return;
+        mSurfaceHolder = null;
+        mSurfaceChangePending = false;
+        Thread renderer = requestRendererStop();
+        retireNativeResources(renderer);
+        awaitSurfaceRendererStop(renderer);
+    }
+
+    private void updateSurfaceAndStart() {
+        if (mReleased
+                || mPaused
+                || mRetiring
+                || mSurfaceHolder == null
+                || (mThread != null && !mRunning)) return;
+
+        if (mSurfaceChangePending) {
+            Surface surface = mSurfaceHolder.getSurface();
+            if (surface == null || !surface.isValid() || mWidth <= 0 || mHeight <= 0) return;
+            synchronized (mSceneLock) {
+                onSceneResize(mWidth, mHeight);
+                ensureRenderer();
+                if (!mRendererCreated) return;
+                if (mNativeSurfaceAlive) {
+                    onSurfaceChangedNative(surface);
+                } else {
+                    onSurfaceCreatedNative(surface);
+                    mNativeSurfaceAlive = true;
+                }
+            }
+            mSurfaceChangePending = false;
         }
-        stopRenderer();
-        if (mNativeSurfaceAlive && mRendererCreated) {
-            onSurfaceDestroyedNative();
-            mNativeSurfaceAlive = false;
-        }
+        startRenderer();
     }
 
     // ---- 触摸与可见性 ----
@@ -137,7 +141,7 @@ public class VKSurfaceView extends SurfaceView
      */
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (mRendererCreated && mDelegate.getScene() != null) {
+        if (!mRetiring && mRendererCreated && mDelegate.getScene() != null) {
             synchronized (mSceneLock) {
                 mDelegate.onTouchEvent(event);
             }
@@ -151,14 +155,28 @@ public class VKSurfaceView extends SurfaceView
     protected void onVisibilityChanged(View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
         if (mDelegate != null && !mReleased) {
-            mDelegate.onVisibilityChanged(visibility == VISIBLE);
+            updateDelegateVisibility(visibility == VISIBLE);
+        }
+    }
+
+    private void updateDelegateVisibility(boolean visible) {
+        if (mRetiring) {
+            mPendingVisibility = visible;
+            return;
+        }
+        try {
+            mDelegate.onVisibilityChanged(visible);
+        } catch (RuntimeException e) {
+            Log.e(getLogTag(), "Failed to update preview visibility", e);
         }
     }
 
     // ---- 公共生命周期 ----
 
+    @Override
     public void resumeRenderer() {
-        startRenderer();
+        mPaused = false;
+        updateSurfaceAndStart();
     }
 
     public void pauseRenderer() {
@@ -169,24 +187,29 @@ public class VKSurfaceView extends SurfaceView
     public void releaseRenderer() {
         if (mReleased) return;
         mReleased = true;
+        mSurfaceHolder = null;
+        mSurfaceChangePending = false;
 
         Thread renderer = requestRendererStop();
-        try {
-            mDelegate.onVisibilityChanged(false);
-        } catch (RuntimeException e) {
-            Log.e(getLogTag(), "Failed to stop preview scene resources", e);
-        }
-        if (!mRendererCreated) return;
+        updateDelegateVisibility(false);
+        retireNativeResources(renderer);
+    }
 
-        boolean hadNativeSurface = mNativeSurfaceAlive;
+    private void retireNativeResources(Thread renderer) {
+        if (mRetiring || !mRendererCreated || (!mNativeSurfaceAlive && !mReleased)) return;
+
+        boolean destroySurface = mNativeSurfaceAlive;
+        boolean destroyDevice = mReleased;
         mNativeSurfaceAlive = false;
-        mRendererCreated = false;
-        // Native teardown can wait for the GPU. Retire only after this view's worker has exited.
-        new Thread(() -> finishRelease(renderer, hadNativeSurface), getThreadName() + "-release")
+        if (destroyDevice) mRendererCreated = false;
+        mRetiring = true;
+        new Thread(
+                        () -> finishRetirement(renderer, destroySurface, destroyDevice),
+                        getThreadName() + "-release")
                 .start();
     }
 
-    private void finishRelease(Thread renderer, boolean hadNativeSurface) {
+    private void finishRetirement(Thread renderer, boolean destroySurface, boolean destroyDevice) {
         boolean interrupted = false;
         if (renderer != null) {
             while (renderer.isAlive()) {
@@ -199,14 +222,29 @@ public class VKSurfaceView extends SurfaceView
         }
         try {
             try {
-                if (hadNativeSurface) onSurfaceDestroyedNative();
+                if (destroySurface) onSurfaceDestroyedNative();
             } finally {
-                destroyRenderer();
+                if (destroyDevice) destroyRenderer();
             }
         } catch (RuntimeException e) {
             Log.e(getLogTag(), "Failed to release Vulkan preview", e);
         } finally {
+            mMainHandler.post(this::onRetirementFinished);
             if (interrupted) Thread.currentThread().interrupt();
+        }
+    }
+
+    private void onRetirementFinished() {
+        mRetiring = false;
+        if (mPendingVisibility != null) {
+            boolean visible = mPendingVisibility;
+            mPendingVisibility = null;
+            updateDelegateVisibility(visible);
+        }
+        if (mReleased) {
+            retireNativeResources(mThread);
+        } else {
+            updateSurfaceAndStart();
         }
     }
 
@@ -253,12 +291,13 @@ public class VKSurfaceView extends SurfaceView
             if (mThread == Thread.currentThread()) {
                 mRunning = false;
                 mThread = null;
+                mMainHandler.post(this::updateSurfaceAndStart);
             }
         }
     }
 
     protected void startRenderer() {
-        if (mReleased || mThread != null || mWidth <= 0 || mHeight <= 0) return;
+        if (mThread != null || !mNativeSurfaceAlive) return;
         mRunning = true;
         mThread = new Thread(this, getThreadName());
         mThread.start();
@@ -267,7 +306,8 @@ public class VKSurfaceView extends SurfaceView
     /** public 是为了满足 {@link WallpaperPreview}；pauseRenderer() 本来就公开这一件事。 */
     @Override
     public void stopRenderer() {
-        awaitRendererStop(requestRendererStop(), RENDERER_STOP_TIMEOUT_MS);
+        mPaused = true;
+        requestRendererStop();
     }
 
     private Thread requestRendererStop() {
@@ -277,15 +317,17 @@ public class VKSurfaceView extends SurfaceView
         return thread;
     }
 
-    private void awaitRendererStop(Thread thread, long timeoutMs) {
+    private void awaitSurfaceRendererStop(Thread thread) {
         if (thread != null) {
             try {
-                thread.join(timeoutMs);
+                thread.join(SURFACE_STOP_TIMEOUT_MS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
             if (thread.isAlive()) {
-                Log.w(getLogTag(), "Render thread is still stopping after " + timeoutMs + "ms");
+                Log.w(
+                        getLogTag(),
+                        "Render thread is still stopping after " + SURFACE_STOP_TIMEOUT_MS + "ms");
             }
         }
     }
@@ -304,10 +346,6 @@ public class VKSurfaceView extends SurfaceView
         float xOffset = step * page;
         mDelegate.onScrollStep(step);
         mDelegate.onSceneOffset(xOffset, (int) (xOffset * Math.max(0, mWidth)));
-    }
-
-    protected void ensureScene() {
-        mDelegate.ensureScene(mWidth, mHeight);
     }
 
     protected void onSceneResize(int width, int height) {
