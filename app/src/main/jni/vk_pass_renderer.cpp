@@ -1041,13 +1041,6 @@ static jboolean JNICALL nSurfaceCreated(
             ? JNI_TRUE : JNI_FALSE;
 }
 
-static void JNICALL nSurfaceChanged(
-        JNIEnv* env, jclass, jlong handle, jobject surface, jint width, jint height) {
-    if (auto* renderer = asRenderer(handle)) {
-        renderer->createOrUpdateSurface(env, surface, width, height);
-    }
-}
-
 static void JNICALL nSurfaceDestroyed(JNIEnv*, jclass, jlong handle) {
     if (auto* renderer = asRenderer(handle)) renderer->onSurfaceDestroyed();
 }
@@ -1084,8 +1077,8 @@ static const JNINativeMethod kMethods[] = {
     {"nSetVertexCount", "(JII)V", reinterpret_cast<void*>(nSetVertexCount)},
     {"nSurfaceCreated", "(JLandroid/view/Surface;II)Z",
      reinterpret_cast<void*>(nSurfaceCreated)},
-    {"nSurfaceChanged", "(JLandroid/view/Surface;II)V",
-     reinterpret_cast<void*>(nSurfaceChanged)},
+    {"nSurfaceChanged", "(JLandroid/view/Surface;II)Z",
+     reinterpret_cast<void*>(nSurfaceCreated)},
     {"nSurfaceDestroyed", "(J)V", reinterpret_cast<void*>(nSurfaceDestroyed)},
     {"nRenderFrame", "(J)V", reinterpret_cast<void*>(nRenderFrame)},
     {"nIsDrawable", "(J)Z", reinterpret_cast<void*>(nIsDrawable)},

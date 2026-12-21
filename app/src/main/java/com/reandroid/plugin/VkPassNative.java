@@ -68,7 +68,7 @@ public final class VkPassNative {
 
     static native boolean nSurfaceCreated(long handle, Surface surface, int width, int height);
 
-    static native void nSurfaceChanged(long handle, Surface surface, int width, int height);
+    static native boolean nSurfaceChanged(long handle, Surface surface, int width, int height);
 
     static native void nSurfaceDestroyed(long handle);
 

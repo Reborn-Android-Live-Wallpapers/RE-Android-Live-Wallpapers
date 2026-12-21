@@ -21,7 +21,7 @@ public abstract class VkPassRendererDelegate implements VkRendererDelegate {
      * native 侧 Vulkan 初始化是否成功。没有 Vulkan 物理设备时为 false
      * （Stack G11 / Android 9 实测就是这样），这时不能进 native 画帧。
      */
-    private boolean surfaceReady;
+    private volatile boolean surfaceReady;
 
     private VkPassScene scene;
     private VkPassFrame frame;
@@ -66,7 +66,7 @@ public abstract class VkPassRendererDelegate implements VkRendererDelegate {
 
     @Override
     public void onSurfaceChanged(Surface surface, int width, int height) {
-        VkPassNative.nSurfaceChanged(handle, surface, width, height);
+        surfaceReady = VkPassNative.nSurfaceChanged(handle, surface, width, height);
     }
 
     @Override

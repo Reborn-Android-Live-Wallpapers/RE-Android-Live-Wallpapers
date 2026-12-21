@@ -1,14 +1,18 @@
 package com.reandroid.gles;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.opengl.EGL14;
 import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES30;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
+import android.util.Size;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -17,7 +21,7 @@ import android.view.SurfaceView;
 import com.reandroid.plugin.WallpaperPreview;
 
 public class GLESPreviewView extends SurfaceView
-        implements SurfaceHolder.Callback, Runnable, WallpaperPreview {
+        implements SurfaceHolder.Callback, WallpaperPreview {
     private static final String TAG = "GLESPreviewView";
     private static final boolean DEBUG =
             android.util.Log.isLoggable("GLESPreviewView", android.util.Log.DEBUG);
@@ -29,13 +33,18 @@ public class GLESPreviewView extends SurfaceView
     private final SceneFactory mFactory;
     private volatile GLESScene mScene;
     private final Object mSceneLock = new Object();
-    private volatile Thread mThread;
+    // Surface callbacks and the renderer completion update these on the UI thread.
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private Thread mThread;
+    private SurfaceHolder mSurfaceHolder;
+    private boolean mStartPending;
+    private boolean mPaused;
+    private boolean mReleased;
     private volatile boolean mRunning;
+    private volatile Size mSize;
     private EGLDisplay mDisplay;
     private EGLContext mContext;
     private EGLSurface mSurface;
-    private volatile int mPendingWidth;
-    private volatile int mPendingHeight;
 
     public GLESPreviewView(Context context, SceneFactory factory) {
         super(context);
@@ -68,24 +77,41 @@ public class GLESPreviewView extends SurfaceView
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        startRenderer(holder);
+        if (mReleased) return;
+        mSurfaceHolder = holder;
+        Rect frame = holder.getSurfaceFrame();
+        int width = frame != null ? frame.width() : 0;
+        int height = frame != null ? frame.height() : 0;
+        if (width <= 0 || height <= 0) {
+            width = getWidth();
+            height = getHeight();
+        }
+        mSize = new Size(width > 0 ? width : 256, height > 0 ? height : 256);
+        mStartPending = true;
+        startPendingRenderer();
     }
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        synchronized (mSceneLock) {
-            if (mScene != null) {
-                mScene.resize(width, height);
-            } else {
-                mPendingWidth = width;
-                mPendingHeight = height;
-            }
+        if (holder == mSurfaceHolder && width > 0 && height > 0) {
+            mSize = new Size(width, height);
+            startPendingRenderer();
         }
     }
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
-        stopRenderer();
+        mSurfaceHolder = null;
+        mStartPending = false;
+        requestRendererStop();
+        Thread thread = mThread;
+        if (thread == null) return;
+        try {
+            thread.join(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (thread.isAlive()) Log.w(TAG, "Render thread did not exit within 1s");
     }
 
     @Override
@@ -99,82 +125,61 @@ public class GLESPreviewView extends SurfaceView
         return super.onTouchEvent(event);
     }
 
-    private void startRenderer(SurfaceHolder holder) {
-        if (mThread != null) return;
-        int width = holder.getSurfaceFrame() != null ? holder.getSurfaceFrame().width() : 0;
-        int height = holder.getSurfaceFrame() != null ? holder.getSurfaceFrame().height() : 0;
-
-        // 如果SurfaceFrame尺寸无效，尝试从View本身获取（可能需要等待布局完成）
-        if (width <= 0 || height <= 0) {
-            width = getWidth();
-            height = getHeight();
+    private void startPendingRenderer() {
+        if (!mStartPending || mPaused || mReleased || mThread != null || mSurfaceHolder == null) {
+            return;
         }
-
-        // 最后的备选方案：使用最小可用尺寸
-        if (width <= 0) width = 256;
-        if (height <= 0) height = 256;
-
-        mPendingWidth = width;
-        mPendingHeight = height;
-
+        Surface surface = mSurfaceHolder.getSurface();
+        if (surface == null || !surface.isValid()) return;
+        mStartPending = false;
+        Size size = mSize;
         if (DEBUG) {
-            android.util.Log.d(
-                    "GLESPreviewView", "startRenderer: width=" + width + ", height=" + height);
+            Log.d(TAG, "startRenderer: " + size);
         }
-
-        mScene = mFactory.create(width, height);
-
+        mScene = mFactory.create(size.getWidth(), size.getHeight());
         mRunning = true;
-        mThread = new Thread(this, "GLESPreviewThread");
+        mThread = new Thread(() -> render(surface), "GLESPreviewThread");
         mThread.start();
     }
 
+    @Override
     public void stopRenderer() {
-        mRunning = false;
-        // 捕获局部引用：渲染线程退出时会把 mThread 置 null，
-        // 若直接读字段，join 期间线程退出会导致 mThread.isAlive() NPE。
-        Thread thread = mThread;
-        if (thread != null) {
-            try {
-                thread.join(1000);
-            } catch (InterruptedException ignored) {
-            }
-            if (thread.isAlive()) {
-                // 超时未退出：保留引用，由渲染线程退出时自行清理并销毁EGL，
-                // 避免旧线程未结束时又启动新线程导致并发渲染/双重释放。
-                Log.w(TAG, "Render thread did not exit within 1s");
-            }
-        }
-        synchronized (mSceneLock) {
-            if (mScene != null) {
-                mScene.stop();
-            }
-        }
+        mPaused = true;
+        requestRendererStop();
     }
 
     @Override
-    public void run() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
-        try {
-            Surface surface = getHolder().getSurface();
-            if (surface == null || !surface.isValid()) {
-                mRunning = false;
-                return;
-            }
-            if (!initEgl(surface)) {
-                mRunning = false;
-                return;
-            }
+    public void resumeRenderer() {
+        if (!mPaused || mReleased) return;
+        mPaused = false;
+        mStartPending = mSurfaceHolder != null;
+        startPendingRenderer();
+    }
 
-            GLESScene scene = mScene;
+    @Override
+    public void releaseRenderer() {
+        mReleased = true;
+        mSurfaceHolder = null;
+        mStartPending = false;
+        requestRendererStop();
+    }
+
+    private void requestRendererStop() {
+        mRunning = false;
+        if (mThread != null) mThread.interrupt();
+    }
+
+    private void render(Surface surface) {
+        GLESScene scene = mScene;
+        try {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+            if (!mRunning || !surface.isValid() || !initEgl(surface) || !mRunning) return;
+
+            Size size = mSize;
             if (scene != null) {
-                int width = mPendingWidth > 0 ? mPendingWidth : getWidth();
-                int height = mPendingHeight > 0 ? mPendingHeight : getHeight();
-                if (width <= 0) width = 256;
-                if (height <= 0) height = 256;
                 scene.init(surface, getResources(), true);
                 scene.setResources(getResources());
-                scene.resize(width, height);
+                scene.resize(size.getWidth(), size.getHeight());
                 scene.start();
             }
 
@@ -193,8 +198,12 @@ public class GLESPreviewView extends SurfaceView
                 }
                 try {
                     synchronized (mSceneLock) {
-                        scene = mScene;
                         if (scene != null) {
+                            Size requested = mSize;
+                            if (!requested.equals(size)) {
+                                scene.resize(requested.getWidth(), requested.getHeight());
+                                size = requested;
+                            }
                             scene.drawFrame(now);
                         } else {
                             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
@@ -204,10 +213,10 @@ public class GLESPreviewView extends SurfaceView
                     // 单帧异常不能杀死渲染线程，否则预览会永久冻结
                     Log.e(TAG, "drawFrame failed", e);
                 }
+                if (!mRunning) break;
                 if (!EGL14.eglSwapBuffers(mDisplay, mSurface)) {
                     int error = EGL14.eglGetError();
                     Log.e(TAG, "eglSwapBuffers failed: 0x" + Integer.toHexString(error));
-                    mRunning = false;
                     break;
                 }
                 long frameCost = System.currentTimeMillis() - now;
@@ -220,24 +229,37 @@ public class GLESPreviewView extends SurfaceView
                     }
                 }
             }
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Preview renderer failed", e);
         } finally {
-            // 仅当当前线程仍持有槽位时才释放场景并清理线程引用：
-            // 避免旧线程晚退时清掉新线程正在使用的场景，或覆盖新线程的引用。
-            if (mThread == Thread.currentThread()) {
-                GLESScene sceneToRelease;
-                synchronized (mSceneLock) {
-                    sceneToRelease = mScene;
-                    mScene = null;
+            finishRenderer(scene);
+        }
+    }
+
+    private void finishRenderer(GLESScene scene) {
+        mRunning = false;
+        synchronized (mSceneLock) {
+            mScene = null;
+        }
+        try {
+            if (scene != null) {
+                try {
+                    scene.stop();
+                } finally {
+                    scene.release();
                 }
-                if (sceneToRelease != null) {
-                    sceneToRelease.stop();
-                    sceneToRelease.release();
-                }
-                mThread = null;
             }
-            // EGL 始终由渲染线程自身销毁，避免 stopRenderer 在 UI 线程
-            // 与仍在运行的渲染线程并发操作同一 display。
-            destroyEgl();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Preview scene release failed", e);
+        } finally {
+            try {
+                destroyEgl();
+            } finally {
+                mMainHandler.post(() -> {
+                    mThread = null;
+                    startPendingRenderer();
+                });
+            }
         }
     }
 

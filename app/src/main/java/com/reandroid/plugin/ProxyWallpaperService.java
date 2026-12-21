@@ -20,6 +20,8 @@ import com.reandroid.vulkan.FrameRateManager;
 import org.json.JSONObject;
 
 import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.function.Consumer;
 
 /**
  * Single-entry WallpaperService that dispatches to the currently selected plugin.
@@ -235,6 +237,7 @@ public class ProxyWallpaperService extends WallpaperService {
             mEngine = null;
             mPlugin = null;
             mCurrentPluginId = null;
+            thread.discardCallbacks();
             releaseEngine(thread.engine, thread.plugin);
             if (thread.stopRequested) {
                 createEngineIfReady();
@@ -270,11 +273,8 @@ public class ProxyWallpaperService extends WallpaperService {
                     createEngineIfReady();
                     return;
                 }
-                synchronized (mLock) {
-                    mLock.notifyAll();
-                }
             }
-            if (mEngine != null) mEngine.onVisibilityChanged(visible);
+            forwardCallback(engine -> engine.onVisibilityChanged(visible));
             if (visible) ensureRenderThread();
         }
 
@@ -292,11 +292,20 @@ public class ProxyWallpaperService extends WallpaperService {
             createEngineIfReady();
         }
 
-        // ---- Engine callbacks forwarded under mLock (mirrors GLESWallpaper.mSceneLock) ----
-        // mLock serializes the render thread (drawFrame) with these mutating callbacks,
-        // preventing concurrent EGL-context/scene access when BasePluginEngine rebuilds
-        // EGL in onSurfaceChanged on the callback thread while drawFrame runs on the
-        // render thread.  Plugin exceptions are caught to avoid crashing the host.
+        private void forwardCallback(Consumer<WallpaperEngine> action) {
+            forwardCallback(new EngineCallback(action, null));
+        }
+
+        private void forwardCallback(EngineCallback callback) {
+            RenderThread renderer = mRenderThread;
+            if (mEngine == null) {
+                callback.discard();
+            } else if (renderer != null) {
+                renderer.enqueue(callback);
+            } else {
+                callback.deliver(mEngine);
+            }
+        }
 
         @Override
         public void onSurfaceChanged(SurfaceHolder holder, int format, int width, int height) {
@@ -309,18 +318,11 @@ public class ProxyWallpaperService extends WallpaperService {
             mLastHeight = height;
             // 系统在给我们配 surface，等于说这块画面在用（见 mDriven）。
             mDriven = true;
-            if (mEngine == null) return;
-            synchronized (mLock) {
-                mLock.notifyAll();
-                if (mEngine != null) {
-                    try {
-                        mEngine.setPreview(isPreview());
-                        mEngine.onSurfaceChanged(holder, format, width, height);
-                    } catch (Exception e) {
-                        Log.e(TAG, "Plugin onSurfaceChanged crashed", e);
-                    }
-                }
-            }
+            boolean preview = isPreview();
+            forwardCallback(engine -> {
+                engine.setPreview(preview);
+                engine.onSurfaceChanged(holder, format, width, height);
+            });
         }
 
         @Override
@@ -341,23 +343,8 @@ public class ProxyWallpaperService extends WallpaperService {
                 int yPixelOffset) {
             // 桌面在滚动就是在用它 —— 顺带把可能停泊住的渲染循环叫醒（见 mDriven）。
             mDriven = true;
-            if (mEngine == null) return;
-            synchronized (mLock) {
-                mLock.notifyAll();
-                if (mEngine != null) {
-                    try {
-                        mEngine.onOffsetsChanged(
-                                xOffset,
-                                yOffset,
-                                xOffsetStep,
-                                yOffsetStep,
-                                xPixelOffset,
-                                yPixelOffset);
-                    } catch (Exception e) {
-                        Log.e(TAG, "Plugin onOffsetsChanged crashed", e);
-                    }
-                }
-            }
+            forwardCallback(engine -> engine.onOffsetsChanged(
+                    xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset));
         }
 
         @Override
@@ -365,16 +352,12 @@ public class ProxyWallpaperService extends WallpaperService {
             // 摸得到就说明它在屏幕上（见 mDriven）。
             mDriven = true;
             if (mEngine == null) return;
-            synchronized (mLock) {
-                mLock.notifyAll();
-                if (mEngine != null) {
-                    try {
-                        mEngine.onTouchEvent(event);
-                    } catch (Exception e) {
-                        Log.e(TAG, "Plugin onTouchEvent crashed", e);
-                    }
-                }
+            if (mRenderThread == null) {
+                forwardCallback(engine -> engine.onTouchEvent(event));
+                return;
             }
+            MotionEvent copy = MotionEvent.obtain(event);
+            forwardCallback(new EngineCallback(engine -> engine.onTouchEvent(copy), copy::recycle));
         }
 
         @Override
@@ -394,17 +377,8 @@ public class ProxyWallpaperService extends WallpaperService {
                     || WallpaperManager.COMMAND_DROP.equals(action)) {
                 mDriven = true;
             }
-            if (mEngine == null) return null;
-            synchronized (mLock) {
-                mLock.notifyAll();
-                if (mEngine != null) {
-                    try {
-                        mEngine.onCommand(action, x, y, z, extras);
-                    } catch (Exception e) {
-                        Log.e(TAG, "Plugin onCommand crashed", e);
-                    }
-                }
-            }
+            Bundle args = extras == null || mRenderThread == null ? extras : new Bundle(extras);
+            forwardCallback(engine -> engine.onCommand(action, x, y, z, args));
             return null;
         }
 
@@ -426,12 +400,42 @@ public class ProxyWallpaperService extends WallpaperService {
         private final class RenderThread extends Thread {
             private final WallpaperEngine engine;
             private final WallpaperPlugin plugin;
+            // Only queue operations and parking use mLock. Plugin code can block in EGL.
+            private final ArrayDeque<EngineCallback> callbacks = new ArrayDeque<>();
             private volatile boolean stopRequested;
 
             RenderThread(WallpaperEngine engine, WallpaperPlugin plugin) {
                 super("ProxyEngineRenderer");
                 this.engine = engine;
                 this.plugin = plugin;
+            }
+
+            void enqueue(EngineCallback callback) {
+                synchronized (mLock) {
+                    callbacks.addLast(callback);
+                    mLock.notifyAll();
+                }
+            }
+
+            private void deliverCallbacks() {
+                while (!stopRequested) {
+                    EngineCallback callback;
+                    synchronized (mLock) {
+                        callback = callbacks.pollFirst();
+                    }
+                    if (callback == null) return;
+                    if (stopRequested) {
+                        callback.discard();
+                    } else {
+                        callback.deliver(engine);
+                    }
+                }
+            }
+
+            // Called on the main thread after the worker stops consuming the queue.
+            void discardCallbacks() {
+                for (EngineCallback callback : callbacks) callback.discard();
+                callbacks.clear();
             }
 
             @Override
@@ -442,8 +446,11 @@ public class ProxyWallpaperService extends WallpaperService {
                 } catch (RuntimeException e) {
                     Log.e(TAG, "Render thread crashed", e);
                 } finally {
-                    EGL14.eglReleaseThread();
-                    mMainHandler.post(() -> onRenderThreadFinished(this));
+                    try {
+                        EGL14.eglReleaseThread();
+                    } finally {
+                        mMainHandler.post(() -> onRenderThreadFinished(this));
+                    }
                 }
             }
 
@@ -452,6 +459,8 @@ public class ProxyWallpaperService extends WallpaperService {
                 int lastFrameRateHint = 0;
                 boolean rendering = false;
                 while (!stopRequested) {
+                    deliverCallbacks();
+                    if (stopRequested) break;
                     if (mVisible || mDriven) {
                         if (!rendering) {
                             rendering = true;
@@ -467,19 +476,16 @@ public class ProxyWallpaperService extends WallpaperService {
                             FrameRateManager.applySurfaceFrameRateHint(
                                     sh != null ? sh.getSurface() : null, hintFps);
                         }
-                        synchronized (mLock) {
-                            if (!stopRequested) {
-                                try {
-                                    engine.drawFrame(frameStart);
-                                    if (++frameCount == 60) {
-                                        Log.d(TAG, "Rendered 60 frames OK");
-                                        frameCount = 0;
-                                    }
-                                } catch (Exception e) {
-                                    // 单帧异常不应杀死渲染线程，否则壁纸会永久冻结；
-                                    // 继续渲染，帧率节流仍在循环内生效。
-                                    Log.e(TAG, "drawFrame crashed", e);
+                        if (!stopRequested) {
+                            try {
+                                engine.drawFrame(frameStart);
+                                if (++frameCount == 60) {
+                                    Log.d(TAG, "Rendered 60 frames OK");
+                                    frameCount = 0;
                                 }
+                            } catch (Exception e) {
+                                // 单帧异常不应杀死渲染线程，否则壁纸会永久冻结。
+                                Log.e(TAG, "drawFrame crashed", e);
                             }
                         }
                         long frameCost = System.currentTimeMillis() - frameStart;
@@ -496,7 +502,10 @@ public class ProxyWallpaperService extends WallpaperService {
                         }
                         synchronized (mLock) {
                             try {
-                                if (!stopRequested && !mVisible && !mDriven) {
+                                if (!stopRequested
+                                        && !mVisible
+                                        && !mDriven
+                                        && callbacks.isEmpty()) {
                                     mLock.wait(PARK_TIMEOUT_MS);
                                 }
                             } catch (InterruptedException ignored) {
@@ -536,6 +545,30 @@ public class ProxyWallpaperService extends WallpaperService {
 
             Class<?> clazz = Class.forName(className);
             return (WallpaperPlugin) clazz.getDeclaredConstructor().newInstance();
+        }
+    }
+
+    private static final class EngineCallback {
+        private final Consumer<WallpaperEngine> action;
+        private final Runnable cleanup;
+
+        EngineCallback(Consumer<WallpaperEngine> action, Runnable cleanup) {
+            this.action = action;
+            this.cleanup = cleanup;
+        }
+
+        void deliver(WallpaperEngine engine) {
+            try {
+                action.accept(engine);
+            } catch (Exception e) {
+                Log.e(TAG, "Plugin callback crashed", e);
+            } finally {
+                discard();
+            }
+        }
+
+        void discard() {
+            if (cleanup != null) cleanup.run();
         }
     }
 
