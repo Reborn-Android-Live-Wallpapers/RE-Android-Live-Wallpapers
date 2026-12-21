@@ -7,208 +7,218 @@
 <p align="center">
   <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/dynnbw/RE-Android-Live-Wallpapers?style=flat-square&color=green"/>
   <img alt="License" src="https://img.shields.io/badge/License-Apache_2.0-green"/>
-  <img alt="Android" src="https://img.shields.io/badge/安卓-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white&color=green"/>
-  <img alt="Wallpapers" src="https://img.shields.io/badge/壁纸总数-39-3DDC84?style=flat-square&color=green"/>
- <img alt="Wallpapers" src="https://img.shields.io/github/downloads/dynnbw/RE-Android-Live-Wallpapers/total?logo=github&logoColor=white&label=资源下载数&color=green"/>
+  <img alt="Android" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white&color=green"/>
+  <img alt="Wallpapers" src="https://img.shields.io/badge/Wallpapers-46-3DDC84?style=flat-square&color=green"/>
+   <img alt="Wallpapers" src="https://img.shields.io/github/downloads/dynnbw/RE-Android-Live-Wallpapers/total?logo=github&logoColor=white&label=Release%20downloads&color=green"/>
+</p>
 
-<font color=#98FB98>Android 动态壁纸合集，将 AOSP / MediaTek 经典壁纸从 RenderScript 移植到 OpenGL ES 3.0 和 Vulkan，在新时代 Android 上继续运行。</font>
+<font color=#98FB98>An Android live wallpaper collection that ports classic AOSP and vendor wallpapers from legacy graphics pipelines to OpenGL ES 3.0 and Vulkan, allowing them to run on modern Android versions.</font>
 
->  **语言**：[English](README-en.md)
+>  **Language**：[简体中文](README.zh.md)
 
->  **快速导航**：[用户使用](#用户指南) · [天气配置](#天气配置) · [音乐可视化](#音乐可视化) · [权限说明](#权限说明) · [性能参考](#性能参考) · [常见问题](#常见问题)　|　[开发者文档](ARCHITECTURE.md) · [贡献指南](CONTRIBUTING.md)
+> **Quick Navigation**: [User Guide](#user-guide) · [Installation](#installation) · [Weather Setup](#weather-setup) · [Music Visualization](#music-visualization) · [Permissions](#permissions) · [Performance Reference](#performance-reference) · [FAQ](#faq) 　|　 [Developer Docs](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
-# 用户指南
+<a id="user-guide"></a>
+# User Guide
 
-## 安装使用
+## Installation
 
-**下载安装**
-1. 从 [GitHub Releases](../../releases) [ApkPure](https://apkpure.com/p/com.reandroid.wallpaper)下载 APK
-2. 允许浏览器/文件管理器的"安装未知应用"权限后安装
-3. 支持 Android 7.0（API 24）及以上系统
+**Download & Install**
+1. Download the APK from [GitHub Releases](../../releases) or [APKPure](https://apkpure.com/p/com.reandroid.wallpaper)
+2. Allow "Install unknown apps" permission for your browser/file manager, then install
+3. Supports Android 7.0 (API 24) and above
 
-**设置为壁纸**
+**Setting as Wallpaper**
 
-方法一（推荐）：打开应用 → 选择壁纸 → 进入设置页 → 点击"打开系统预览"
+Method 1 (recommended): Open the app → select a wallpaper → enter its settings page → tap "Set as wallpaper"
 
-方法二：打开应用 → 打开壁纸选择器 → 找到"REAndroid 动态壁纸"（中国手机系统由于深度定制无法使用此方法）
+Method 2: Open the app → open wallpaper picker → find "REAndroid Live Wallpapers" (may not work on heavily customized Chinese ROMs)
 
-方法三：系统桌面长按 → 背景 → 找到"REAndroid 动态壁纸"（中国手机系统由于深度定制无法使用此方法）
+Method 3: Long-press home screen → Wallpapers → find "REAndroid Live Wallpapers" (may not work on heavily customized Chinese ROMs)
 
-> 方法一会跳过系统壁纸选择器，直接预览。MIUI 用户首次设置时会弹出权限引导。
+> Method 1 skips the system wallpaper picker and goes directly to preview. MIUI users will see a permission guide popup on first setup.
 
-**每个壁纸有独立的设置选项** — 粒子数量、颜色、动画速度等都可调整。设置实时预览在页面顶部。
+**Each wallpaper has its own settings.** Open a tile for a live preview, then swipe the bottom sheet up to see its controls. Long-press the wallpaper title in the toolbar to choose portrait or landscape fullscreen preview.
 
-## 壁纸清单
+Use **Export settings** or **Import settings** in the overflow menu to back up or restore global preferences, per-wallpaper preferences and the selected wallpaper ID. Reapply the wallpaper after importing.
 
-共 **37 个**壁纸（另有 2 个隐藏壁纸不在应用列表中，此处不列），其中 **36 个**额外提供 Vulkan 后端（见下表 VK 列，只有 WalkAround 没有）
+## Wallpaper List
 
-| 壁纸 | 类型 | VK | 说明 |
+The full release includes **46** wallpapers, **43** of which offer Vulkan. Four hidden wallpapers are kept in the source tree. Group and single-wallpaper builds contain a subset.
+
+| Wallpaper | Type | VK | Description |
 | --- | --- | --- | --- |
-| Galaxy | 星空 | ✓ | 旋转星场，色彩渐变 |
-| Galaxy4 | 星空 | ✓ | 旋转星场，色彩渐变 |
-| NightSky | 星空 | ✓ | 依巴谷星表 9000 真实恒星，陀螺仪追踪，长按加速星轨 |
-| Microbes | 粒子 | ✓ | 微生物群体 AI，触摸投喂食物，繁殖/死亡循环 |
-| Grass | 自然 | ✓ | 风吹草动，日食/月相，支持天气联动 |
-| WildWorld | 自然 | ✓ | 远古世界，火山/恐龙/翼龙/火球 |
-| WalkAround | 自然 | | 相机透视，所见即所得 |
-| Cube | 3D | ✓ | 8 种线框形状，3D 旋转，触摸拖拽 |
-| Forest | 自然 | ✓ | 森林视差滚动 |
-| DeepSea | 自然 | ✓ | 深海水母群，陀螺仪追踪视角 |
-| BlueSea | 自然 | ✓ | 水母漂浮，粒子上升，触摸点亮 |
-| Fall | 自然 | ✓ | 秋叶飘落，水面涟漪 |
-| Ocean | 天气 | ✓ | 海洋天气壁纸，波浪/云层/降水联动 |
-| Windmill | 天气 | ✓ | 风车天气壁纸，根据天气改变风车转速和天空 |
-| Nexus | 特效 | ✓ | 脉冲光晕 |
-| PhaseBeam | 特效 | ✓ | 相位光束，HSL 调色 |
-| NoiseField | 特效 | ✓ | Perlin 噪声粒子，触摸产生扰动 |
-| HoloSpiral | 特效 | ✓ | 全息螺旋，3D 透视旋转 |
-| MagicSmoke | 特效 | ✓ | 多层烟雾叠加，迷幻效果 |
-| Aurora1 | 极光 | ✓ | 北极光，99 帧光晕动画 |
-| Aurora2 | 极光 | ✓ | 北极光第二版，色彩更加绚烂 |
-| Fireworks | 特效 | ✓ | 烟花粒子，触摸发射烟花 |
-| LuminousDots | 特效 | ✓ | 发光粒子点阵 |
-| 散景彩虹 | 特效 | ✓ | 彩虹散景光斑，点击生成，随屏滚动 |
-| 蒲公英 | 自然 | ✓ | 蒲公英随风摇摆，点击吹散种子，花头随电量枯荣，可调 1–10 株 |
-| 海浪 | 特效 | ✓ | 珊瑚海床上的焦散与反射，水面随桌面轻微起伏 |
-| CosmicFlow | 特效 | ✓ | 灰底波纹 + GPU 噪声流场，8 种主题配色 |
-| Silk | 特效 | ✓ | 流动的丝带，3 种主题配色 |
-| Droid | 特效 | ✓ | 拆成部件的安卓机器人，受重力/加速度/触摸驱动（应用内名为「坠落的安卓机器人」） |
-| PolarClock | 时钟 | ✓ | 极地时钟，三种调色板风格 |
-| NixieTube | 时钟 | ✓ | 辉光管数码时钟，音频响应 |
-| vis1 | 音乐 | ✓ | 音频可视化 — 单线波形（AOSP Visualizer） |
-| vis2 | 音乐 | ✓ | 音频频谱可视化 — FFT 波形 |
-| vis3 | 音乐 | ✓ | 音频频谱可视化 — PCM 波形 |
-| vis4 | 音乐 | ✓ | 音频可视化 — VU 表头风格 |
-| vis5 | 音乐 | ✓ | 音频可视化 — 波形 + VU 组合 |
-| vis6 | 音乐 | ✓ | 音频可视化 — 圆形频谱 |
+| Galaxy | Starfield | ✓ | Rotating star field, color gradients |
+| Galaxy4 | Starfield | ✓ | Rotating star field, color gradients |
+| NightSky | Starfield | ✓ | 9,000 real stars from the Hipparcos catalog, gyroscope tracking, long-press to accelerate star trails |
+| Microbes | Particles | ✓ | Microbial swarm AI, touch to feed, reproduction/death cycle |
+| Grass | Nature | ✓ | Wind-blown grass, solar/lunar eclipses, weather integration |
+| WildWorld | Nature | ✓ | Prehistoric world with volcanoes, dinosaurs, pterosaurs, fireballs |
+| WalkAround | Nature | | Camera perspective — what you see is what you get |
+| Cube | 3D | ✓ | 8 wireframe shapes, 3D rotation, touch drag |
+| Forest | Nature | ✓ | Forest with parallax scrolling |
+| DeepSea | Nature | ✓ | Deep-sea jellyfish swarm, gyroscope tracking |
+| BlueSea | Nature | ✓ | Floating jellyfish, rising particles, tap to light up |
+| Fall | Nature | ✓ | Falling autumn leaves, water ripples |
+| Ocean | Weather | ✓ | Ocean weather wallpaper — waves/clouds/precipitation linked to real weather |
+| Windmill | Weather | ✓ | Windmill weather wallpaper — wind speed and sky change with weather |
+| Nexus | Effects | ✓ | Pulsed halo |
+| PhaseBeam | Effects | ✓ | Phase beam, HSL color tuning |
+| NoiseField | Effects | ✓ | Perlin noise particles, touch perturbation |
+| HoloSpiral | Effects | ✓ | Holographic spiral, 3D perspective rotation |
+| MagicSmoke | Effects | ✓ | Multi-layer smoke blending, psychedelic effect |
+| Aurora1 | Aurora | ✓ | Northern lights, 99-frame glow animation |
+| Aurora2 | Aurora | ✓ | Northern lights v2, more brilliant colors |
+| Fireworks | Effects | ✓ | Firework particles, tap to launch |
+| LuminousDots | Effects | ✓ | Luminous particle field |
+| Bokeh Rainbow | Effects | ✓ | Rainbow bokeh spots, tap to spawn, scrolls with the launcher |
+| Dandelion | Nature | ✓ | Dandelions swaying in the wind, tap to blow the seeds away, flower heads change with battery level, 1–10 plants |
+| Ocean Waves | Effects | ✓ | Caustics and reflections over a coral seabed, the water drifts with the launcher |
+| CosmicFlow | Effects | ✓ | Grey ripple background with a GPU noise flow field, 8 colour themes |
+| Silk | Effects | ✓ | Flowing silk ribbons, 3 colour themes |
+| Droid | Effects | ✓ | Android robots in parts, driven by gravity, acceleration and touch (listed in the app as "Shake Them All") |
+| PolarClock | Clock | ✓ | Polar clock, three palette styles |
+| NixieTube | Clock | ✓ | Nixie tube clock, audio-reactive |
+| Chroma | Effects | ✓ | Rainbow ribbon with a slow drifting shimmer |
+| Connection | Effects | ✓ | Colored rings represent Wi-Fi networks and their status |
+| Flow | Effects | ✓ | Drapes of light in motion |
+| Fluorescence | Effects | ✓ | Colored dots drift and pulse on a dark background |
+| Layers of Light | Effects | ✓ | Moving layers of luminous stripes |
+| Luminescence | Effects | ✓ | Light moves behind a matrix grid |
+| 3D Mushroom | Nature | | A 3D mushroom grove with butterflies and moving water |
+| Seismo | Sensors | | Plots device acceleration as a seismograph |
+| Sparks | Effects | ✓ | Moving light trails emit sparks where they cross |
+| vis1 | Music | ✓ | Audio visualization — single-line trace (AOSP Visualizer) |
+| vis2 | Music | ✓ | Waveform — PCM audio trace |
+| vis3 | Music | ✓ | Spectrum — FFT bars with adjustable height |
+| vis4 | Music | ✓ | Audio visualization — VU meter style |
+| vis5 | Music | ✓ | Audio visualization — Waveform + VU combo |
+| vis6 | Music | ✓ | Audio visualization — Circular spectrum |
 
-## 功能亮点
+## Feature Highlights
 
-与 AOSP/MediaTek 原版壁纸相比：
-- **兼容新系统**：原版依赖 RenderScript（Android 12+ 已废弃），这里全部用 GLES/Vulkan 重写
-- **独立设置**：每个壁纸有独立的设置页面，调整粒子数、颜色、动画速度等
-- **天气联动**：Grass、Ocean、Windmill 可根据真实天气改变画面；两路数据源可选，中国气象局一路**不需要 API Key**
-- **音乐可视化**：5 种音频频谱风格，播放音乐时壁纸随节奏变化
-- **Vulkan 后端**：32 个壁纸可选 Vulkan 渲染（见壁纸清单的 VK 列）
+Compared to the original AOSP/MediaTek wallpapers:
+- **Modern OS Compatibility**: Originals relied on RenderScript (deprecated in Android 12+). Everything is rewritten in GLES/Vulkan.
+- **Independent Settings**: Each wallpaper has its own settings page — adjust particle count, color, animation speed, etc.
+- **Weather Integration**: Grass, Ocean, and Windmill change visuals based on real weather with three providers. Open-Meteo and the China Meteorological Administration source work without an API key.
+- **Music Visualization**: 6 audio visualization wallpapers — wallpapers react to music in real time.
+- **Vulkan Backend**: 43 wallpapers support optional Vulkan rendering (see the VK column in the wallpaper list).
 
-## 天气配置
+<a id="weather-setup"></a>
+## Weather Setup
 
-Grass（动态草地）、Ocean（海洋天气）、Windmill（风车）三个壁纸支持根据真实天气改变画面效果：晴天阳光明媚、阴天云层加厚、下雨/下雪有粒子效果。
+Three wallpapers — Grass (dynamic meadow), Ocean (ocean weather), Windmill — can change their visuals based on real weather: sunny skies, thicker clouds on overcast days, rain/snow particle effects.
 
-应用内置三路天气数据源，点工具栏天气图标 →「**天气数据源**」切换：
+Three weather sources are built in. Switch between them via the weather icon in the toolbar → "**Weather Source**":
 
-| 数据源 | 密钥 | 可用地区 |
+| Source | Key | Coverage |
 |---|---|---|
-| Open-Meteo | **不需要** | 全球 |
-| 中国气象局（中国天气网） | **不需要** | 仅中国大陆 |
-| OpenWeather | 需自行申请 | 全球 |
+| Open-Meteo | **None needed** | Worldwide |
+| China Meteorological Administration (weather.com.cn) | **None needed** | Mainland China only |
+| OpenWeather | You apply for one | Worldwide |
 
-### Open-Meteo（默认）
+### Open-Meteo (default)
 
-**默认就是这一路**；点工具栏天气图标 →「天气数据源」可以切换。**不用注册任何账号**。一次请求同时拿到实时天气、当天最低/最高温与日出日落。
+This is the default; switch sources from the weather icon → "Weather Source". **No account, no key.** One request returns the current weather, the day's high and low, and sunrise and sunset.
 
-### 中国气象局（大陆用户）
+### China Meteorological Administration (mainland China)
 
-点工具栏天气图标 →「天气数据源」→ 选「中国气象局」，**不用注册任何账号**。
+This is the default; switch sources from the weather icon → "Weather Source". **No account, no key.**
 
-> 这一路的观测数据只有大陆站点才有，判定看的**系统地区**：地区不是中国大陆（港澳台同理）时这一项为灰色不可选，取数也会自动回退到 OpenWeather。
-> 带着大陆地区出国时会取不到数据，画面保持上一次的结果。
-> 另外，国内网络访问 OpenWeather 经常超时，所以大陆用户用这一路通常更稳。
+> Its observations only exist for mainland stations, and the gate is the **system region**: when that is not mainland China (Hong Kong, Macao and Taiwan included) the entry is greyed out and fetching falls back to OpenWeather.
+> Travelling abroad with the region still set to mainland China yields no data — the last reading stays on screen.
+> Separately, OpenWeather is frequently unreachable from mainland networks (connections time out in practice), so this source is usually the more reliable one there.
 
 ### OpenWeather
 
-1. 打开 [OpenWeatherMap 注册页](https://home.openweathermap.org/users/sign_up)，注册免费账号
-2. 登录后进入 [API Keys](https://home.openweathermap.org/api_keys)，复制默认 Key
-3. 点工具栏天气图标 →「天气数据源」→ OpenWeather 那一行的「**配置API**」→ 粘贴 Key → 确定
-4. 回到主页面，天气图标应显示当前天气状况
+1. Open the [OpenWeatherMap sign-up page](https://home.openweathermap.org/users/sign_up) and register a free account
+2. After login, go to [API Keys](https://home.openweathermap.org/api_keys) and copy the default key
+3. Tap the weather icon → "Weather Source" → "**Configure API**" on the OpenWeather row → paste your key → confirm
+4. Return to the main screen — the weather icon should display current weather conditions
 
-同一行还有「**教程**」，是注册与配置的完整图文步骤。免费额度为每天 1000 次调用。
+That row also carries "**Guide**", a step-by-step walkthrough of registering and configuring. Free tier: 1,000 calls/day.
 
-三路都默认每 30 分钟更新一次（可在「更新间隔」中改为 15/30/60/180 分钟）。没有可用数据源时（既没填 Key、也没选中国气象局），天气壁纸仍可正常使用，只是不随真实天气变化。
+Both sources default to a 30-minute update interval (changeable to 15/30/60/180 min in "Update Interval"). With no usable source (no key filled in and the China source not selected), the weather wallpapers still work — they just don't follow real weather.
 
-**调试**：长按天气图标可手动覆盖天气状态（晴朗/多云/雨/雪等 10 种），方便测试壁纸在不同天气下的表现。
+**Debugging**: Long-press the weather icon to manually override weather conditions (clear/cloudy/rain/snow etc. — 10 presets), useful for testing how wallpapers look under different weather.
 
-## 音乐可视化
+<a id="music-visualization"></a>
+## Music Visualization
 
-vis2–vis6 是 5 种音频频谱可视化壁纸，播放音乐时壁纸会随音频节奏动态变化。
+The six music wallpapers (vis1–vis6) react to audio playback. Select one and grant **Record Audio** for the visualization.
 
-**使用方法：**
-1. 选择 vis2–vis6 任意一个设为壁纸
-2. 授予"录制音频"权限（仅用于读取音频频谱，不保存任何音频数据）
-3. 播放手机上的音乐或视频
-4. 壁纸会自动随音频变化
-
-| 插件 | 风格 | 模式 | 特点 |
-| --- | --- | --- | --- |
-| vis2 | 彩色波形 | FFT 频谱 | 多段频谱柱状图，HSL 渐变 |
-| vis3 | 彩色波形 | PCM 波形 | 连续波形曲线，更平滑 |
-| vis4 | VU 表头 | PCM | 经典音频电平表，指针摆动 |
-| vis5 | 组合视图 | FFT | 3D旋转 |
-| vis6 | 环形频谱 | FFT | 360° 环绕频谱 |
-
-> Android 系统限制音频捕获采样率；Android 10 及以上还需要额外授权才能捕获系统音频。
-
-## 权限说明
-
-应用申请的权限及其原因：
-
-| 权限 | 使用者 | 原因 | 可选 |
-| --- | --- | --- | --- |
-| 定位（精确/粗略） | Grass、NightSky | 根据地理位置计算精确的日出日落时间等等 | ✓ |
-| 相机 | WalkAround | 将相机画面作为壁纸背景（透视效果） | ✓ |
-| 录音 | vis2–vis6 | 捕获系统音频输出用于频谱可视化 | ✓ |
-| 网络 | 天气、更新检查 | 获取天气数据、检查版本更新 | ✓ |
-
-> ✓ = 可选，拒绝不影响壁纸基本功能
-
-还有两点容易被当成"该申请权限"，其实都不需要 —— **别再往 manifest 里加回来**：
-
-- **选图**（Fireworks / DeepSea / Nexus 的自定义背景）走系统文件选择器，只拿到被选中那个文件的读取权，因此不申请任何存储权限。
-- **动态壁纸服务本身**不需要应用申请权限：`BIND_WALLPAPER` 是 signature 级、普通应用申请不到，真正起作用的是 service 上的 `android:permission`（系统据此只允许系统组件绑定）。
-
-## 性能参考
-
-不同壁纸的硬件消耗差异较大，供参考：
-
-| 级别 | 壁纸 | 说明 |
+| Plugin | In-app name | Audio data |
 | --- | --- | --- |
-| 低功耗 | PolarClock, HoloSpiral, Forest | 静态为主，仅少量动画更新 |
-| 中等 | Ocean, Windmill, Aurora1/2, Cube, DeepSea, BlueSea, Nexus, PhaseBeam, NoiseField, MagicSmoke, WalkAround, WildWorld | 有持续动画或粒子，但负载可控 |
-| 高功耗 | Galaxy, Galaxy4, NightSky, Microbes, Grass, Fall, Fireworks, vis2–6 | 大量粒子/实体 AI/音频实时处理 |
+| vis1 | Visualizer | PCM waveform |
+| vis2 | Waveform | PCM waveform |
+| vis3 | Spectrum | FFT frequency spectrum |
+| vis4 | VU Meter | PCM audio level |
+| vis5 | Many | PCM waveform and level plus FFT spectrum |
+| vis6 | Circular Spectrum | FFT frequency spectrum |
 
-**省电：**
-- 通过壁纸设置页降低粒子数量、减少草叶数等
-- 全局帧率设置为 30 FPS（设置页右上角菜单 → 全局帧率）
-- 支持 Vulkan 的壁纸（见壁纸清单的 VK 列）可尝试开启 Vulkan 渲染
-- 天气联动功能可以关闭（Grass 设置页 → 关闭"启用天气效果"）
+In **Spectrum**, **Spectrum bar height** ranges from 25 to 200. At 100 it preserves the original height. The separate **Follow system volume** switch makes the effect respond to media volume.
 
-## 常见问题
+<a id="permissions"></a>
+## Permissions
 
-**Q: 无法打开壁纸预览界面**
-MIUI/HyperOS 用户需要在系统设置中授予"动态壁纸服务"权限。应用首次检测到 MIUI 会自动弹出引导。
+| Permission | Used by | Purpose |
+| --- | --- | --- |
+| Approximate or precise location | Grass, NightSky, Ocean, Windmill | Local weather or local sky calculations |
+| Camera | WalkAround | Use the camera feed as the wallpaper background |
+| Record audio | vis1–vis6, NixieTube | Enable audio-reactive effects |
+| Internet and network state | Weather and update checks | Fetch weather, check for releases and detect connectivity |
+| Wi-Fi state | Connection | Display Wi-Fi information available to the app |
 
-**Q: 天气不显示 / 显示不正确？**
-检查：① 数据源选得对不对 —— Open-Meteo 与「中国气象局」都不需要密钥（前者全球可用，后者仅大陆）② 选 OpenWeather 的话 Key 有没有填对（工具栏天气图标 →「天气数据源」→ OpenWeather →「配置API」）③ 是否给予位置权限 ④ 网络是否正常，**国内网络经常连不上 OpenWeather**，这也是内置了另外两路数据源的原因 ⑤ 免费额度是否用完（1000 次/天）。长按天气图标可查看上次刷新时间
+The system file picker grants access to images selected as custom backgrounds. Android binds the wallpaper service using its system-level `BIND_WALLPAPER` permission.
 
-**Q: Vulkan 开关为什么看不到？**
-目前 32 个壁纸有 Vulkan 后端（见上方壁纸清单的 VK 列）。如果你的设备不支持 Vulkan，开关虽然可见但切换后可能无效果或崩溃。
+<a id="performance-reference"></a>
+## Performance Reference
 
-**Q: 音乐可视化没有反应？**
-确认：① 已授予录音权限 ② 正在播放音频（媒体音量不为零）
+Hardware consumption varies significantly across wallpapers:
 
-**Q: 全局帧率设置多少合适？**
-默认 60 FPS 适合大多数设备。低端机建议 24 FPS。高刷新率屏幕可选 90/120 FPS。注意：帧率越高越耗电。
+| Level | Wallpapers | Notes |
+| --- | --- | --- |
+| Low Power | PolarClock, HoloSpiral, Forest | Mostly static, minimal animation updates |
+| Medium | Ocean, Windmill, Aurora1/2, Cube, DeepSea, BlueSea, Nexus, PhaseBeam, NoiseField, MagicSmoke, WalkAround, WildWorld | Continuous animation or particles, but manageable load |
+| High Power | Galaxy, Galaxy4, NightSky, Microbes, Grass, Fall, Fireworks, vis2–6 | Large particle count / entity AI / real-time audio processing |
+
+**Power-saving Tips:**
+- Lower particle count or grass blade count via wallpaper settings
+- Set global framerate to 30 FPS (Settings page overflow menu → Global Framerate)
+- For wallpapers with a Vulkan backend (see the VK column), try enabling Vulkan rendering
+- Weather integration can be turned off (Grass settings → disable "Enable Weather Effects")
+
+<a id="faq"></a>
+## FAQ
+
+**Q: Can't open wallpaper preview**
+MIUI/HyperOS users need to grant "Live Wallpaper Service" permission in system settings. The app automatically detects MIUI on first launch and shows a guide.
+
+**Q: Weather not showing / showing incorrectly?**
+Check: ① Is the right source selected? (Open-Meteo and the China Meteorological Administration source both need no key — the former worldwide, the latter in the mainland) ② If you picked OpenWeather, is the key filled in? (weather icon → "Weather Source" → OpenWeather → "Configure API") ③ Is location permission granted? ④ Is the network working? — **OpenWeather is often unreachable from mainland networks**, which is why the other two sources are built in ⑤ Has the free quota run out? (1,000 calls/day) Long-press the weather icon to see the last refresh time.
+
+**Q: Why can't I see the Vulkan toggle?**
+The toggle appears for wallpapers that offer Vulkan. It is disabled on unsupported devices. OpenGL ES is the default backend.
+
+**Q: Music visualization isn't responding?**
+Confirm: ① Record Audio permission is granted ② Audio is currently playing (media volume is not zero)
+
+**Q: What's the ideal global framerate setting?**
+Default 60 FPS suits most devices. Low-end devices: 24 FPS recommended. High-refresh-rate screens: 90/120 FPS. Note: higher framerate = more battery consumption.
 
 ---
 
-# 开发文档
+<a id="developer-docs"></a>
+# Developer Docs
 
-架构、渲染路径、Vulkan 与 MusicVis 实现、各 schema 的权威说明，都移到了 **[ARCHITECTURE.md](ARCHITECTURE.md)**。
+Architecture, render paths, the Vulkan and MusicVis implementations, and the
+authoritative version of each schema now live in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
-贡献代码（代码约定、设置读取、多语言、验证清单、提交约定）见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+For how to contribute — code conventions, settings access, i18n, verification
+checklist, commit rules — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 许可证
+## License
 
 Code: [Apache-2.0](LICENSE). Wallpaper images: copyright remains with their respective owners; each wallpaper directory has a `NOTICE.md` naming its image source (see [NOTICE](NOTICE.md)).
