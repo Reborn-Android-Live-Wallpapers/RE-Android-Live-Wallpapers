@@ -10,6 +10,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES30;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -29,16 +30,19 @@ import com.reandroid.gles.GLESWallpaper;
 public abstract class BasePluginEngine implements WallpaperEngine {
 
     private static final String TAG = "BasePluginEngine";
+    private static final long EGL_RETRY_DELAY_MS = 500L;
 
     protected final Context mContext;
     protected final WallpaperPluginHost mHost;
-    protected GLESScene mScene;
+    protected volatile GLESScene mScene;
 
     private EGLDisplay mDisplay;
     private EGLContext mEglContext;
     private EGLSurface mEglSurface;
     private boolean mEglCreated;
     private boolean mEglCurrent;
+    private boolean mEglRecoveryPending;
+    private long mNextEglRetryMs;
 
     // Deferred-init state: stored in onSurfaceChanged, applied in drawFrame after EGL is current
     private boolean mSceneInitPending;
@@ -67,6 +71,9 @@ public abstract class BasePluginEngine implements WallpaperEngine {
     private boolean mResizePending;
 
     private boolean mPreview;
+    private boolean mHasOffsets;
+    private float mXOffset, mYOffset, mXOffsetStep;
+    private int mXPixelOffset, mYPixelOffset;
 
     /**
      * 插件设置变更 → 重注入场景。部分场景在 setPluginPrefs 时缓存值到字段，
@@ -75,8 +82,9 @@ public abstract class BasePluginEngine implements WallpaperEngine {
      */
     private final SharedPreferences.OnSharedPreferenceChangeListener mPrefsListener =
             (prefs, key) -> {
-                if (mScene != null) {
-                    tryInjectPrefs(mScene);
+                GLESScene scene = mScene;
+                if (scene != null) {
+                    tryInjectPrefs(scene);
                 }
             };
 
@@ -124,6 +132,7 @@ public abstract class BasePluginEngine implements WallpaperEngine {
         mEglCreated = initEgl(surface);
         mEglCurrent = false;
         mSceneInitPending = false;
+        if (!mEglCreated) destroyEgl();
         // 建起来了就允许下一次再报"没有 EGL"（每段缺失期只留一行日志）
         if (mEglCreated) mEglMissingLogged = false;
     }
@@ -139,14 +148,13 @@ public abstract class BasePluginEngine implements WallpaperEngine {
                 Log.w(TAG, "Failed to unregister prefs change listener", e);
             }
         }
-        if (mScene != null) {
-            mScene.stop();
-            mScene.release();
-            mScene = null;
-        }
-        destroyEgl();
+        mEglRecoveryPending = false;
         mCurrentSurface = null;
-        mSceneInitPending = false;
+        try {
+            releaseScene();
+        } finally {
+            destroyEgl();
+        }
     }
 
     @Override
@@ -221,27 +229,31 @@ public abstract class BasePluginEngine implements WallpaperEngine {
         boolean surfaceChanged = mCurrentSurface != surface;
         if (surfaceChanged || !mEglCreated) {
             if (surfaceChanged && mEglCreated) {
-                if (mScene != null) {
-                    mScene.stop();
-                    mScene.release();
-                    mScene = null;
+                try {
+                    releaseScene();
+                } finally {
+                    destroyEgl();
                 }
-                destroyEgl();
             }
             attachEgl(surface);
         }
 
         // 场景可能还没建：EGL 在 onCreate（surfaceCreated）里就建好了，那时还没有尺寸
         if (mEglCreated && mScene == null) {
-            mScene = createScene(width, height, mContext);
-            // Defer init() until drawFrame — EGL must be current for GL calls in onCreate()
-            mPendingSurface = surface;
-            mPendingResources = mContext.getResources();
-            mPendingPreview = mPreview;
-            mSceneInitPending = true;
-            tryInjectPrefs(mScene);
+            prepareScene(surface, width, height);
         }
         // 尺寸变化不在这里应用 —— drawFrame 会取走 mResizePending 再 resize
+    }
+
+    private void prepareScene(Surface surface, int width, int height) {
+        GLESScene scene = createScene(width, height, mContext);
+        // Scene initialization uses GL and runs after the context is current.
+        mPendingSurface = surface;
+        mPendingResources = mContext.getResources();
+        mPendingPreview = mPreview;
+        mSceneInitPending = true;
+        tryInjectPrefs(scene);
+        mScene = scene;
     }
 
     /**
@@ -276,12 +288,21 @@ public abstract class BasePluginEngine implements WallpaperEngine {
     @Override
     public void onOffsetsChanged(
             float xOffset, float yOffset, float xStep, float yStep, int xPixels, int yPixels) {
-        if (mScene != null) {
-            // 步长要单独播下去：setOffset 的四个参数里没有它，而"这个桌面到底能不能滚"
-            // 只有它说得清（不滚动的桌面固定上报 xOffset=0，与"两页桌面的第 1 页"无法区分）。
-            mScene.setScrollStep(xStep);
-            mScene.setOffset(xOffset, yOffset, xPixels, yPixels);
+        mHasOffsets = true;
+        mXOffset = xOffset;
+        mYOffset = yOffset;
+        mXOffsetStep = xStep;
+        mXPixelOffset = xPixels;
+        mYPixelOffset = yPixels;
+        if (mScene != null && !mSceneInitPending) {
+            applyOffsets();
         }
+    }
+
+    private void applyOffsets() {
+        // xStep distinguishes a launcher that cannot scroll from its first page.
+        mScene.setScrollStep(mXOffsetStep);
+        mScene.setOffset(mXOffset, mYOffset, mXPixelOffset, mYPixelOffset);
     }
 
     @Override
@@ -296,6 +317,11 @@ public abstract class BasePluginEngine implements WallpaperEngine {
 
     @Override
     public void drawFrame(long timeMs) {
+        if (mEglRecoveryPending) {
+            if (!restoreEgl()) return;
+            mEglRecoveryPending = false;
+        }
+
         if (!mEglCreated) {
             /*
              * 只在**进入**这个状态时打一行。这里原来是每帧一行 + 补发一次 onSurfaceChanged，
@@ -330,7 +356,12 @@ public abstract class BasePluginEngine implements WallpaperEngine {
         if (!mEglCurrent) {
             mEglCurrent = EGL14.eglMakeCurrent(mDisplay, mEglSurface, mEglSurface, mEglContext);
             if (!mEglCurrent) {
-                Log.e(TAG, "eglMakeCurrent failed: 0x" + Integer.toHexString(EGL14.eglGetError()));
+                int error = EGL14.eglGetError();
+                if (error == EGL14.EGL_CONTEXT_LOST) {
+                    onEglContextLost();
+                } else {
+                    Log.e(TAG, "eglMakeCurrent failed: 0x" + Integer.toHexString(error));
+                }
                 return;
             }
             Log.d(TAG, "EGL current, scene pending init=" + mSceneInitPending);
@@ -349,6 +380,7 @@ public abstract class BasePluginEngine implements WallpaperEngine {
             }
 
             mScene.resize(mWidth, mHeight);
+            if (mHasOffsets) applyOffsets();
             mScene.start();
             mSceneStartPending = false;
             Log.d(TAG, "Scene started: " + mScene.getClass().getSimpleName());
@@ -368,7 +400,49 @@ public abstract class BasePluginEngine implements WallpaperEngine {
         GLES30.glViewport(0, 0, mWidth, mHeight);
 
         mScene.drawFrame(timeMs);
-        EGL14.eglSwapBuffers(mDisplay, mEglSurface);
+        if (EGL14.eglSwapBuffers(mDisplay, mEglSurface)) {
+            mNextEglRetryMs = 0L;
+        } else if (EGL14.eglGetError() == EGL14.EGL_CONTEXT_LOST) {
+            onEglContextLost();
+        }
+    }
+
+    private void onEglContextLost() {
+        Log.w(TAG, "EGL context lost; scheduling recovery on the render thread");
+        mEglRecoveryPending = true;
+        try {
+            // The replacement scene must allocate all of its GL objects in the new context.
+            releaseScene();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to release scene after EGL context loss", e);
+        } finally {
+            destroyEgl();
+        }
+    }
+
+    private boolean restoreEgl() {
+        if (mEglCreated && mScene != null) return true;
+        Surface surface = mCurrentSurface;
+        long now = SystemClock.uptimeMillis();
+        if (surface == null || !surface.isValid() || now < mNextEglRetryMs) return false;
+        mNextEglRetryMs = now + EGL_RETRY_DELAY_MS;
+        if (!mEglCreated) attachEgl(surface);
+        if (!mEglCreated) return false;
+        consumePendingResize();
+        prepareScene(surface, mWidth, mHeight);
+        return true;
+    }
+
+    private void releaseScene() {
+        GLESScene scene = mScene;
+        mScene = null;
+        mSceneInitPending = false;
+        if (scene == null) return;
+        try {
+            scene.stop();
+        } finally {
+            scene.release();
+        }
     }
 
     @Override
@@ -435,8 +509,10 @@ public abstract class BasePluginEngine implements WallpaperEngine {
 
     private void destroyEgl() {
         if (mDisplay != null && mDisplay != EGL14.EGL_NO_DISPLAY) {
-            EGL14.eglMakeCurrent(
-                    mDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            if (mEglContext != null && mEglContext.equals(EGL14.eglGetCurrentContext())) {
+                EGL14.eglMakeCurrent(
+                        mDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+            }
             if (mEglSurface != null && mEglSurface != EGL14.EGL_NO_SURFACE)
                 EGL14.eglDestroySurface(mDisplay, mEglSurface);
             if (mEglContext != null && mEglContext != EGL14.EGL_NO_CONTEXT)
@@ -450,6 +526,8 @@ public abstract class BasePluginEngine implements WallpaperEngine {
          */
         mEglCreated = false;
         mEglCurrent = false;
+        mEglContext = null;
+        mEglSurface = null;
         mDisplay = null;
     }
 }
