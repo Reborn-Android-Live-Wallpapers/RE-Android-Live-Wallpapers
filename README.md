@@ -26,7 +26,7 @@
 ## Installation
 
 **Download & Install**
-1. Download the APK from [GitHub Releases](../../releases) or [APKPure](https://apkpure.com/p/com.reandroid.wallpaper)
+1. Download the APK from [GitHub Releases](../../releases)
 2. Allow "Install unknown apps" permission for your browser/file manager, then install
 3. Supports Android 7.0 (API 24) and above
 

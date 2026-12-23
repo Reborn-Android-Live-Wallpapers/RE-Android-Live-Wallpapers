@@ -24,7 +24,7 @@
 ## 安装使用
 
 **下载安装**
-1. 从 [GitHub Releases](../../releases) 或 [APKPure](https://apkpure.com/p/com.reandroid.wallpaper) 下载 APK
+1. 从 [GitHub Releases](../../releases) 下载 APK
 2. 允许浏览器或文件管理器安装未知应用后安装
 3. 支持 Android 7.0（API 24）及以上系统
 
