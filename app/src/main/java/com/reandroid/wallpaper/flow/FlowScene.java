@@ -7,14 +7,11 @@ import java.util.Random;
  *
  * <p>参考实现的设计画布是 480×800 竖屏 / 800×480 横屏，光带平面放在一个
  * {@code fieldOfView=0.15 rad} 的透视视口里。现代屏幕按宽度固定设计基准、纵向按屏幕比例
- * 伸缩：竖屏 {@code DW=480}、横屏 {@code DW=800}，{@code DH = DW * H / W}，
- * {@code kY = DH / (横屏 480，竖屏 800)}。平面与相机的纵向坐标/高度乘 {@code kY}，
- * 水平坐标、深度、旋转与宽度保持不变。
+ * 伸缩：竖屏 {@code DW=480}、横屏 {@code DW=800}，{@code DH = DW * H / W}。
+ * 先在原版画布中旋转和平移，再缩放世界坐标的 y，保持投影后的构图比例。
  *
- * <p>3D 视口语义：设计坐标原点在视口左上角、y 向下（与 2D TML 一致），z=0 处 1 设计单位
- * 对应 1 设计像素；相机放在 z=+d0，其中 {@code d0 = (DH/2) / tan(fov/2)}，于是
- * {@code z=-800} 的平面只轻微缩小，画面呈长焦透视。平面以局部原点为中心，
- * 变换顺序为平移 → Rz → Rx（参考实现没有缩放）。
+ * <p>3D 视口语义：设计坐标原点在视口左下角、y 向上，z=0 处 1 设计单位对应 1 设计像素。
+ * 相机位于 (DW/2, DH/2, d0) 看向 -z；平面以自身中心为局部原点旋转。
  *
  * <p>本类不碰 GL 与 Android API，每帧 {@link #update(long)} 不分配对象。
  */
@@ -102,7 +99,7 @@ public final class FlowScene {
 
     private static final int TEX_THIN2 = 7;
 
-    /** 一个光带平面的静态定义。坐标都是参考实现的设计单位（纵向在 resize 时乘 kY）。 */
+    /** 一个光带平面的静态定义，使用原版设计单位。 */
     public static final class Plane {
         public final int textureIndex;
         public final float outerTx;
@@ -114,7 +111,6 @@ public final class FlowScene {
         public final float rx;
         public final float rz;
         public final float width;
-        /** 未乘 kY 的设计高度。 */
         public final float height;
 
         public final int subdivideY;
@@ -507,14 +503,14 @@ public final class FlowScene {
         for (int i = 0; i < 16; i++) {
             mProjection[i] = 0f;
         }
-        // 相机在 z=+d0：z=0 处 1 设计单位正好是 1 设计像素，z<0 的平面
-        // 以视口中心为灭点按 d0/(d0-z) 缩小。
-        float d0 = (mDesignHeight * 0.5f) / (float) Math.tan(FIELD_OF_VIEW * 0.5f);
+        // (0,0) 是视口左下角、(DW,DH) 是右上角，z=0 处 1 设计单位对应 1 设计像素；
+        // z<0 的平面以视口中心为灭点按 d0/(d0-z) 缩小。
+        float d0 = (mDesignHeight * 0.5f / mKY) / (float) Math.tan(FIELD_OF_VIEW * 0.5f);
         mProjection[0] = 2f * d0 / mDesignWidth;
-        mProjection[5] = -2f * d0 / mDesignHeight;
+        mProjection[5] = 2f * d0 / mDesignHeight;
         mProjection[11] = -1f;
         mProjection[12] = -d0;
-        mProjection[13] = d0;
+        mProjection[13] = -d0;
         mProjection[15] = d0;
     }
 
@@ -529,14 +525,14 @@ public final class FlowScene {
             float sz = (float) Math.sin(p.rz);
             float cx = (float) Math.cos(p.rx);
             float sx = (float) Math.sin(p.rx);
-            // Rz * Rx 的列主序旋转部分（y 向下时正 rz 在屏幕上看是顺时针）。
+            // Screen aspect scales the transformed y row, leaving the rotated x row intact.
             m[0] = cz;
-            m[1] = sz;
+            m[1] = sz * mKY;
             m[4] = -sz * cx;
-            m[5] = cz * cx;
+            m[5] = cz * cx * mKY;
             m[6] = sx;
             m[8] = sz * sx;
-            m[9] = -cz * sx;
+            m[9] = -cz * sx * mKY;
             m[10] = cx;
             // 主平移的 tx=offset 每帧单独加（纯平移只改第 4 列）。
             m[12] = p.outerTx + p.tx;

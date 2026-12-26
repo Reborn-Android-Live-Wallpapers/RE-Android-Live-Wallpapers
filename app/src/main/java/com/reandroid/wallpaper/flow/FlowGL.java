@@ -204,17 +204,17 @@ public class FlowGL extends GLESScene {
         FloatBuffer buffer = ByteBuffer.allocateDirect(totalFloats * 4)
                 .order(ByteOrder.nativeOrder())
                 .asFloatBuffer();
-        float kY = mScene.kY();
         for (int i = 0; i < planeCount; i++) {
             FlowScene.Plane plane = mScene.plane(i);
             float halfWidth = plane.width * 0.5f;
-            float fullHeight = plane.height * kY;
-            float halfHeight = fullHeight * 0.5f;
+            float halfHeight = plane.height * 0.5f;
+            // TAT plane3D 以平面中心为局部原点、局部 y 向上，局部 +x 对应贴图右
+            // （贴图左边缘 u=1、右边缘 u=0）。
             for (int row = 0; row <= plane.subdivideY; row++) {
                 float v = row / (float) plane.subdivideY;
-                float y = -halfHeight + fullHeight * v;
-                buffer.put(-halfWidth).put(y).put(0f).put(v);
-                buffer.put(halfWidth).put(y).put(1f).put(v);
+                float y = halfHeight * (1f - 2f * v);
+                buffer.put(-halfWidth).put(y).put(1f).put(v);
+                buffer.put(halfWidth).put(y).put(0f).put(v);
             }
         }
         buffer.position(0);

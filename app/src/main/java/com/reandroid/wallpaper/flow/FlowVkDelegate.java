@@ -445,19 +445,19 @@ final class FlowVkDelegate extends VkPassRendererDelegate {
     /** 与 FlowGL.buildRibbonGeometry 相同：每个平面一条 2 列 × (subdivideY+1) 行的三角带。 */
     private void buildRibbonGeometryLocked() {
         int planeCount = mScene.planeCount();
-        float kY = mScene.kY();
         for (int i = 0; i < planeCount; i++) {
             FlowScene.Plane plane = mScene.plane(i);
             ByteBuffer buffer = mRibbonBuffers[i];
             buffer.clear();
             float halfWidth = plane.width * 0.5f;
-            float fullHeight = plane.height * kY;
-            float halfHeight = fullHeight * 0.5f;
+            float halfHeight = plane.height * 0.5f;
+            // 与 FlowGL.buildRibbonGeometry 一致：局部原点在平面中心、y 向上、
+            // 贴图左边缘对应局部 +x（u=1）。
             for (int row = 0; row <= plane.subdivideY; row++) {
                 float v = row / (float) plane.subdivideY;
-                float y = -halfHeight + fullHeight * v;
-                buffer.putFloat(-halfWidth).putFloat(y).putFloat(0f).putFloat(v);
-                buffer.putFloat(halfWidth).putFloat(y).putFloat(1f).putFloat(v);
+                float y = halfHeight * (1f - 2f * v);
+                buffer.putFloat(-halfWidth).putFloat(y).putFloat(1f).putFloat(v);
+                buffer.putFloat(halfWidth).putFloat(y).putFloat(0f).putFloat(v);
             }
             mRibbonVertexCounts[i] = 2 * (plane.subdivideY + 1);
         }

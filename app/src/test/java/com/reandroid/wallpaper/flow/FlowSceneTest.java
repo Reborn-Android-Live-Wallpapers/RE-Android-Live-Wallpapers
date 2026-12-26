@@ -1,5 +1,6 @@
 package com.reandroid.wallpaper.flow;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -142,10 +143,8 @@ public class FlowSceneTest {
             assertEquals(plane.outerTx + plane.tx, matrix[12], 1e-3f);
             assertEquals((337f + plane.outerTy + plane.ty) * expectKy, matrix[13], 1e-2f);
             assertEquals(-800f + plane.outerTz + plane.tz, matrix[14], 1e-3f);
-            // 宽度不随宽高比变化（矩阵旋转部分保持单位长度，没有非等比缩放）
-            float axisLength = (float) Math.sqrt(
-                    matrix[0] * matrix[0] + matrix[1] * matrix[1] + matrix[2] * matrix[2]);
-            assertEquals(1f, axisLength, 1e-4f);
+            assertEquals((float) Math.cos(plane.rz), matrix[0], 1e-4f);
+            assertEquals((float) Math.sin(plane.rz) * expectKy, matrix[1], 1e-4f);
             assertTrue("高度应覆盖纵向", plane.height * expectKy > 0f);
         }
     }
@@ -194,23 +193,29 @@ public class FlowSceneTest {
     }
 
     @Test
-    public void kYOnlyScalesVerticalGeometryNotRotationOrWidth() {
+    public void modernPortraitKeepsOriginalRibbonProjection() {
         FlowScene scene = newScene();
         scene.resize(480, 800);
-        float[] base = new float[16];
-        System.arraycopy(scene.modelMatrix(0), 0, base, 0, 16);
+        FlowScene.Plane plane = scene.plane(0);
+        float[][] base = {
+            projectVertex(scene, 0, 0f, 0f), projectVertex(scene, 0, plane.width, plane.height)
+        };
 
         scene.resize(1080, 2400);
-        float[] scaled = scene.modelMatrix(0);
-        for (int i = 0; i < 11; i++) {
-            if (i == 3 || i == 7) {
-                continue;
-            }
-            assertEquals(base[i], scaled[i], 1e-5f);
-        }
-        assertEquals(base[12], scaled[12], 1e-5f);
-        assertEquals(base[13] * (1066.6667f / 800f), scaled[13], 1e-2f);
-        assertEquals(base[14], scaled[14], 1e-5f);
+        assertArrayEquals(base[0], projectVertex(scene, 0, 0f, 0f), 1e-5f);
+        assertArrayEquals(base[1], projectVertex(scene, 0, plane.width, plane.height), 1e-5f);
+    }
+
+    private static float[] projectVertex(FlowScene scene, int plane, float x, float y) {
+        float[] model = scene.modelMatrix(plane);
+        float worldX = model[0] * x + model[4] * y + model[12];
+        float worldY = model[1] * x + model[5] * y + model[13];
+        float worldZ = model[2] * x + model[6] * y + model[14];
+        float[] p = scene.projection();
+        float w = clipW(p, worldX, worldY, worldZ);
+        return new float[] {
+            clipX(p, worldX, worldY, worldZ) / w, clipY(p, worldX, worldY, worldZ) / w
+        };
     }
 
     @Test
@@ -219,7 +224,7 @@ public class FlowSceneTest {
         scene.resize(480, 800);
         scene.setOffset(0f);
 
-        // 竖屏 P2：外层 (20,-180,50) + 平面 (525,40,0) → 中心 (545,197,-750)
+        // 竖屏 P2：外层 (20,-180,50) + 平面 (525,40,0) → 原点 (545,197,-750)
         float[] p2 = scene.modelMatrix(1);
         assertEquals(545f, p2[12], 1e-3f);
         assertEquals(197f, p2[13], 1e-3f);
@@ -269,11 +274,11 @@ public class FlowSceneTest {
         scene.resize(480, 800);
         float[] p = scene.projection();
 
-        // (0,0,0) → NDC (-1, 1)，(480,800,0) → (1, -1)
+        // (0,0,0) 是视口左下角 → NDC (-1, -1)，(480,800,0) 是右上角 → (1, 1)
         assertEquals(-1f, clipX(p, 0f, 0f, 0f) / clipW(p, 0f, 0f, 0f), 1e-5f);
-        assertEquals(1f, clipY(p, 0f, 0f, 0f) / clipW(p, 0f, 0f, 0f), 1e-5f);
+        assertEquals(-1f, clipY(p, 0f, 0f, 0f) / clipW(p, 0f, 0f, 0f), 1e-5f);
         assertEquals(1f, clipX(p, 480f, 800f, 0f) / clipW(p, 480f, 800f, 0f), 1e-5f);
-        assertEquals(-1f, clipY(p, 480f, 800f, 0f) / clipW(p, 480f, 800f, 0f), 1e-5f);
+        assertEquals(1f, clipY(p, 480f, 800f, 0f) / clipW(p, 480f, 800f, 0f), 1e-5f);
 
         // 屏幕中心在任意深度都映射到 NDC 中心
         assertEquals(0f, clipX(p, 240f, 400f, -800f) / clipW(p, 240f, 400f, -800f), 1e-5f);
