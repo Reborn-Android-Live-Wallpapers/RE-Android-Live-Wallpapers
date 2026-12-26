@@ -50,5 +50,8 @@
   "musicvis_beat_sensitivity_label_150": "1.5×",
   "musicvis_beat_sensitivity_label_200": "2×",
   "musicvis_beat_tween_ms": "संक्रमण समय",
-  "musicvis_beat_tween_ms_summary": "केवल बीट रोटेशन मोड में: कोण को नई स्थिति तक पहुँचने में लगने वाला समय, मिलीसेकंड में (0 = तुरंत)।"
+  "musicvis_beat_tween_ms_summary": "केवल बीट रोटेशन मोड में: कोण को नई स्थिति तक पहुँचने में लगने वाला समय, मिलीसेकंड में (0 = तुरंत)।",
+  "pref_vis3_group_style": "शैली",
+  "vis3_kaleidoscope": "कैलिडोस्कोप मोड",
+  "vis3_kaleidoscope_summary": "स्पेक्ट्रम को नीले-सफ़ेद ज्यामितीय कैलिडोस्कोप में प्रतिबिंबित करता है"
 }

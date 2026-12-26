@@ -51,5 +51,8 @@
   "musicvis_beat_sensitivity_label_200": "2×",
   "musicvis_beat_tween_ms": "变换时间",
   "musicvis_beat_tween_ms_summary": "仅用于节拍旋转模式：角度转到新位置所需的毫秒数（0 为立即切换）。",
-  "desc": "显示当前所播放任意曲目的频谱。"
+  "desc": "显示当前所播放任意曲目的频谱。",
+  "pref_vis3_group_style": "样式",
+  "vis3_kaleidoscope": "万花筒模式",
+  "vis3_kaleidoscope_summary": "将频谱镜像成蓝白几何万花筒"
 }

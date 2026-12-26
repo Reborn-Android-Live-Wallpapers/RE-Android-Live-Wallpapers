@@ -39,6 +39,18 @@ public final class WaveScene extends AudioVisBase {
     private static final int DEFAULT_BAR_HEIGHT = 100;
     private volatile float mSpectrumBarScale = 1f;
 
+    private static final String PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
+    /** 万花筒画法：频谱带按 ±45° 旋转，并各自做一次左右镜像后叠加。 */
+    static final int KALEIDO_COPIES = 8;
+
+    private static final float[] KALEIDO_ANGLES = {0f, 45f, 90f, 135f};
+
+    /** 仅 FFT（vis3）生效的万花筒样式开关。 */
+    boolean mKaleidoscope;
+
+    final float[][] mKaleidoMvps = new float[KALEIDO_COPIES][16];
+    private final float[] mKaleidoScratch = new float[16];
+
     final Mode mMode;
 
     // Wave data — GL renderer reads these arrays after update
@@ -197,6 +209,9 @@ public final class WaveScene extends AudioVisBase {
         mSlowFall = p.getBoolean("musicvis_slow_fall", false);
         if (mMode == Mode.FFT) {
             setSpectrumBarHeight(safeGetInt(p, PREF_SPECTRUM_BAR_HEIGHT, DEFAULT_BAR_HEIGHT));
+            mKaleidoscope = p.getBoolean(PREF_KALEIDOSCOPE, false);
+        } else {
+            mKaleidoscope = false;
         }
     }
 
@@ -817,5 +832,34 @@ public final class WaveScene extends AudioVisBase {
         Mat4.scaleM(mModel, scale, scale, scale);
 
         Mat4.multiplyMM(mMvp, mProj, mModel);
+
+        if (mKaleidoscope && mMode == Mode.FFT) {
+            buildKaleidoMvps();
+        }
+    }
+
+    /**
+     * 万花筒模式的 4 份矩阵：±45° 旋转 × 是否左右镜像。
+     *
+     * <p>频谱数据本身关于水平轴对称（每根柱子同时画 +v 与 -v），因此再加左右镜像
+     * 就得到上下左右四向对称；长度按屏幕对角线铺满。
+     */
+    private void buildKaleidoMvps() {
+        float aspect = (float) Math.max(mWidth, mHeight) / (float) Math.min(mWidth, mHeight);
+        float diagonal = 2f * (float) Math.sqrt(1f + aspect * aspect);
+        float geoScale = diagonal * 1.12f / LINE_COUNT;
+        int index = 0;
+        for (int a = 0; a < KALEIDO_ANGLES.length; a++) {
+            for (int mirror = 0; mirror < 2; mirror++) {
+                float[] model = mKaleidoScratch;
+                Mat4.setIdentityM(model);
+                Mat4.rotateM(model, KALEIDO_ANGLES[a], 0f, 0f, 1f);
+                if (mirror != 0) {
+                    Mat4.scaleM(model, -1f, 1f, 1f);
+                }
+                Mat4.scaleM(model, geoScale, geoScale, 1f);
+                Mat4.multiplyMM(mKaleidoMvps[index++], mProj, model);
+            }
+        }
     }
 }

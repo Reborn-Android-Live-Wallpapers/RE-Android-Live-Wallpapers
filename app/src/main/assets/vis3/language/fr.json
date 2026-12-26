@@ -50,5 +50,8 @@
   "musicvis_beat_sensitivity_label_150": "1.5×",
   "musicvis_beat_sensitivity_label_200": "2×",
   "musicvis_beat_tween_ms": "Durée de transition",
-  "musicvis_beat_tween_ms_summary": "Utilisé uniquement en mode rotation au rythme : durée en millisecondes pour atteindre la nouvelle position (0 = instantané)."
+  "musicvis_beat_tween_ms_summary": "Utilisé uniquement en mode rotation au rythme : durée en millisecondes pour atteindre la nouvelle position (0 = instantané).",
+  "pref_vis3_group_style": "Style",
+  "vis3_kaleidoscope": "Mode kaléidoscope",
+  "vis3_kaleidoscope_summary": "Reflète le spectre en un kaléidoscope géométrique bleu et blanc"
 }

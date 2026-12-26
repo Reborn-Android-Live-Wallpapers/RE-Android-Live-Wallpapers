@@ -50,5 +50,8 @@
   "musicvis_beat_sensitivity_label_150": "1.5×",
   "musicvis_beat_sensitivity_label_200": "2×",
   "musicvis_beat_tween_ms": "Tempo de transição",
-  "musicvis_beat_tween_ms_summary": "Usado apenas no modo de rotação por batida: tempo em milissegundos para o ângulo atingir a nova posição (0 = instantâneo)."
+  "musicvis_beat_tween_ms_summary": "Usado apenas no modo de rotação por batida: tempo em milissegundos para o ângulo atingir a nova posição (0 = instantâneo).",
+  "pref_vis3_group_style": "Estilo",
+  "vis3_kaleidoscope": "Modo caleidoscópio",
+  "vis3_kaleidoscope_summary": "Espelha o espectro em um caleidoscópio geométrico azul e branco"
 }

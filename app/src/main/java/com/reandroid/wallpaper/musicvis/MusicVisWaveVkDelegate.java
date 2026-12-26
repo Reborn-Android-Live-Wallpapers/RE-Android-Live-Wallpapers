@@ -59,6 +59,15 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
+    /** 万花筒着色器：mvp + vec4(uParams)，其中 uParams.x = 层亮度。 */
+    private static final int KALEIDO_PUSH_FLOATS = 20;
+
+    private static final int KALEIDO_PUSH_BYTES = KALEIDO_PUSH_FLOATS * 4;
+
+    private static final float KALEIDO_INTENSITY = 0.34f;
+
+    private static final String KALEIDO_SHADER_PREFIX = "shaders/vis3_kaleido_vk";
+
     /**
      * GL 裁剪空间 → Vulkan：y 取反，z 从 [-w, w] 映射到 [0, w]。
      *
@@ -83,9 +92,15 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
     private VkPass mColorStrip;
     private VkPass mColorLine;
 
+    /** vis3 万花筒模式：每层一份 pass，共享频谱缓冲和线条纹理，逐层推送不同的 MVP。 */
+    private VkPass[] mKaleidoStrip;
+
+    private VkPass[] mKaleidoLine;
+
     private ByteBuffer mPlainVertices;
     private ByteBuffer mColorVertices;
     private final float[] mPush = new float[PUSH_FLOATS];
+    private final float[] mKaleidoPush = new float[KALEIDO_PUSH_FLOATS];
 
     private boolean mTexturesUploaded;
     private boolean mRendererBuilt;
@@ -292,6 +307,37 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
                 VkPass.TOPOLOGY_LINE_LIST,
                 GREY_TEXTURE);
 
+        if (mMode == WaveScene.Mode.FFT) {
+            String kVert = KALEIDO_SHADER_PREFIX + ".vert.spv";
+            String kFrag = KALEIDO_SHADER_PREFIX + ".frag.spv";
+            mKaleidoStrip = new VkPass[WaveScene.KALEIDO_COPIES];
+            mKaleidoLine = new VkPass[WaveScene.KALEIDO_COPIES];
+            for (int i = 0; i < WaveScene.KALEIDO_COPIES; i++) {
+                mKaleidoStrip[i] = addPass(
+                        scene,
+                        kVert,
+                        kFrag,
+                        new int[] {2, 2},
+                        PLAIN_STRIDE_BYTES,
+                        PLAIN_BUFFER,
+                        VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                        VkPass.BLEND_ADDITIVE,
+                        KALEIDO_PUSH_BYTES,
+                        LINE_TEXTURE);
+                mKaleidoLine[i] = addPass(
+                        scene,
+                        kVert,
+                        kFrag,
+                        new int[] {2, 2},
+                        PLAIN_STRIDE_BYTES,
+                        PLAIN_BUFFER,
+                        VkPass.TOPOLOGY_LINE_LIST,
+                        VkPass.BLEND_ADDITIVE,
+                        KALEIDO_PUSH_BYTES,
+                        LINE_TEXTURE);
+            }
+        }
+
         mPlainVertices = ByteBuffer.allocateDirect(VERTEX_COUNT * PLAIN_STRIDE_BYTES)
                 .order(ByteOrder.nativeOrder());
         mColorVertices = ByteBuffer.allocateDirect(VERTEX_COUNT * COLOR_STRIDE_BYTES)
@@ -312,10 +358,33 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
             int topology,
             String textureName) {
         // GLES 版没有开混合（默认的 ONE / ZERO 等价于直接覆盖），这里用 BLEND_NONE。
-        VkPass pass = scene.add(
-                        new VkPass(vs, fs, attribSizes, strideBytes, topology, VkPass.BLEND_NONE))
+        return addPass(
+                scene,
+                vs,
+                fs,
+                attribSizes,
+                strideBytes,
+                bufferName,
+                topology,
+                VkPass.BLEND_NONE,
+                PUSH_BYTES,
+                textureName);
+    }
+
+    private VkPass addPass(
+            VkPassScene scene,
+            String vs,
+            String fs,
+            int[] attribSizes,
+            int strideBytes,
+            String bufferName,
+            int topology,
+            int blendMode,
+            int pushBytes,
+            String textureName) {
+        VkPass pass = scene.add(new VkPass(vs, fs, attribSizes, strideBytes, topology, blendMode))
                 .buffer(bufferName, 0)
-                .pushConstants(PUSH_BYTES);
+                .pushConstants(pushBytes);
         pass.texture(0, textureName);
         return pass;
     }
@@ -352,6 +421,21 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
             frame.setVertexCount(mPlainLine, 0);
             frame.setVertexCount(mColorStrip, 0);
             frame.setVertexCount(mColorLine, 0);
+            zeroKaleidoPasses(frame);
+
+            if (s.mKaleidoscope && s.mMode == WaveScene.Mode.FFT && mKaleidoStrip != null) {
+                buildVertices(s, false);
+                mPlainVertices.position(0);
+                frame.upload(PLAIN_BUFFER, mPlainVertices, VERTEX_COUNT * PLAIN_STRIDE_BYTES);
+                VkPass[] layers = strip ? mKaleidoStrip : mKaleidoLine;
+                for (int i = 0; i < WaveScene.KALEIDO_COPIES; i++) {
+                    Mat4.multiplyMM(mKaleidoPush, CLIP_CORRECTION, s.mKaleidoMvps[i]);
+                    mKaleidoPush[16] = KALEIDO_INTENSITY;
+                    frame.pushConstants(layers[i], mKaleidoPush);
+                    frame.setVertexCount(layers[i], VERTEX_COUNT);
+                }
+                return;
+            }
 
             VkPass active;
             ByteBuffer buffer;
@@ -397,6 +481,16 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
         if (mPlainLine != null) frame.setVertexCount(mPlainLine, 0);
         if (mColorStrip != null) frame.setVertexCount(mColorStrip, 0);
         if (mColorLine != null) frame.setVertexCount(mColorLine, 0);
+        zeroKaleidoPasses(frame);
+    }
+
+    private void zeroKaleidoPasses(VkPassFrame frame) {
+        if (mKaleidoStrip != null) {
+            for (VkPass pass : mKaleidoStrip) frame.setVertexCount(pass, 0);
+        }
+        if (mKaleidoLine != null) {
+            for (VkPass pass : mKaleidoLine) frame.setVertexCount(pass, 0);
+        }
     }
 
     private void buildVertices(WaveScene s, boolean recolor) {

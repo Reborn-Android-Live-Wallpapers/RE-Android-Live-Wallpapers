@@ -46,6 +46,15 @@ public class MusicVisWaveGL extends GLESScene {
     private FloatBuffer mAdjustBuffer;
     private final String mLineTextureAssetPath;
 
+    // Kaleidoscope style (vis3)
+    private int mKaleidoProgram,
+            mKaleidoPosLoc,
+            mKaleidoTexLoc,
+            mKaleidoMvpLoc,
+            mKaleidoSamplerLoc,
+            mKaleidoIntensityLoc;
+    private static final float KALEIDO_INTENSITY = 0.34f;
+
     private final int mRetroStyle;
     private GlowRenderer mGlow;
     private boolean mRetro;
@@ -154,7 +163,9 @@ public class MusicVisWaveGL extends GLESScene {
         GLES30.glClearColor(s.mBgColor[0], s.mBgColor[1], s.mBgColor[2], 1.0f);
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
 
-        if (s.mRecolorEnabled && mColorProgram != 0) {
+        if (s.mKaleidoscope && s.mMode == WaveScene.Mode.FFT && mKaleidoProgram != 0) {
+            drawKaleidoscope(s);
+        } else if (s.mRecolorEnabled && mColorProgram != 0) {
             GLES30.glUseProgram(mColorProgram);
             GLES30.glUniformMatrix4fv(mColorMvpLoc, 1, false, s.mMvp, 0);
             GLES30.glUniform1i(mColorSamplerLoc, 0);
@@ -187,6 +198,28 @@ public class MusicVisWaveGL extends GLESScene {
             GLES30.glDisableVertexAttribArray(mPosLoc);
             GLES30.glDisableVertexAttribArray(mTexLoc);
         }
+    }
+
+    private void drawKaleidoscope(WaveScene s) {
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+        GLES30.glUseProgram(mKaleidoProgram);
+        GLES30.glUniform1i(mKaleidoSamplerLoc, 0);
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mTextureId);
+        GLES30.glEnableVertexAttribArray(mKaleidoPosLoc);
+        GLES30.glEnableVertexAttribArray(mKaleidoTexLoc);
+        GLES30.glVertexAttribPointer(mKaleidoPosLoc, 2, GLES30.GL_FLOAT, false, 0, mPosBuffer);
+        GLES30.glVertexAttribPointer(mKaleidoTexLoc, 2, GLES30.GL_FLOAT, false, 0, mTexBuffer);
+        GLES30.glUniform1f(mKaleidoIntensityLoc, KALEIDO_INTENSITY);
+        int dm = s.mUseTriangleStrip ? GLES30.GL_TRIANGLE_STRIP : GLES30.GL_LINES;
+        for (int i = 0; i < WaveScene.KALEIDO_COPIES; i++) {
+            GLES30.glUniformMatrix4fv(mKaleidoMvpLoc, 1, false, s.mKaleidoMvps[i], 0);
+            GLES30.glDrawArrays(dm, 0, WaveScene.LINE_COUNT * 2);
+        }
+        GLES30.glDisableVertexAttribArray(mKaleidoPosLoc);
+        GLES30.glDisableVertexAttribArray(mKaleidoTexLoc);
+        GLES30.glDisable(GLES30.GL_BLEND);
     }
 
     @Override
@@ -238,6 +271,17 @@ public class MusicVisWaveGL extends GLESScene {
         }
         mGreyTextureId = GLTextureUtils.loadTextureFromAsset(
                 mContext, "musicvis/drawable/musicvis_grey.png");
+
+        String kvs = AssetLoader.readText(mContext, "musicvis/shaders/GLES/vis3_kaleido_vs.glsl");
+        String kfs = AssetLoader.readText(mContext, "musicvis/shaders/GLES/vis3_kaleido_fs.glsl");
+        mKaleidoProgram = createProgram(kvs, kfs);
+        if (mKaleidoProgram != 0) {
+            mKaleidoPosLoc = GLES30.glGetAttribLocation(mKaleidoProgram, "aPosition");
+            mKaleidoTexLoc = GLES30.glGetAttribLocation(mKaleidoProgram, "aTexCoord");
+            mKaleidoMvpLoc = GLES30.glGetUniformLocation(mKaleidoProgram, "uMVP");
+            mKaleidoSamplerLoc = GLES30.glGetUniformLocation(mKaleidoProgram, "uTex");
+            mKaleidoIntensityLoc = GLES30.glGetUniformLocation(mKaleidoProgram, "uIntensity");
+        }
 
         int posSize = WaveScene.LINE_COUNT * 2 * 2 * 4;
         int texSize = WaveScene.LINE_COUNT * 2 * 2 * 4;

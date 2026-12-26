@@ -52,6 +52,46 @@ public class WaveSceneMathTest {
         assertEquals(1000f, scene.mPositions[1], 0.001f);
     }
 
+    @Test
+    public void kaleidoscopeCopiesAreMirroredAroundCenter() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        scene.mKaleidoscope = true;
+        scene.updateMvp();
+        assertEquals(WaveScene.KALEIDO_COPIES, scene.mKaleidoMvps.length);
+
+        // 模型空间是等比例像素空间；投影后的 NDC y 乘 1/aspect 就是物理方向。
+        float aspect = 960f / 480f;
+        float[][] points = new float[WaveScene.KALEIDO_COPIES * 2][2];
+        int n = 0;
+        for (int i = 0; i < scene.mKaleidoMvps.length; i++) {
+            float[] m = scene.mKaleidoMvps[i];
+            for (float y : new float[] {40f, -40f}) {
+                float sx = m[0] * 100f + m[4] * y + m[12];
+                float sy = (m[1] * 100f + m[5] * y + m[13]) * aspect;
+                points[n][0] = sx;
+                points[n][1] = sy;
+                n++;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            float sx = points[i][0];
+            float sy = points[i][1];
+            for (int fx = -1; fx <= 1; fx += 2) {
+                for (int fy = -1; fy <= 1; fy += 2) {
+                    boolean found = false;
+                    for (int j = 0; j < n; j++) {
+                        if (Math.abs(points[j][0] - fx * sx) < 1e-3f
+                                && Math.abs(points[j][1] - fy * sy) < 1e-3f) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    assertTrue("点 " + i + " 的四象限镜像应存在", found);
+                }
+            }
+        }
+    }
+
     // ---- Idle wave generation ----
 
     @Test

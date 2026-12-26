@@ -1,5 +1,8 @@
 package com.reandroid.wallpaper.musicvis;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
 import com.reandroid.utils.GlslangValidator;
 
 import org.junit.Assume;
@@ -12,9 +15,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 /**
  * musicvis 全部 GLSL 的离线编译闸门 —— 与 {@code GrassShaderCompileTest} 同一套做法，
@@ -38,34 +38,34 @@ public class MusicVisShaderCompileTest {
      * {@code AssetLoader.readText} 返回 null、程序编译失败、那个可视化静默失效。
      */
     private static final String[] REQUIRED = {
-            "musicvis_line_fs.glsl", "musicvis_line_vs.glsl",
-            "musicvis_many_line_fs.glsl", "musicvis_many_line_vs.glsl",
-            "musicvis_many_quad_fs.glsl", "musicvis_many_quad_vs.glsl",
-            "musicvis_vu_fs.glsl", "musicvis_vu_vs.glsl",
-            "musicvis_wave_color_fs.glsl", "musicvis_wave_color_vs.glsl",
-            "musicvis_wave_fs.glsl", "musicvis_wave_vs.glsl",
+        "musicvis_line_fs.glsl", "musicvis_line_vs.glsl",
+        "musicvis_many_line_fs.glsl", "musicvis_many_line_vs.glsl",
+        "musicvis_many_quad_fs.glsl", "musicvis_many_quad_vs.glsl",
+        "musicvis_vu_fs.glsl", "musicvis_vu_vs.glsl",
+        "musicvis_wave_color_fs.glsl", "musicvis_wave_color_vs.glsl",
+        "musicvis_wave_fs.glsl", "musicvis_wave_vs.glsl",
+        "vis3_kaleido_fs.glsl", "vis3_kaleido_vs.glsl",
     };
 
     /** vs → 它要配的 fs（按代码里 {@code AssetLoader.readText} 的取法一一对应）。 */
     private static final String[][] LINK_PAIRS = {
-            { "musicvis_line_vs.glsl", "musicvis_line_fs.glsl" },
-            { "musicvis_many_line_vs.glsl", "musicvis_many_line_fs.glsl" },
-            { "musicvis_many_quad_vs.glsl", "musicvis_many_quad_fs.glsl" },
-            { "musicvis_vu_vs.glsl", "musicvis_vu_fs.glsl" },
-            { "musicvis_wave_vs.glsl", "musicvis_wave_fs.glsl" },
-            { "musicvis_wave_color_vs.glsl", "musicvis_wave_color_fs.glsl" },
+        {"musicvis_line_vs.glsl", "musicvis_line_fs.glsl"},
+        {"musicvis_many_line_vs.glsl", "musicvis_many_line_fs.glsl"},
+        {"musicvis_many_quad_vs.glsl", "musicvis_many_quad_fs.glsl"},
+        {"musicvis_vu_vs.glsl", "musicvis_vu_fs.glsl"},
+        {"musicvis_wave_vs.glsl", "musicvis_wave_fs.glsl"},
+        {"musicvis_wave_color_vs.glsl", "musicvis_wave_color_fs.glsl"},
+        {"vis3_kaleido_vs.glsl", "vis3_kaleido_fs.glsl"},
     };
 
     @Test
     public void everyShaderCompiles() throws Exception {
         File validator = GlslangValidator.find();
-        Assume.assumeTrue("未找到 glslangValidator，跳过（注意：跳过 = 本闸门什么都没验）",
-                validator != null);
+        Assume.assumeTrue("未找到 glslangValidator，跳过（注意：跳过 = 本闸门什么都没验）", validator != null);
         System.out.println("glslangValidator = " + validator.getAbsolutePath());
 
         File[] files = SHADER_DIR.listFiles((d, n) -> n.endsWith(".glsl"));
-        assertTrue("着色器目录为空：" + SHADER_DIR.getAbsolutePath(),
-                files != null && files.length > 0);
+        assertTrue("着色器目录为空：" + SHADER_DIR.getAbsolutePath(), files != null && files.length > 0);
 
         List<String> failures = new ArrayList<>();
         for (File f : files) {
@@ -80,8 +80,7 @@ public class MusicVisShaderCompileTest {
     @Test
     public void everyRequiredShaderIsPresent() {
         File[] files = SHADER_DIR.listFiles((d, n) -> n.endsWith(".glsl"));
-        assertTrue("着色器目录为空：" + SHADER_DIR.getAbsolutePath(),
-                files != null && files.length > 0);
+        assertTrue("着色器目录为空：" + SHADER_DIR.getAbsolutePath(), files != null && files.length > 0);
 
         Set<String> present = new HashSet<>();
         for (File f : files) present.add(f.getName());
@@ -96,16 +95,15 @@ public class MusicVisShaderCompileTest {
     @Test
     public void everyShaderPairLinks() throws Exception {
         File validator = GlslangValidator.find();
-        Assume.assumeTrue("未找到 glslangValidator，跳过（跳过 = 本闸门什么都没验）",
-                validator != null);
+        Assume.assumeTrue("未找到 glslangValidator，跳过（跳过 = 本闸门什么都没验）", validator != null);
 
         List<String> failures = new ArrayList<>();
         for (String[] pair : LINK_PAIRS) {
             File fsFile = new File(SHADER_DIR, pair[1]);
             assertTrue(pair[1] + " 不存在（" + pair[0] + " 没有配对的片段着色器）", fsFile.isFile());
 
-            String error = GlslangValidator.linkError(validator,
-                    new File(SHADER_DIR, pair[0]), fsFile);
+            String error =
+                    GlslangValidator.linkError(validator, new File(SHADER_DIR, pair[0]), fsFile);
             if (error != null) {
                 failures.add(error);
             }

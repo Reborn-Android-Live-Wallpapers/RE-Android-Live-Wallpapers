@@ -1,5 +1,12 @@
 {
   "prefs": [
+        {
+          "type": "switch",
+          "key": "vis3_kaleidoscope",
+          "title": "vis3_kaleidoscope",
+          "summary": "vis3_kaleidoscope_summary",
+          "default": "false"
+        },
     {
       "type": "group",
       "key": "vis3_audio",
