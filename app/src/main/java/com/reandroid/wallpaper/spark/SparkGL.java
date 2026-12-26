@@ -178,14 +178,14 @@ public class SparkGL extends GLESScene {
         FloatBuffer buffer = ByteBuffer.allocateDirect(PLANE_VERTEX_COUNT * FLOATS_PER_VERTEX * 4)
                 .order(ByteOrder.nativeOrder())
                 .asFloatBuffer();
-        float halfWidth = SparkScene.PLANE_WIDTH * 0.5f;
-        float halfHeight = SparkScene.PLANE_HEIGHT * 0.5f;
+        float width = SparkScene.PLANE_WIDTH;
         float stepY = SparkScene.PLANE_HEIGHT / SparkScene.SUBDIVIDE_Y;
+        // TAT plane3D 的局部原点在左上角，rz 绕这个原点旋转。
         for (int row = 0; row < PLANE_ROWS; row++) {
-            float y = -halfHeight + row * stepY;
+            float y = row * stepY;
             float v = row / (float) SparkScene.SUBDIVIDE_Y;
-            buffer.put(-halfWidth).put(y).put(0f).put(v);
-            buffer.put(halfWidth).put(y).put(1f).put(v);
+            buffer.put(0f).put(y).put(0f).put(v);
+            buffer.put(width).put(y).put(1f).put(v);
         }
         buffer.position(0);
         return buffer;

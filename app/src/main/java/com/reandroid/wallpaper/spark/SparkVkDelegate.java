@@ -311,27 +311,26 @@ public final class SparkVkDelegate extends VkPassRendererDelegate {
     }
 
     /**
-     * 与 SparkGL.buildPlaneMesh 相同的 31 行竖条网格（局部 [-25, 25] × [-400, 400]）。
+     * 与 SparkGL.buildPlaneMesh 相同的 31 行竖条网格（局部 [0, 50] × [0, 800]，左上角为原点）。
      *
      * GLES 用 GL_TRIANGLE_STRIP 按 L0, R0, L1, R1 ... 顺序画；这里按同样的顶点顺序
      * 展开成三角形列表：每段生成 (L0, R0, L1) 与 (R0, L1, R1) 两个三角形。
      */
     private static void writePlaneMesh(ByteBuffer buffer) {
         buffer.clear();
-        float halfWidth = SparkScene.PLANE_WIDTH * 0.5f;
-        float halfHeight = SparkScene.PLANE_HEIGHT * 0.5f;
+        float width = SparkScene.PLANE_WIDTH;
         float stepY = SparkScene.PLANE_HEIGHT / SparkScene.SUBDIVIDE_Y;
         for (int row = 0; row < SparkScene.SUBDIVIDE_Y; row++) {
-            float y0 = -halfHeight + row * stepY;
-            float y1 = -halfHeight + (row + 1) * stepY;
+            float y0 = row * stepY;
+            float y1 = (row + 1) * stepY;
             float v0 = row / (float) SparkScene.SUBDIVIDE_Y;
             float v1 = (row + 1) / (float) SparkScene.SUBDIVIDE_Y;
-            putVertex(buffer, -halfWidth, y0, 0f, v0);
-            putVertex(buffer, halfWidth, y0, 1f, v0);
-            putVertex(buffer, -halfWidth, y1, 0f, v1);
-            putVertex(buffer, halfWidth, y0, 1f, v0);
-            putVertex(buffer, -halfWidth, y1, 0f, v1);
-            putVertex(buffer, halfWidth, y1, 1f, v1);
+            putVertex(buffer, 0f, y0, 0f, v0);
+            putVertex(buffer, width, y0, 1f, v0);
+            putVertex(buffer, 0f, y1, 0f, v1);
+            putVertex(buffer, width, y0, 1f, v0);
+            putVertex(buffer, 0f, y1, 0f, v1);
+            putVertex(buffer, width, y1, 1f, v1);
         }
         buffer.position(0);
     }

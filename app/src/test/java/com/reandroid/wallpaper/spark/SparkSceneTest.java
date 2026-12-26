@@ -1,5 +1,6 @@
 package com.reandroid.wallpaper.spark;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -296,17 +297,7 @@ public class SparkSceneTest {
         float kY = modern.kY();
         assertEquals(4f / 3f, kY, 1e-4f);
 
-        // 同一平面顶点在设计坐标里的纵向位置按 kY 放大。
-        for (int plane = 0; plane < SparkScene.PLANE_COUNT; plane++) {
-            float baseTop = designY(base, plane, 0f, -400f);
-            float baseBottom = designY(base, plane, 0f, 400f);
-            float modernTop = designY(modern, plane, 0f, -400f);
-            float modernBottom = designY(modern, plane, 0f, 400f);
-            assertEquals(plane + " top", baseTop * kY, modernTop, 0.05f);
-            assertEquals(plane + " bottom", baseBottom * kY, modernBottom, 0.05f);
-            assertTrue(plane + " height", Math.abs(baseBottom - baseTop) > 1f);
-            assertTrue(plane + " height", Math.abs(modernBottom - modernTop) > 1f);
-        }
+        assertSameProjectedPlanes(base, modern);
     }
 
     @Test
@@ -319,13 +310,18 @@ public class SparkSceneTest {
         assertEquals(0.75f, kY, 1e-4f);
         assertEquals(360f, modern.designHeight(), 1e-2f);
 
+        assertSameProjectedPlanes(base, modern);
+    }
+
+    private static void assertSameProjectedPlanes(SparkScene base, SparkScene modern) {
         for (int plane = 0; plane < SparkScene.PLANE_COUNT; plane++) {
-            float baseTop = designY(base, plane, 0f, -400f);
-            float baseBottom = designY(base, plane, 0f, 400f);
-            float modernTop = designY(modern, plane, 0f, -400f);
-            float modernBottom = designY(modern, plane, 0f, 400f);
-            assertEquals(plane + " top", baseTop * kY, modernTop, 0.05f);
-            assertEquals(plane + " bottom", baseBottom * kY, modernBottom, 0.05f);
+            float[] baseMvp = base.planeMvp(plane);
+            float[] modernMvp = modern.planeMvp(plane);
+            assertArrayEquals(project(baseMvp, 0f, 0f, 0f), project(modernMvp, 0f, 0f, 0f), 1e-5f);
+            assertArrayEquals(
+                    project(baseMvp, SparkScene.PLANE_WIDTH, SparkScene.PLANE_HEIGHT, 0f),
+                    project(modernMvp, SparkScene.PLANE_WIDTH, SparkScene.PLANE_HEIGHT, 0f),
+                    1e-5f);
         }
     }
 
@@ -334,16 +330,15 @@ public class SparkSceneTest {
         SparkScene scene = new SparkScene();
         scene.resize(480, 800);
         // p3 (index 2) sy=1 ty=0，p2 (index 1) sy=-1 ty=650。
-        float p3Center = designY(scene, 2, 0f, 0f);
-        float p2Center = designY(scene, 1, 0f, 0f);
-        assertTrue("flipped plane lower", p2Center > p3Center + 200f);
-        // sy=-1 交换纹理上下：局部 y=-400（v=0）在屏幕下方。
-        float flippedTop = designY(scene, 1, 0f, -400f);
-        float flippedBottom = designY(scene, 1, 0f, 400f);
+        float p3Origin = designY(scene, 2, 0f, 0f);
+        float p2Origin = designY(scene, 1, 0f, 0f);
+        assertTrue("flipped plane starts lower", p2Origin > p3Origin + 200f);
+        float flippedTop = designY(scene, 1, 0f, 0f);
+        float flippedBottom = designY(scene, 1, 0f, SparkScene.PLANE_HEIGHT);
         assertTrue(flippedTop > flippedBottom);
 
-        float normalTop = designY(scene, 2, 0f, -400f);
-        float normalBottom = designY(scene, 2, 0f, 400f);
+        float normalTop = designY(scene, 2, 0f, 0f);
+        float normalBottom = designY(scene, 2, 0f, SparkScene.PLANE_HEIGHT);
         assertTrue(normalTop < normalBottom);
     }
 
@@ -401,7 +396,7 @@ public class SparkSceneTest {
                 (rotatedCorner[0] + 1f) * 0.5f * dw,
                 0.05f);
         assertEquals(
-                originY + SparkScene.EXPLOSION_SIZE * s,
+                originY + SparkScene.EXPLOSION_SIZE * s * kY,
                 (1f - rotatedCorner[1]) * 0.5f * dh,
                 0.05f);
     }

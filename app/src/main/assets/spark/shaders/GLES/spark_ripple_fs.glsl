@@ -1,6 +1,5 @@
 #version 300 es
-// 原 ripple imagefragment：采样贴图后整体乘 k_ObjectColor.g；
-// 背景三条暗曲线就是靠 g = 48/255 压暗的。
+// Apply the original light intensity once. This texture uses straight alpha.
 precision mediump float;
 
 uniform sampler2D uTex;
@@ -13,7 +12,5 @@ out vec4 fragColor;
 
 void main() {
     vec4 surfaceColorA = texture(uTex, vUV);
-    vec4 color = surfaceColorA * uObjectColor.g;
-    color.a *= vEdgeFade;
-    fragColor = color;
+    fragColor = vec4(surfaceColorA.rgb, surfaceColorA.a * uObjectColor.g * vEdgeFade);
 }

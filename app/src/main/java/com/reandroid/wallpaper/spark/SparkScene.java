@@ -5,13 +5,13 @@ package com.reandroid.wallpaper.spark;
  *
  * <p>参考实现是 480×800 竖屏（虚拟画布 960×800）/ 800×480 横屏（虚拟画布 1200×900，
  * 视口 y=-75）的设计稿；现代屏幕按宽度固定设计基准 DW=480/800、纵向按屏幕比例
- * {@code DH = DW * H / W} 推导，{@code kY = DH / baseH} 缩放所有 y 坐标、高度与相机 ty。
+ * {@code DH = DW * H / W} 推导，{@code kY = DH / baseH} 缩放变换后的 y 坐标。
  * 虚拟画布宽度仍为 960/1200。
  *
  * <p>3D 视口：世界坐标原点在视口中心、y 向下（与 2D TML 一致），z=0 处 1 设计单位对应
  * 1 设计像素；相机放在 z=+d0，{@code d0 = (VW/2) / tan(fieldOfView/2)}（水平视野固定
  * 0.18 rad）。于是 z=-420 处的平面只轻微缩小（20:9 竖屏约 0.927×），与原版构图一致。
- * 平面网格以局部原点为中心，高度 800×kY；局部变换为平移 → Rz → 缩放（sy=±1）。
+ * 平面网格从局部原点向下延伸 800 个设计单位，先做 sy 翻转，再旋转和平移。
  *
  * <p>本类不碰 GL 与 SharedPreferences，每帧不分配对象。
  */
@@ -468,11 +468,11 @@ public final class SparkScene {
             for (int j = 0; j < 16; j++) {
                 m[j] = 0f;
             }
-            // 网格局部 [-25,25] × [-400,400]，先按 (1, sy*kY) 缩放，再绕 z 旋转，
-            // 然后平移到 (tx, ty*kY, 0) 并叠加相机主变换 (-240, -310*kY, -420)。
+            // Flip and rotate the plane in its design coordinates before scaling screen y.
+            // This also keeps the 3D paths aligned with the 2D flash positions on tall displays.
             m[0] = c;
-            m[1] = s;
-            m[4] = -s * p.sy * mKY;
+            m[1] = s * mKY;
+            m[4] = -s * p.sy;
             m[5] = c * p.sy * mKY;
             m[10] = 1f;
             m[12] = p.tx + CAMERA_TX;
@@ -558,9 +558,9 @@ public final class SparkScene {
         float txDesign = mScrollOffset + EXPLOSION_CONTAINER_X + mExplosionTx;
         float tyDesign = EXPLOSION_CONTAINER_Y * mKY + mExplosionTy;
         out[0] = sx * c;
-        out[1] = sy * s;
+        out[1] = sy * s * mKY;
         out[4] = -sx * s;
-        out[5] = sy * c;
+        out[5] = sy * c * mKY;
         out[10] = 1f;
         out[12] = sx * txDesign - 1f;
         out[13] = 1f + sy * tyDesign;

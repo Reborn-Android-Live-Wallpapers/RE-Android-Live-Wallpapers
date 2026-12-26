@@ -146,7 +146,7 @@ public class SparkAssetsTest {
 
         assertTrue(rippleFs.contains("uniform sampler2D uTex;"));
         assertTrue(rippleFs.contains("texture(uTex, vUV)"));
-        assertTrue(rippleFs.contains("* uObjectColor.g"));
+        assertTrue(rippleFs.contains("vec4(surfaceColorA.rgb, surfaceColorA.a * uObjectColor.g"));
 
         assertTrue(spriteVs.contains("uniform highp mat4 uMVP;"));
         assertTrue(spriteVs.contains("in vec2 aPos;"));
