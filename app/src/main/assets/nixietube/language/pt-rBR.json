@@ -1,4 +1,7 @@
 {
+  "nixie_time_format": "Formato de hora",
+  "nixie_time_format_label_12": "12 horas",
+  "nixie_time_format_label_24": "24 horas",
   "title": "Tubo Nixie",
   "nixie_audio_enabled": "Reativo ao áudio",
   "nixie_audio_source": "Fonte de áudio",

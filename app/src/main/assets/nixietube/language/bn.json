@@ -1,4 +1,7 @@
 {
+  "nixie_time_format": "সময়ের বিন্যাস",
+  "nixie_time_format_label_12": "১২ ঘণ্টা",
+  "nixie_time_format_label_24": "২৪ ঘণ্টা",
   "title": "নিক্সি টিউব",
   "nixie_audio_enabled": "অডিও প্রতিক্রিয়াশীল",
   "nixie_audio_source": "অডিও উৎস",

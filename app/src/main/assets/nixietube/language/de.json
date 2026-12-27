@@ -1,4 +1,7 @@
 {
+  "nixie_time_format": "Uhrzeitformat",
+  "nixie_time_format_label_12": "12-Stunden-Format",
+  "nixie_time_format_label_24": "24-Stunden-Format",
   "title": "Nixie-Röhre",
   "nixie_audio_enabled": "Audio-reaktiv",
   "nixie_audio_source": "Audioquelle",

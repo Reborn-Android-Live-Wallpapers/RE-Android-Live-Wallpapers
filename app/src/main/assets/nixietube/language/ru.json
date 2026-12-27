@@ -1,4 +1,7 @@
 {
+  "nixie_time_format": "Формат времени",
+  "nixie_time_format_label_12": "12-часовой",
+  "nixie_time_format_label_24": "24-часовой",
   "title": "Никси-лампа",
   "nixie_audio_enabled": "Реакция на звук",
   "nixie_audio_source": "Источник звука",

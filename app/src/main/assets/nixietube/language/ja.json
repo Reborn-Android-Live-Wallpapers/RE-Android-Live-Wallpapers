@@ -1,4 +1,7 @@
 {
+  "nixie_time_format": "時刻の表示形式",
+  "nixie_time_format_label_12": "12時間制",
+  "nixie_time_format_label_24": "24時間制",
   "title": "ニキシー管",
   "nixie_audio_enabled": "オーディオ連動",
   "nixie_audio_source": "オーディオ入力",

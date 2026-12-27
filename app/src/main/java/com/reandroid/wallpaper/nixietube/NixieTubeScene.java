@@ -2,7 +2,6 @@ package com.reandroid.wallpaper.nixietube;
 
 import android.content.SharedPreferences;
 
-import java.util.Calendar;
 import java.util.Random;
 import java.util.TimeZone;
 
@@ -19,14 +18,20 @@ import java.util.TimeZone;
 final class NixieTubeScene {
     private static final int TUBE_COUNT = 8;
 
-    enum Mode { TIME, CLICK, AUDIO }
+    enum Mode {
+        TIME,
+        CLICK,
+        AUDIO
+    }
 
     // ---- Display buffer ----
     private final int[] mDisplay = new int[TUBE_COUNT];
     private final Random mRandom = new Random();
 
     // ---- Time mode ----
+    private volatile boolean mUseTwelveHourClock;
     private long mLastTimeSec = -1;
+    private boolean mLastTimeUsedTwelveHourClock;
 
     // ---- Click mode ----
     private long mClickStartMs;
@@ -34,8 +39,8 @@ final class NixieTubeScene {
     private boolean mClickResultReady;
     private final int[] mClickResult = new int[TUBE_COUNT];
     private static final long CLICK_FLICKER_MS = 500;
-    private static final long CLICK_HOLD_MS    = 3000;
-    private static final long CLICK_TICK_MS    = 50;
+    private static final long CLICK_HOLD_MS = 3000;
+    private static final long CLICK_TICK_MS = 50;
 
     /** Weighted random digit: values near 0 have higher probability. */
     private int weightedDigit() {
@@ -53,11 +58,12 @@ final class NixieTubeScene {
     }
 
     // ---- Audio mode ----
-    private volatile float mLevelDb = -60f;      // instantaneous dBFS for threshold detection
-    private volatile float mEnvelopeDb = -60f;   // attack-release smoothed for VU display
+    private volatile float mLevelDb = -60f; // instantaneous dBFS for threshold detection
+    private volatile float mEnvelopeDb = -60f; // attack-release smoothed for VU display
     private static final float ENVELOPE_RELEASE = 0.5f; // per-frame decay (30Hz → ~100ms)
     /** 与 layout.json 的 nixie_threshold_db 默认值保持一致，否则界面显示的值与实际生效值不同。 */
     private static final int DEFAULT_THRESHOLD_DB = -25;
+
     private float mAudioThresholdDb = DEFAULT_THRESHOLD_DB;
     private boolean mAudioEnabled = true;
     private int mAudioSource = 0; // 0=system, 1=mic
@@ -79,6 +85,7 @@ final class NixieTubeScene {
 
     private void readPrefs() {
         if (mPrefs == null) return;
+        mUseTwelveHourClock = "12".equals(mPrefs.getString("nixie_time_format", "24"));
         mAudioThresholdDb = mPrefs.getInt("nixie_threshold_db", DEFAULT_THRESHOLD_DB);
         // prefs 被外部写入非数字（备份恢复、手改）时 parseInt 会抛，直接用默认值
         try {
@@ -112,13 +119,21 @@ final class NixieTubeScene {
     // ---- Called every frame by GL thread ----
     void update(long timeMs) {
         switch (mMode) {
-            case TIME:  updateTimeMode(timeMs);  break;
-            case CLICK: updateClickMode(timeMs); break;
-            case AUDIO: updateAudioMode(timeMs); break;
+            case TIME:
+                updateTimeMode(timeMs);
+                break;
+            case CLICK:
+                updateClickMode(timeMs);
+                break;
+            case AUDIO:
+                updateAudioMode(timeMs);
+                break;
         }
     }
 
-    int[] getDisplayValues() { return mDisplay; }
+    int[] getDisplayValues() {
+        return mDisplay;
+    }
 
     void onTap() {
         mMode = Mode.CLICK;
@@ -136,10 +151,10 @@ final class NixieTubeScene {
 
         // Attack-release envelope for display: fast attack, slow release
         if (dbFS > mEnvelopeDb) {
-            mEnvelopeDb = dbFS;                      // instant attack
+            mEnvelopeDb = dbFS; // instant attack
         } else {
             mEnvelopeDb = mEnvelopeDb * ENVELOPE_RELEASE
-                        + dbFS * (1.0f - ENVELOPE_RELEASE); // slow release
+                    + dbFS * (1.0f - ENVELOPE_RELEASE); // slow release
         }
 
         if (dbFS > mAudioThresholdDb) {
@@ -156,16 +171,21 @@ final class NixieTubeScene {
 
     // ---- Mode implementations ----
 
-
     private void updateTimeMode(long timeMs) {
         long sec = (timeMs / 1000) % 86400;
         // Adjust for local timezone offset from UTC
         int tzOffsetSec = TimeZone.getDefault().getOffset(timeMs) / 1000;
         sec = ((sec + tzOffsetSec) % 86400 + 86400) % 86400;
-        if (sec == mLastTimeSec) return;
+        boolean useTwelveHourClock = mUseTwelveHourClock;
+        if (sec == mLastTimeSec && useTwelveHourClock == mLastTimeUsedTwelveHourClock) return;
         mLastTimeSec = sec;
+        mLastTimeUsedTwelveHourClock = useTwelveHourClock;
 
         int h = (int) (sec / 3600);
+        if (useTwelveHourClock) {
+            h %= 12;
+            if (h == 0) h = 12;
+        }
         int m = (int) ((sec % 3600) / 60);
         int s = (int) (sec % 60);
 
@@ -199,7 +219,8 @@ final class NixieTubeScene {
             if (timeMs < mClickNextMs) return;
             mClickNextMs = timeMs + CLICK_TICK_MS;
             mDisplay[0] = (mDisplay[0] == NixieTubeGL.FRAME_EMPTY)
-                    ? mClickResult[0] : NixieTubeGL.FRAME_EMPTY;
+                    ? mClickResult[0]
+                    : NixieTubeGL.FRAME_EMPTY;
         }
 
         if (elapsed >= CLICK_FLICKER_MS + CLICK_HOLD_MS) {
@@ -224,7 +245,7 @@ final class NixieTubeScene {
         }
 
         // Display as 60 - |dB|: 0 = silence, 60 = full scale. Always positive → use RD.
-        float displayVal = 60.0f + mEnvelopeDb;  // mEnvelopeDb is negative, so this reduces
+        float displayVal = 60.0f + mEnvelopeDb; // mEnvelopeDb is negative, so this reduces
         if (displayVal < 0f) displayVal = 0f;
         if (displayVal > 99.99999f) displayVal = 99.99999f;
         int intPart = (int) displayVal;

@@ -1,6 +1,20 @@
 {
   "prefs": [
     {
+      "type": "list",
+      "key": "nixie_time_format",
+      "title": "nixie_time_format",
+      "default": "24",
+      "values": [
+        "12",
+        "24"
+      ],
+      "labels": [
+        "nixie_time_format_label_12",
+        "nixie_time_format_label_24"
+      ]
+    },
+    {
       "type": "switch",
       "key": "nixie_audio_enabled",
       "title": "nixie_audio_enabled",

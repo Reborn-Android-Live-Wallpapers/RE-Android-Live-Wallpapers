@@ -1,4 +1,7 @@
 {
+  "nixie_time_format": "시간 형식",
+  "nixie_time_format_label_12": "12시간제",
+  "nixie_time_format_label_24": "24시간제",
   "title": "닉시관",
   "nixie_audio_enabled": "오디오 반응",
   "nixie_audio_source": "오디오 소스",
