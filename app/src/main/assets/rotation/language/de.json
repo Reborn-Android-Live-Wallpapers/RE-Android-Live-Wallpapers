@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "Wähle die Hintergrundbilder für den Wechsel.",
   "rotation_interval": "Wechselintervall",
   "rotation_interval_summary": "Wie lange jedes Hintergrundbild bleibt, bevor zum nächsten gewechselt wird.",
+  "rotation_shake_to_switch": "Zum Wechseln schütteln",
+  "rotation_shake_to_switch_summary": "Schüttle das Telefon bei sichtbarem Hintergrundbild, um zum nächsten zu wechseln.",
   "rotation_interval_label_1": "1 Minute",
   "rotation_interval_label_5": "5 Minuten",
   "rotation_interval_label_15": "15 Minuten",

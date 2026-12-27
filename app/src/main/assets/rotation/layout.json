@@ -37,6 +37,13 @@
           ]
         }
       ]
+    },
+    {
+      "type": "switch",
+      "key": "rotation_shake_to_switch",
+      "title": "rotation_shake_to_switch",
+      "summary": "rotation_shake_to_switch_summary",
+      "default": false
     }
   ]
 }

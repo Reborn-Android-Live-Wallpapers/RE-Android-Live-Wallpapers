@@ -33,6 +33,8 @@ public final class RotationPlaylist {
 
     public static final String KEY_INTERVAL = "rotation_interval";
 
+    static final String KEY_SHAKE = "rotation_shake_to_switch";
+
     public static final String DEFAULT_INTERVAL = "60";
 
     static final String STATE_CURRENT = "current";
@@ -108,6 +110,10 @@ public final class RotationPlaylist {
         return parseIntervalMinutes(raw);
     }
 
+    static boolean isShakeEnabled(SharedPreferences prefs) {
+        return Boolean.TRUE.equals(prefs.getAll().get(KEY_SHAKE));
+    }
+
     static int parseIntervalMinutes(String raw) {
         try {
             int value = Integer.parseInt(raw);
@@ -170,6 +176,23 @@ public final class RotationPlaylist {
             saveState(state, current, nextAt);
         }
         return current;
+    }
+
+    /** Advances the displayed item and gives its successor a full interval. */
+    static String advanceOnShake(Context context, String displayedId, long nowMs) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!isShakeEnabled(prefs)) return null;
+        List<String> selected = selectedWallpapers(context, prefs);
+        SharedPreferences state =
+                context.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE);
+        if (selected.size() < 2
+                || !selected.contains(displayedId)
+                || !displayedId.equals(state.getString(STATE_CURRENT, null))) {
+            return null;
+        }
+        String next = nextInList(selected, displayedId);
+        saveState(state, next, nowMs + intervalMinutes(prefs) * 60_000L);
+        return next;
     }
 
     private static void saveState(SharedPreferences state, String current, long nextAt) {

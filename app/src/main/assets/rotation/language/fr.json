@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "Choisissez les fonds d’écran à faire défiler.",
   "rotation_interval": "Intervalle de changement",
   "rotation_interval_summary": "Durée pendant laquelle chaque fond d’écran reste avant le suivant.",
+  "rotation_shake_to_switch": "Secouer pour changer",
+  "rotation_shake_to_switch_summary": "Secouez le téléphone lorsque le fond d’écran est visible pour passer au suivant.",
   "rotation_interval_label_1": "1 minute",
   "rotation_interval_label_5": "5 minutes",
   "rotation_interval_label_15": "15 minutes",

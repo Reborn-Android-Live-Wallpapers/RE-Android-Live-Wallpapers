@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "選擇要參與輪播的壁紙。",
   "rotation_interval": "切換間隔",
   "rotation_interval_summary": "每張壁紙停留多久後切到下一張。",
+  "rotation_shake_to_switch": "搖一搖切換",
+  "rotation_shake_to_switch_summary": "桌面壁紙可見時，搖晃手機即可切換到下一張。",
   "rotation_interval_label_1": "1 分鐘",
   "rotation_interval_label_5": "5 分鐘",
   "rotation_interval_label_15": "15 分鐘",

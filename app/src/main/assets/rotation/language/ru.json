@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "Выберите обои для чередования.",
   "rotation_interval": "Интервал переключения",
   "rotation_interval_summary": "Сколько времени каждые обои остаются до перехода к следующим.",
+  "rotation_shake_to_switch": "Смена встряхиванием",
+  "rotation_shake_to_switch_summary": "Встряхните телефон, пока обои видны, чтобы перейти к следующим.",
   "rotation_interval_label_1": "1 минута",
   "rotation_interval_label_5": "5 минут",
   "rotation_interval_label_15": "15 минут",

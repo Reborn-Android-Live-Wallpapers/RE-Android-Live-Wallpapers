@@ -3,6 +3,10 @@ package com.reandroid.plugin;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.opengl.EGL14;
 import android.os.Bundle;
 import android.os.Handler;
@@ -75,6 +79,27 @@ public class ProxyWallpaperService extends WallpaperService {
 
         private static final long ROTATION_CHECK_INTERVAL_MS = 5_000L;
 
+        private final RotationShakeDetector mShakeDetector = new RotationShakeDetector();
+        private SensorManager mShakeSensorManager;
+        private final SensorEventListener mRotationShakeListener = new SensorEventListener() {
+            @Override
+            public void onSensorChanged(SensorEvent event) {
+                if (mShakeSensorManager == null) return;
+                float x = event.values[0];
+                float y = event.values[1];
+                float z = event.values[2];
+                float gravity = SensorManager.GRAVITY_EARTH;
+                if (mShakeDetector.onSample(
+                        (x * x + y * y + z * z) / (gravity * gravity),
+                        event.timestamp / 1_000_000L)) {
+                    switchRotationOnShake();
+                }
+            }
+
+            @Override
+            public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        };
+
         private final Runnable mRotationTick = new Runnable() {
             @Override
             public void run() {
@@ -83,9 +108,10 @@ public class ProxyWallpaperService extends WallpaperService {
         };
 
         private final SharedPreferences.OnSharedPreferenceChangeListener mRotationPrefsListener =
-                (prefs, key) -> {
-                    if (mEngine != null) mMainHandler.post(this::checkRotation);
-                };
+                (prefs, key) -> mMainHandler.post(() -> {
+                    if (!RotationPlaylist.KEY_SHAKE.equals(key) && mEngine != null) checkRotation();
+                    updateRotationShakeListener();
+                });
 
         /**
          * 平台报过不可见、但之后仍有回调（偏移 / surface / 触摸 / 指令）在驱动我们。
@@ -165,6 +191,7 @@ public class ProxyWallpaperService extends WallpaperService {
 
         private void destroyEngine() {
             mMainHandler.removeCallbacks(mRotationTick);
+            stopRotationShakeListener();
             WallpaperEngine engine = mEngine;
             WallpaperPlugin plugin = mPlugin;
             mEngine = null;
@@ -253,6 +280,7 @@ public class ProxyWallpaperService extends WallpaperService {
             if (mEngine != null && mVisible) mEngine.onVisibilityChanged(true);
             ensureRenderThread();
             scheduleRotationTick();
+            updateRotationShakeListener();
         }
 
         private String resolveEnginePluginId(String activeId) {
@@ -294,14 +322,70 @@ public class ProxyWallpaperService extends WallpaperService {
             String desired = RotationPlaylist.syncNow(ProxyWallpaperService.this, now);
             String target = desired != null ? desired : RotationPlaylist.PLUGIN_ID;
             if (!target.equals(mCurrentPluginId)) {
-                Log.i(TAG, "Rotation switch: " + mCurrentPluginId + " -> " + target);
-                destroyEngine();
+                switchRotationChild(target);
                 return;
             }
             scheduleRotationTick();
         }
 
+        private void switchRotationChild(String target) {
+            Log.i(TAG, "Rotation switch: " + mCurrentPluginId + " -> " + target);
+            destroyEngine();
+            createEngineIfReady();
+        }
+
+        private void updateRotationShakeListener() {
+            if (!mSurfaceCreated
+                    || !mVisible
+                    || isPreview()
+                    || mEngine == null
+                    || !RotationPlaylist.PLUGIN_ID.equals(mConfiguredPluginId)) {
+                stopRotationShakeListener();
+                return;
+            }
+            SharedPreferences prefs =
+                    getSharedPreferences(RotationPlaylist.PREFS_NAME, MODE_PRIVATE);
+            if (!RotationPlaylist.isShakeEnabled(prefs)
+                    || RotationPlaylist.selectedWallpapers(ProxyWallpaperService.this, prefs)
+                                    .size()
+                            < 2) {
+                stopRotationShakeListener();
+                return;
+            }
+            if (mShakeSensorManager != null) return;
+            SensorManager manager = getSystemService(SensorManager.class);
+            Sensor sensor =
+                    manager != null ? manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) : null;
+            if (sensor != null
+                    && manager.registerListener(
+                            mRotationShakeListener,
+                            sensor,
+                            SensorManager.SENSOR_DELAY_GAME,
+                            mMainHandler)) {
+                mShakeSensorManager = manager;
+            }
+        }
+
+        private void stopRotationShakeListener() {
+            if (mShakeSensorManager == null) return;
+            mShakeSensorManager.unregisterListener(mRotationShakeListener);
+            mShakeSensorManager = null;
+            // Keep the cooldown across renderer replacements so a shake cannot skip two items.
+            mShakeDetector.resetGesture();
+        }
+
+        private void switchRotationOnShake() {
+            if (!RotationPlaylist.PLUGIN_ID.equals(getActivePlugin(ProxyWallpaperService.this))) {
+                stopRotationShakeListener();
+                return;
+            }
+            String target = RotationPlaylist.advanceOnShake(
+                    ProxyWallpaperService.this, mCurrentPluginId, System.currentTimeMillis());
+            if (target != null) switchRotationChild(target);
+        }
+
         private void onRenderThreadFinished(RenderThread thread) {
+            stopRotationShakeListener();
             mRenderThread = null;
             mEngine = null;
             mPlugin = null;
@@ -351,6 +435,7 @@ public class ProxyWallpaperService extends WallpaperService {
             }
             forwardCallback(engine -> engine.onVisibilityChanged(visible));
             if (visible) ensureRenderThread();
+            updateRotationShakeListener();
         }
 
         @Override

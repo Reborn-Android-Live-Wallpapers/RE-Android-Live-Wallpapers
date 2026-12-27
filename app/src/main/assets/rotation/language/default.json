@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "Choose the wallpapers that take turns.",
   "rotation_interval": "Switch interval",
   "rotation_interval_summary": "How long each wallpaper stays before switching to the next.",
+  "rotation_shake_to_switch": "Shake to switch",
+  "rotation_shake_to_switch_summary": "Shake your phone while the wallpaper is visible to skip to the next one.",
   "rotation_interval_label_1": "1 minute",
   "rotation_interval_label_5": "5 minutes",
   "rotation_interval_label_15": "15 minutes",

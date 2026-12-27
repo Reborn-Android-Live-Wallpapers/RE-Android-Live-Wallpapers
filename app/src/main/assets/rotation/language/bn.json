@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "পালাক্রমে দেখানোর ওয়ালপেপার নির্বাচন করুন।",
   "rotation_interval": "পরিবর্তনের ব্যবধান",
   "rotation_interval_summary": "পরেরটিতে যাওয়ার আগে প্রতিটি ওয়ালপেপার কতক্ষণ থাকবে।",
+  "rotation_shake_to_switch": "ঝাঁকিয়ে বদলান",
+  "rotation_shake_to_switch_summary": "ওয়ালপেপার দেখা যাওয়ার সময় ফোন ঝাঁকিয়ে পরেরটিতে যান।",
   "rotation_interval_label_1": "1 মিনিট",
   "rotation_interval_label_5": "5 মিনিট",
   "rotation_interval_label_15": "15 মিনিট",

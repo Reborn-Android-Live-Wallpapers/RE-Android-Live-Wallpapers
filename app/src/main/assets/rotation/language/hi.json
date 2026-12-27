@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "वह वॉलपेपर चुनें जो बारी-बारी दिखेंगे।",
   "rotation_interval": "बदलने का अंतराल",
   "rotation_interval_summary": "अगले पर जाने से पहले हर वॉलपेपर कितनी देर रहेगा।",
+  "rotation_shake_to_switch": "हिलाकर बदलें",
+  "rotation_shake_to_switch_summary": "वॉलपेपर दिखने पर अगले वॉलपेपर पर जाने के लिए फ़ोन हिलाएँ।",
   "rotation_interval_label_1": "1 मिनट",
   "rotation_interval_label_5": "5 मिनट",
   "rotation_interval_label_15": "15 मिनट",

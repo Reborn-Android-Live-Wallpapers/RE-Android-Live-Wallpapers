@@ -6,6 +6,8 @@
   "rotation_wallpapers_summary": "切り替える壁紙を選択してください。",
   "rotation_interval": "切り替え間隔",
   "rotation_interval_summary": "各壁紙を表示してから次に切り替えるまでの時間。",
+  "rotation_shake_to_switch": "振って切り替え",
+  "rotation_shake_to_switch_summary": "壁紙の表示中にスマートフォンを振ると、次の壁紙に切り替わります。",
   "rotation_interval_label_1": "1 分",
   "rotation_interval_label_5": "5 分",
   "rotation_interval_label_15": "15 分",
