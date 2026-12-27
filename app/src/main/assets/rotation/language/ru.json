@@ -1,0 +1,16 @@
+{
+  "title": "Ротация",
+  "desc": "Переключает выбранные обои по расписанию.",
+  "rotation_group": "Плейлист",
+  "rotation_wallpapers": "Обои",
+  "rotation_wallpapers_summary": "Выберите обои для чередования.",
+  "rotation_interval": "Интервал переключения",
+  "rotation_interval_summary": "Сколько времени каждые обои остаются до перехода к следующим.",
+  "rotation_interval_label_1": "1 минута",
+  "rotation_interval_label_5": "5 минут",
+  "rotation_interval_label_15": "15 минут",
+  "rotation_interval_label_30": "30 минут",
+  "rotation_interval_label_60": "1 час",
+  "rotation_interval_label_360": "6 часов",
+  "rotation_interval_label_1440": "24 часа"
+}

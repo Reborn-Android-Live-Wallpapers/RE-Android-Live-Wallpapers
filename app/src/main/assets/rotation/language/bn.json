@@ -1,0 +1,16 @@
+{
+  "title": "রোটেশন",
+  "desc": "নির্বাচিত ওয়ালপেপার নির্দিষ্ট সময় অনুযায়ী বদলায়।",
+  "rotation_group": "প্লেলিস্ট",
+  "rotation_wallpapers": "ওয়ালপেপার",
+  "rotation_wallpapers_summary": "পালাক্রমে দেখানোর ওয়ালপেপার নির্বাচন করুন।",
+  "rotation_interval": "পরিবর্তনের ব্যবধান",
+  "rotation_interval_summary": "পরেরটিতে যাওয়ার আগে প্রতিটি ওয়ালপেপার কতক্ষণ থাকবে।",
+  "rotation_interval_label_1": "1 মিনিট",
+  "rotation_interval_label_5": "5 মিনিট",
+  "rotation_interval_label_15": "15 মিনিট",
+  "rotation_interval_label_30": "30 মিনিট",
+  "rotation_interval_label_60": "1 ঘণ্টা",
+  "rotation_interval_label_360": "6 ঘণ্টা",
+  "rotation_interval_label_1440": "24 ঘণ্টা"
+}

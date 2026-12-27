@@ -1,0 +1,16 @@
+{
+  "title": "Rotation",
+  "desc": "Fait défiler les fonds d’écran sélectionnés selon un planning.",
+  "rotation_group": "Liste de lecture",
+  "rotation_wallpapers": "Fonds d’écran",
+  "rotation_wallpapers_summary": "Choisissez les fonds d’écran à faire défiler.",
+  "rotation_interval": "Intervalle de changement",
+  "rotation_interval_summary": "Durée pendant laquelle chaque fond d’écran reste avant le suivant.",
+  "rotation_interval_label_1": "1 minute",
+  "rotation_interval_label_5": "5 minutes",
+  "rotation_interval_label_15": "15 minutes",
+  "rotation_interval_label_30": "30 minutes",
+  "rotation_interval_label_60": "1 heure",
+  "rotation_interval_label_360": "6 heures",
+  "rotation_interval_label_1440": "24 heures"
+}

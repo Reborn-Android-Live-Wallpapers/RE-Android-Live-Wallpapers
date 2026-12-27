@@ -1,0 +1,16 @@
+{
+  "title": "Rotation",
+  "desc": "Wechselt nach Zeitplan zwischen den ausgewählten Hintergrundbildern.",
+  "rotation_group": "Wiedergabeliste",
+  "rotation_wallpapers": "Hintergrundbilder",
+  "rotation_wallpapers_summary": "Wähle die Hintergrundbilder für den Wechsel.",
+  "rotation_interval": "Wechselintervall",
+  "rotation_interval_summary": "Wie lange jedes Hintergrundbild bleibt, bevor zum nächsten gewechselt wird.",
+  "rotation_interval_label_1": "1 Minute",
+  "rotation_interval_label_5": "5 Minuten",
+  "rotation_interval_label_15": "15 Minuten",
+  "rotation_interval_label_30": "30 Minuten",
+  "rotation_interval_label_60": "1 Stunde",
+  "rotation_interval_label_360": "6 Stunden",
+  "rotation_interval_label_1440": "24 Stunden"
+}

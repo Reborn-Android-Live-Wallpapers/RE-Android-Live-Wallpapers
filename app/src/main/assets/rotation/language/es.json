@@ -1,0 +1,16 @@
+{
+  "title": "Rotación",
+  "desc": "Rota entre los fondos de pantalla seleccionados según un horario.",
+  "rotation_group": "Lista de reproducción",
+  "rotation_wallpapers": "Fondos de pantalla",
+  "rotation_wallpapers_summary": "Elige los fondos de pantalla que se turnarán.",
+  "rotation_interval": "Intervalo de cambio",
+  "rotation_interval_summary": "Cuánto tiempo permanece cada fondo antes de pasar al siguiente.",
+  "rotation_interval_label_1": "1 minuto",
+  "rotation_interval_label_5": "5 minutos",
+  "rotation_interval_label_15": "15 minutos",
+  "rotation_interval_label_30": "30 minutos",
+  "rotation_interval_label_60": "1 hora",
+  "rotation_interval_label_360": "6 horas",
+  "rotation_interval_label_1440": "24 horas"
+}

@@ -1,0 +1,16 @@
+{
+  "title": "轮播",
+  "desc": "按设定的时间轮换你选中的壁纸。",
+  "rotation_group": "播放列表",
+  "rotation_wallpapers": "壁纸",
+  "rotation_wallpapers_summary": "选择要参与轮播的壁纸。",
+  "rotation_interval": "切换间隔",
+  "rotation_interval_summary": "每张壁纸停留多久后切到下一张。",
+  "rotation_interval_label_1": "1 分钟",
+  "rotation_interval_label_5": "5 分钟",
+  "rotation_interval_label_15": "15 分钟",
+  "rotation_interval_label_30": "30 分钟",
+  "rotation_interval_label_60": "1 小时",
+  "rotation_interval_label_360": "6 小时",
+  "rotation_interval_label_1440": "24 小时"
+}

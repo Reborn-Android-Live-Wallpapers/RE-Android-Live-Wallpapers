@@ -1,0 +1,5 @@
+{
+  "plugin": "com.reandroid.wallpaper.rotation.RotationPlugin",
+  "previewClass": "com.reandroid.wallpaper.rotation.RotationPreview",
+  "permissions": []
+}

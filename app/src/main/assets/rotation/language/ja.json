@@ -1,0 +1,16 @@
+{
+  "title": "ローテーション",
+  "desc": "選択した壁紙をスケジュールで切り替えます。",
+  "rotation_group": "プレイリスト",
+  "rotation_wallpapers": "壁紙",
+  "rotation_wallpapers_summary": "切り替える壁紙を選択してください。",
+  "rotation_interval": "切り替え間隔",
+  "rotation_interval_summary": "各壁紙を表示してから次に切り替えるまでの時間。",
+  "rotation_interval_label_1": "1 分",
+  "rotation_interval_label_5": "5 分",
+  "rotation_interval_label_15": "15 分",
+  "rotation_interval_label_30": "30 分",
+  "rotation_interval_label_60": "1 時間",
+  "rotation_interval_label_360": "6 時間",
+  "rotation_interval_label_1440": "24 時間"
+}

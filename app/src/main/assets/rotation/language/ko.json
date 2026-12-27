@@ -1,0 +1,16 @@
+{
+  "title": "순환",
+  "desc": "선택한 배경화면을 일정에 따라 번갈아 표시합니다.",
+  "rotation_group": "재생 목록",
+  "rotation_wallpapers": "배경화면",
+  "rotation_wallpapers_summary": "순환할 배경화면을 선택하세요.",
+  "rotation_interval": "전환 간격",
+  "rotation_interval_summary": "각 배경화면이 다음으로 넘어가기 전까지 유지되는 시간.",
+  "rotation_interval_label_1": "1분",
+  "rotation_interval_label_5": "5분",
+  "rotation_interval_label_15": "15분",
+  "rotation_interval_label_30": "30분",
+  "rotation_interval_label_60": "1시간",
+  "rotation_interval_label_360": "6시간",
+  "rotation_interval_label_1440": "24시간"
+}

@@ -64,11 +64,28 @@ public class ProxyWallpaperService extends WallpaperService {
         private final Handler mMainHandler = new Handler(Looper.getMainLooper());
         private volatile boolean mVisible;
         private String mCurrentPluginId;
+        /** 用户在设置页选中的插件 id；轮播模式下它固定是 rotation，子壁纸另由 mCurrentPluginId 记录。 */
+        private String mConfiguredPluginId;
+
         private int mLastFormat;
         private int mLastWidth;
         private int mLastHeight;
         private final Object mLock = new Object();
         private final FrameRateManager mFrameRate = new FrameRateManager(TAG);
+
+        private static final long ROTATION_CHECK_INTERVAL_MS = 5_000L;
+
+        private final Runnable mRotationTick = new Runnable() {
+            @Override
+            public void run() {
+                checkRotation();
+            }
+        };
+
+        private final SharedPreferences.OnSharedPreferenceChangeListener mRotationPrefsListener =
+                (prefs, key) -> {
+                    if (mEngine != null) mMainHandler.post(this::checkRotation);
+                };
 
         /**
          * 平台报过不可见、但之后仍有回调（偏移 / surface / 触摸 / 指令）在驱动我们。
@@ -89,6 +106,8 @@ public class ProxyWallpaperService extends WallpaperService {
         public void onCreate(SurfaceHolder surfaceHolder) {
             super.onCreate(surfaceHolder);
             setTouchEventsEnabled(true);
+            getSharedPreferences(RotationPlaylist.PREFS_NAME, MODE_PRIVATE)
+                    .registerOnSharedPreferenceChangeListener(mRotationPrefsListener);
             /*
              * 不在这里建引擎：此刻框架还没发 surfaceCreated，还没有可用的 surface，
              * 引擎拿不到 surface 就建不起 EGL。等 onSurfaceCreated —— 那才是"surface 可用"
@@ -145,11 +164,13 @@ public class ProxyWallpaperService extends WallpaperService {
         }
 
         private void destroyEngine() {
+            mMainHandler.removeCallbacks(mRotationTick);
             WallpaperEngine engine = mEngine;
             WallpaperPlugin plugin = mPlugin;
             mEngine = null;
             mPlugin = null;
             mCurrentPluginId = null;
+            mConfiguredPluginId = null;
             if (mRenderThread != null) {
                 if (!mRenderThread.stopRequested) {
                     mRenderThread.stopRequested = true;
@@ -227,9 +248,57 @@ public class ProxyWallpaperService extends WallpaperService {
             }
             String activeId = getActivePlugin(ProxyWallpaperService.this);
             if (activeId == null) return;
-            createEngine(activeId);
+            mConfiguredPluginId = activeId;
+            createEngine(resolveEnginePluginId(activeId));
             if (mEngine != null && mVisible) mEngine.onVisibilityChanged(true);
             ensureRenderThread();
+            scheduleRotationTick();
+        }
+
+        private String resolveEnginePluginId(String activeId) {
+            if (!RotationPlaylist.PLUGIN_ID.equals(activeId)) return activeId;
+            String child = RotationPlaylist.syncNow(
+                    ProxyWallpaperService.this, System.currentTimeMillis());
+            return child != null ? child : activeId;
+        }
+
+        private void scheduleRotationTick() {
+            mMainHandler.removeCallbacks(mRotationTick);
+            if (!mSurfaceCreated) return;
+            if (!RotationPlaylist.PLUGIN_ID.equals(getActivePlugin(ProxyWallpaperService.this))) {
+                return;
+            }
+            mMainHandler.postDelayed(mRotationTick, ROTATION_CHECK_INTERVAL_MS);
+        }
+
+        private void checkRotation() {
+            if (!mSurfaceCreated) return;
+            String activeId = getActivePlugin(ProxyWallpaperService.this);
+            if (!RotationPlaylist.PLUGIN_ID.equals(activeId)) return;
+            // 等上一轮引擎真正在销毁（GLES 渲染线程已请求停止 / VK 正在异步释放）时跳过本次；
+            // 正常运行中的 GLES 壁纸 mRenderThread 一直非空，不能据此跳过轮播。
+            if (mVkReleasePending || (mRenderThread != null && mRenderThread.stopRequested)) {
+                scheduleRotationTick();
+                return;
+            }
+            if (mEngine == null) {
+                createEngineIfReady();
+                return;
+            }
+            // MIUI 一类 ROM 会把可见性误报成 false；渲染仍在被驱动的画面也该继续按时轮播。
+            if (!mVisible && !mDriven && !isPreview()) {
+                scheduleRotationTick();
+                return;
+            }
+            long now = System.currentTimeMillis();
+            String desired = RotationPlaylist.syncNow(ProxyWallpaperService.this, now);
+            String target = desired != null ? desired : RotationPlaylist.PLUGIN_ID;
+            if (!target.equals(mCurrentPluginId)) {
+                Log.i(TAG, "Rotation switch: " + mCurrentPluginId + " -> " + target);
+                destroyEngine();
+                return;
+            }
+            scheduleRotationTick();
         }
 
         private void onRenderThreadFinished(RenderThread thread) {
@@ -249,6 +318,9 @@ public class ProxyWallpaperService extends WallpaperService {
         @Override
         public void onDestroy() {
             mSurfaceCreated = false;
+            mMainHandler.removeCallbacks(mRotationTick);
+            getSharedPreferences(RotationPlaylist.PREFS_NAME, MODE_PRIVATE)
+                    .unregisterOnSharedPreferenceChangeListener(mRotationPrefsListener);
             destroyEngine();
             super.onDestroy();
         }
@@ -265,13 +337,16 @@ public class ProxyWallpaperService extends WallpaperService {
                 // Detect plugin ID change (user switched to a different wallpaper
                 // via settings while this engine was running): recreate the engine.
                 String activeId = getActivePlugin(ProxyWallpaperService.this);
-                if (mEngine != null && activeId != null && !activeId.equals(mCurrentPluginId)) {
-                    Log.i(TAG, "Plugin changed: " + mCurrentPluginId + " -> " + activeId);
+                if (mEngine != null && activeId != null && !activeId.equals(mConfiguredPluginId)) {
+                    Log.i(TAG, "Plugin changed: " + mConfiguredPluginId + " -> " + activeId);
                     destroyEngine();
                 }
                 if (mEngine == null) {
                     createEngineIfReady();
                     return;
+                }
+                if (RotationPlaylist.PLUGIN_ID.equals(activeId)) {
+                    mMainHandler.post(this::checkRotation);
                 }
             }
             forwardCallback(engine -> engine.onVisibilityChanged(visible));

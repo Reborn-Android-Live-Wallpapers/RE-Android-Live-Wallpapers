@@ -1,0 +1,16 @@
+{
+  "title": "Rotação",
+  "desc": "Alterna entre os papéis de parede escolhidos conforme um horário.",
+  "rotation_group": "Lista de reprodução",
+  "rotation_wallpapers": "Papéis de parede",
+  "rotation_wallpapers_summary": "Escolha os papéis de parede que serão alternados.",
+  "rotation_interval": "Intervalo de troca",
+  "rotation_interval_summary": "Quanto tempo cada papel de parede fica antes de passar para o próximo.",
+  "rotation_interval_label_1": "1 minuto",
+  "rotation_interval_label_5": "5 minutos",
+  "rotation_interval_label_15": "15 minutos",
+  "rotation_interval_label_30": "30 minutos",
+  "rotation_interval_label_60": "1 hora",
+  "rotation_interval_label_360": "6 horas",
+  "rotation_interval_label_1440": "24 horas"
+}

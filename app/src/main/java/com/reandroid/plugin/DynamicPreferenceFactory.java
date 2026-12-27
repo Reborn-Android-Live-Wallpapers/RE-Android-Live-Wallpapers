@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import androidx.preference.ListPreference;
+import androidx.preference.MultiSelectListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.SeekBarPreference;
@@ -13,12 +14,15 @@ import androidx.preference.SwitchPreferenceCompat;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Creates AndroidX Preference objects from a plugin's layout.json definition.
- * Supported types: switch, seekbar, list, button, color.
+ * Supported types: switch, seekbar, list, wallpaper_list, button, color.
  *
  * color 类型:内嵌的取色组件({@link InlineColorPreference},标题 + 色块 + 色调/饱和度/亮度 滑块),
  * 拖动即时写入 int(ARGB)设置,壁纸实时跟随;default 可写十六进制字符串或整数,
@@ -294,6 +298,14 @@ public final class DynamicPreferenceFactory {
             if (!v.equals(lp.getValue())) lp.setValue(v);
             return true;
         }
+        if (p instanceof MultiSelectListPreference) {
+            @SuppressWarnings("unchecked")
+            Set<String> v =
+                    stored instanceof Set ? (Set<String>) stored : (Set<String>) spec.defaultValue;
+            MultiSelectListPreference mp = (MultiSelectListPreference) p;
+            if (!mp.getValues().equals(v)) mp.setValues(v);
+            return true;
+        }
         if (p instanceof InlineColorPreference) {
             // 它 setPersistent(false) 自己管 prefs，onBindViewHolder 里会重读颜色，
             // 所以这里只要触发一次重绑就够了。
@@ -378,6 +390,9 @@ public final class DynamicPreferenceFactory {
             case "list":
             case "color":
                 matches = stored instanceof String;
+                break;
+            case "wallpaper_list":
+                matches = stored instanceof Set;
                 break;
             default:
                 return;
@@ -575,6 +590,33 @@ public final class DynamicPreferenceFactory {
                 lp.setDefaultValue(defaultEntry);
                 registerValue(lp, key, defaultEntry);
                 return lp;
+            }
+            case "wallpaper_list": {
+                MultiSelectListPreference mp = new MultiSelectListPreference(context) {
+                    @Override
+                    public void onBindViewHolder(androidx.preference.PreferenceViewHolder holder) {
+                        super.onBindViewHolder(holder);
+                        applyGrayAlpha(holder, this);
+                    }
+                };
+                mp.setKey(key);
+                mp.setTitle(title);
+                if (!summary.isEmpty()) mp.setSummary(summary);
+                List<String> ids = RotationPlaylist.availableWallpapers(context);
+                CharSequence[] entries = new CharSequence[ids.size()];
+                CharSequence[] values = new CharSequence[ids.size()];
+                for (int i = 0; i < ids.size(); i++) {
+                    String id = ids.get(i);
+                    JSONObject info = PluginResources.loadInfo(context, id);
+                    entries[i] = PluginResources.resolveLabel(context, id, info);
+                    values[i] = id;
+                }
+                mp.setEntries(entries);
+                mp.setEntryValues(values);
+                Set<String> defaultValue = new HashSet<>();
+                mp.setDefaultValue(defaultValue);
+                registerValue(mp, key, defaultValue);
+                return mp;
             }
             case "color": {
                 // 内嵌取色组件(标题 + 色块 + 色调/饱和度/亮度 滑块),拖动即时写入设置;

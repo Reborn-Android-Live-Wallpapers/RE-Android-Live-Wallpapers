@@ -1,0 +1,42 @@
+{
+  "prefs": [
+    {
+      "type": "group",
+      "key": "rotation_group",
+      "title": "rotation_group",
+      "prefs": [
+        {
+          "type": "wallpaper_list",
+          "key": "rotation_wallpapers",
+          "title": "rotation_wallpapers",
+          "summary": "rotation_wallpapers_summary"
+        },
+        {
+          "type": "list",
+          "key": "rotation_interval",
+          "title": "rotation_interval",
+          "summary": "rotation_interval_summary",
+          "default": "60",
+          "values": [
+            "1",
+            "5",
+            "15",
+            "30",
+            "60",
+            "360",
+            "1440"
+          ],
+          "labels": [
+            "rotation_interval_label_1",
+            "rotation_interval_label_5",
+            "rotation_interval_label_15",
+            "rotation_interval_label_30",
+            "rotation_interval_label_60",
+            "rotation_interval_label_360",
+            "rotation_interval_label_1440"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "輪播",
+  "desc": "按設定的時間輪換你選中的壁紙。",
+  "rotation_group": "播放清單",
+  "rotation_wallpapers": "桌布",
+  "rotation_wallpapers_summary": "選擇要參與輪播的桌布。",
+  "rotation_interval": "切換間隔",
+  "rotation_interval_summary": "每張桌布停留多久後切到下一張。",
+  "rotation_interval_label_1": "1 分鐘",
+  "rotation_interval_label_5": "5 分鐘",
+  "rotation_interval_label_15": "15 分鐘",
+  "rotation_interval_label_30": "30 分鐘",
+  "rotation_interval_label_60": "1 小時",
+  "rotation_interval_label_360": "6 小時",
+  "rotation_interval_label_1440": "24 小時"
+}

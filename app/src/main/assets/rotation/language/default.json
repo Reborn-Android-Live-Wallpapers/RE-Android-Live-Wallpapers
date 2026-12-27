@@ -1,0 +1,16 @@
+{
+  "title": "Rotation",
+  "desc": "Cycles through the wallpapers you pick on a schedule.",
+  "rotation_group": "Playlist",
+  "rotation_wallpapers": "Wallpapers",
+  "rotation_wallpapers_summary": "Choose the wallpapers that take turns.",
+  "rotation_interval": "Switch interval",
+  "rotation_interval_summary": "How long each wallpaper stays before switching to the next.",
+  "rotation_interval_label_1": "1 minute",
+  "rotation_interval_label_5": "5 minutes",
+  "rotation_interval_label_15": "15 minutes",
+  "rotation_interval_label_30": "30 minutes",
+  "rotation_interval_label_60": "1 hour",
+  "rotation_interval_label_360": "6 hours",
+  "rotation_interval_label_1440": "24 hours"
+}
