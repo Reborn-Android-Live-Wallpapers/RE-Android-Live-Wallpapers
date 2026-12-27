@@ -73,12 +73,10 @@ public final class MusicVisManyVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    /** 与 {@link MusicVisManyGL} 里 VU 面板的缩放的同一个常量。 */
-    private static final float VU_SCALE = 0.0041f;
-
     // ---- buffer 名字 ----
 
     private static final String BUF_VU_BACKGROUND = "vuBackground";
+
     private static final String BUF_VU_PEAK = "vuPeak";
     private static final String BUF_VU_NEEDLE = "vuNeedle";
     private static final String BUF_VU_ERASE = "vuErase";
@@ -520,8 +518,6 @@ public final class MusicVisManyVkDelegate extends VkPassRendererDelegate {
 
             float[] base = mBase;
             Mat4.setIdentityM(base);
-            Mat4.translateM(base, 0f, 1f, 0f); // camera height offset
-            Mat4.rotateM(base, s.mTilt, 1f, 0f, 0f);
             Mat4.rotateM(base, s.mAutoRotation + s.mRotate, 0f, 1f, 0f);
             if (sensorActive) {
                 // 相机空间里的旋转乘在左侧：左右转/俯仰同向，滚转反向，见传感器类。
@@ -588,7 +584,7 @@ public final class MusicVisManyVkDelegate extends VkPassRendererDelegate {
         VkPass[] passes = mVuPasses[slot];
         for (VkPass pass : passes) frame.setVertexCount(pass, 0);
 
-        float scale = VU_SCALE;
+        float scale = ManyScene.VU_SCALE;
         System.arraycopy(layer, 0, mModel, 0, 16);
         Mat4.scaleM(mModel, scale, scale, scale);
         Mat4.multiplyMM(mMvp, s.mProj, mModel);
@@ -649,7 +645,9 @@ public final class MusicVisManyVkDelegate extends VkPassRendererDelegate {
 
     private void drawReflectPlane(VkPassFrame frame, ManyScene s, float[] reflect) {
         if (mPlanePass == null) return;
-        Mat4.multiplyMM(mMvp, s.mProj, reflect);
+        System.arraycopy(reflect, 0, mModel, 0, 16);
+        Mat4.rotateM(mModel, ManyScene.FLOOR_ROTATION_DEGREES, 0f, 1f, 0f);
+        Mat4.multiplyMM(mMvp, s.mProj, mModel);
         frame.setVertexCount(mPlanePass, QUAD_VERTICES);
         pushMvp(frame, mPlanePass, mMvp);
     }
@@ -734,8 +732,8 @@ public final class MusicVisManyVkDelegate extends VkPassRendererDelegate {
         mNeedleQuad = quadBuffer(uvs, -44f, -102f + 57f, 600f, 44f, 160f + 57f, 600f);
         mEraseQuad = quadBuffer(uvs, -100f, -105f, 600f, 100f, -55f, 600f);
         mFrameQuad = quadBuffer(uvs, -236f, -60f, 600f, 236f, 230f, 600f);
-        // 地板高度取 ManyScene.mFloorY（固定 -200）与 drawQuadXZ 的两端坐标一致。
-        mPlaneQuad = planeBuffer(uvs, -1500f, 1500f, -200f, -1500f, 1500f);
+        float extent = ManyScene.FLOOR_HALF_EXTENT;
+        mPlaneQuad = planeBuffer(uvs, -extent, extent, ManyScene.FLOOR_Y, extent, -extent);
     }
 
     /** drawQuad：x1/y1/z1 那一行取 v=1，x1/y2/z2 那一行取 v=0。 */

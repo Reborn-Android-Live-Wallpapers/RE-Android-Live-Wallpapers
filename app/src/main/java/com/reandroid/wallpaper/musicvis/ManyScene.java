@@ -34,10 +34,14 @@ final class ManyScene {
 
     // Needle state (read from mNeedle fields)
 
+    static final float VU_SCALE = 0.0041f;
+    // The original draws the floor in the model coordinates of the last reflected VU meter.
+    static final float FLOOR_ROTATION_DEGREES = 300f;
+    static final float FLOOR_HALF_EXTENT = 1500f * VU_SCALE;
+    static final float FLOOR_Y = -60f * VU_SCALE;
+
     // ManyScene-specific state
     float mRotate = 0f;
-    float mTilt = 0f;
-    float mFloorY = -200f; // reflection floor Y position
     private int mIdle = 0;
     private int mWaveCounter = 0;
 
@@ -528,9 +532,16 @@ final class ManyScene {
     // ---- projection ----
 
     void updateProjection() {
-        float aspect = (float) mWave.mWidth / (float) mWave.mHeight;
-        // Flip X and Y to match RenderScript→GL coordinate conversion
-        Mat4.frustumM(mProj, aspect, -aspect, 1f, -1f, 1f, 6000f);
+        float width = mWave.mWidth;
+        float height = mWave.mHeight;
+        float shortSide = Math.min(width, height);
+        float halfWidth = width / shortSide;
+        float halfHeight = height / shortSide;
+        // RenderScript's loadProjectionNormalized fixes the framing along the short side.
+        Mat4.frustumM(mProj, -halfWidth, halfWidth, -halfHeight, halfHeight, 1f, 100f);
+        // The original 180-degree Y rotation and (-2, 2, 1) scale combine to (2, 2, -1).
+        Mat4.scaleM(mProj, 2f, 2f, -1f);
+        Mat4.translateM(mProj, 0f, 0f, 2f);
     }
 
     // ---- per-frame tick ----

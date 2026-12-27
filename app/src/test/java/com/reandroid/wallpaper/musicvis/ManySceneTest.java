@@ -108,14 +108,28 @@ public class ManySceneTest {
         assertFalse("Disabled", false && true);
     }
 
-    // ---- Mat4 frustumM (used by ManyScene.updateProjection) ----
+    // ---- Scene projection ----
 
     @Test
-    public void frustum_XYFlipped() {
-        float[] m = new float[16];
-        Mat4.frustumM(m, 0.5f, -0.5f, 1f, -1f, 1f, 6000f);
-        assertEquals("X flip m[0]", -2f, m[0], 0.001f);
-        assertEquals("Y flip m[5]", -1f, m[5], 0.001f);
+    public void projection_preservesOriginalFramingOnShortSideAfterResize() {
+        ManyScene scene = new ManyScene(480, 800, null);
+        scene.updateProjection();
+        assertEquals(2f, scene.mProj[0], 0.0001f);
+        assertEquals(1.2f, scene.mProj[5], 0.0001f);
+
+        scene.resizeWaves(800, 480);
+        scene.updateProjection();
+        assertEquals(1.2f, scene.mProj[0], 0.0001f);
+        assertEquals(2f, scene.mProj[5], 0.0001f);
+    }
+
+    @Test
+    public void projection_placesCameraTwoUnitsBehindScene() {
+        ManyScene scene = new ManyScene(480, 800, null);
+        scene.updateProjection();
+
+        assertEquals(1f, scene.mProj[11], 0.0001f);
+        assertEquals(2f, scene.mProj[15], 0.0001f);
     }
 
     @Test

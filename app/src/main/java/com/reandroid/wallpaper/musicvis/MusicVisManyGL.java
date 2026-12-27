@@ -180,8 +180,6 @@ public class MusicVisManyGL extends GLESScene {
 
         float[] base = mBaseMatrix;
         Matrix.setIdentityM(base, 0);
-        Matrix.translateM(base, 0, 0f, 1.0f, 0f); // camera height offset
-        Matrix.rotateM(base, 0, s.mTilt, 1f, 0f, 0f);
         Matrix.rotateM(base, 0, s.mAutoRotation + s.mRotate, 0f, 1f, 0f);
         if (sensorActive) {
             // 相机空间里的旋转乘在左侧：左右转/俯仰同向，滚转反向，见传感器类。
@@ -323,7 +321,7 @@ public class MusicVisManyGL extends GLESScene {
 
     private void drawVU(float[] baseMatrix) {
         ManyScene s = mScene;
-        float scale = 0.0041f;
+        float scale = ManyScene.VU_SCALE;
         float[] model = mVuModelMatrix;
         System.arraycopy(baseMatrix, 0, model, 0, 16);
         Matrix.scaleM(model, 0, scale, scale, scale);
@@ -410,8 +408,10 @@ public class MusicVisManyGL extends GLESScene {
     private void drawReflectPlane(float[] baseMatrix) {
         float[] model = mReflectPlaneMatrix;
         System.arraycopy(baseMatrix, 0, model, 0, 16);
+        Matrix.rotateM(model, 0, ManyScene.FLOOR_ROTATION_DEGREES, 0f, 1f, 0f);
         setMvp(model);
-        drawQuadXZ(mTexAlbum, -1500f, 1500f, mScene.mFloorY, -1500f, 1500f);
+        float extent = ManyScene.FLOOR_HALF_EXTENT;
+        drawQuadXZ(mTexAlbum, -extent, extent, ManyScene.FLOOR_Y, extent, -extent);
     }
 
     private void setMvp(float[] model) {
