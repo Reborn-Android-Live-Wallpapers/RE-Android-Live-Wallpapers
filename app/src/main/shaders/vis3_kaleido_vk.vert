@@ -1,6 +1,6 @@
 #version 450
 // Spectrum kaleidoscope mode: same vertex positions as the plain wave path,
-// with an intensity parameter packed after the MVP in the push constants.
+// with intensity and HSL packed after the MVP in the push constants.
 layout(push_constant) uniform PushConstants {
     mat4 uMvp;
     vec4 uParams;

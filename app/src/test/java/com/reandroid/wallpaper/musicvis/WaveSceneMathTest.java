@@ -1,8 +1,19 @@
 package com.reandroid.wallpaper.musicvis;
 
+import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.CROSS;
+import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.KALEIDOSCOPE;
+import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.NONE;
+
 import static org.junit.Assert.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import android.content.SharedPreferences;
 
 import org.junit.Test;
+
+import java.util.Collections;
 
 /**
  * Tests for WaveScene mathematical logic: FFT bin mapping, PCM data distribution,
@@ -18,8 +29,8 @@ public class WaveSceneMathTest {
         scene.mPointData[5] = -1000f;
         scene.mPointData[9] = 100f;
         scene.updateBuffers();
-        scene.updateMvp();
-        scene.applySpectrumBarHeight();
+        scene.updateMvp(NONE);
+        scene.applySpectrumBarHeight(NONE);
 
         assertEquals(0.5f, scene.mPositions[1] * scene.mMvp[5], 0.001f);
         assertEquals(-0.5f, scene.mPositions[3] * scene.mMvp[5], 0.001f);
@@ -32,12 +43,12 @@ public class WaveSceneMathTest {
         WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
         scene.mPointData[1] = 1000f;
         scene.updateBuffers();
-        scene.updateMvp();
-        scene.applySpectrumBarHeight();
+        scene.updateMvp(NONE);
+        scene.applySpectrumBarHeight(NONE);
         assertEquals(1000f, scene.mPositions[1], 0.001f);
 
         scene.setSpectrumBarHeight(300);
-        scene.applySpectrumBarHeight();
+        scene.applySpectrumBarHeight(NONE);
         assertEquals(2000f, scene.mPositions[1], 0.001f);
     }
 
@@ -47,24 +58,23 @@ public class WaveSceneMathTest {
         scene.setSpectrumBarHeight(25);
         scene.mPointData[1] = 1000f;
         scene.updateBuffers();
-        scene.updateMvp();
-        scene.applySpectrumBarHeight();
+        scene.updateMvp(NONE);
+        scene.applySpectrumBarHeight(NONE);
         assertEquals(1000f, scene.mPositions[1], 0.001f);
     }
 
     @Test
     public void kaleidoscopeCopiesAreMirroredAroundCenter() {
         WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
-        scene.mKaleidoscope = true;
-        scene.updateMvp();
-        assertEquals(WaveScene.KALEIDO_COPIES, scene.mKaleidoMvps.length);
+        scene.updateMvp(KALEIDOSCOPE);
+        assertEquals(8, KALEIDOSCOPE.copies);
 
         // 模型空间是等比例像素空间；投影后的 NDC y 乘 1/aspect 就是物理方向。
         float aspect = 960f / 480f;
-        float[][] points = new float[WaveScene.KALEIDO_COPIES * 2][2];
+        float[][] points = new float[KALEIDOSCOPE.copies * 2][2];
         int n = 0;
-        for (int i = 0; i < scene.mKaleidoMvps.length; i++) {
-            float[] m = scene.mKaleidoMvps[i];
+        for (int i = 0; i < KALEIDOSCOPE.copies; i++) {
+            float[] m = scene.mSymmetryMvps[i];
             for (float y : new float[] {40f, -40f}) {
                 float sx = m[0] * 100f + m[4] * y + m[12];
                 float sy = (m[1] * 100f + m[5] * y + m[13]) * aspect;
@@ -90,6 +100,77 @@ public class WaveSceneMathTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void crossSymmetryDrawsTwoPerpendicularMirroredBands() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        scene.updateMvp(KALEIDOSCOPE);
+        scene.updateMvp(CROSS);
+
+        assertEquals(4, CROSS.copies);
+        float horizontal = scene.mSymmetryMvps[0][0];
+        float vertical = scene.mSymmetryMvps[2][1];
+        assertTrue(horizontal > 0f);
+        assertEquals(horizontal, 2f * vertical, 0.00001f);
+        assertEquals(0f, scene.mSymmetryMvps[0][1], 0.00001f);
+        assertEquals(0f, scene.mSymmetryMvps[2][0], 0.00001f);
+        assertEquals(-horizontal, scene.mSymmetryMvps[1][0], 0.00001f);
+        assertEquals(-vertical, scene.mSymmetryMvps[3][1], 0.00001f);
+    }
+
+    @Test
+    public void symmetryFallsBackToLegacySwitchUntilAStyleIsSelected() {
+        SharedPreferences prefs = mock(SharedPreferences.class);
+        assertEquals(NONE, WaveScene.readSymmetry(prefs));
+
+        doReturn(Collections.singletonMap("vis3_kaleidoscope", true))
+                .when(prefs)
+                .getAll();
+        assertEquals(KALEIDOSCOPE, WaveScene.readSymmetry(prefs));
+
+        when(prefs.getString("vis3_symmetry", null)).thenReturn("cross", "none");
+        assertEquals(CROSS, WaveScene.readSymmetry(prefs));
+        assertEquals(NONE, WaveScene.readSymmetry(prefs));
+    }
+
+    @Test
+    public void kaleidoscopeHonorsPageRotationAndScreenFit() {
+        WaveScene scene = new WaveScene(1080, 2400, WaveScene.Mode.FFT, null);
+        scene.updateMvp(KALEIDOSCOPE);
+        float diagonalScale = scene.mSymmetryMvps[0][0];
+
+        scene.mFitScreen = true;
+        scene.updateMvp(KALEIDOSCOPE);
+        float fittedScale = scene.baseScale();
+        assertTrue(fittedScale < diagonalScale);
+        assertEquals(fittedScale, scene.mSymmetryMvps[0][0], 0.00001f);
+
+        scene.mRotationMode = PageRotation.MODE_PER_PAGE;
+        scene.setScrollStep(0.25f);
+        scene.setOffset(0.25f, 0f, 0, 0);
+        scene.updateMvp(KALEIDOSCOPE);
+        assertEquals(-0.5f * fittedScale, scene.mSymmetryMvps[0][0], 0.00001f);
+        assertEquals(
+                (float) Math.sin(Math.toRadians(120)) * fittedScale * 1080f / 2400f,
+                scene.mSymmetryMvps[0][1],
+                0.00001f);
+    }
+
+    @Test
+    public void kaleidoscopeCapsBarsUsingTheLargestProjectedCopy() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        scene.setSpectrumBarHeight(50);
+        scene.mPointData[1] = 1000f;
+        scene.mPointData[5] = -1000f;
+        scene.updateBuffers();
+        scene.updateMvp(KALEIDOSCOPE);
+        scene.applySpectrumBarHeight(KALEIDOSCOPE);
+
+        // The vertical layer sends bar height across the narrower screen axis.
+        float[] verticalLayer = scene.mSymmetryMvps[4];
+        assertEquals(0.5f, Math.abs(scene.mPositions[1] * verticalLayer[4]), 0.001f);
+        assertEquals(-scene.mPositions[1], scene.mPositions[3], 0.001f);
     }
 
     // ---- Idle wave generation ----

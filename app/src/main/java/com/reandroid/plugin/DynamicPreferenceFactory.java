@@ -587,6 +587,14 @@ public final class DynamicPreferenceFactory {
                     lp.setEntries(l);
                 }
                 String defaultEntry = item.optString("default", "");
+                // Choose the upgrade default before ListPreference persists its initial value.
+                JSONObject legacySwitch = item.optJSONObject("legacySwitch");
+                if (legacySwitch != null
+                        && prefs != null
+                        && !prefs.contains(key)
+                        && Boolean.TRUE.equals(prefs.getAll().get(legacySwitch.optString("key")))) {
+                    defaultEntry = legacySwitch.optString("enabledValue", defaultEntry);
+                }
                 lp.setDefaultValue(defaultEntry);
                 registerValue(lp, key, defaultEntry);
                 return lp;

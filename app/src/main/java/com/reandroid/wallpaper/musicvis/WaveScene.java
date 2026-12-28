@@ -39,17 +39,24 @@ public final class WaveScene extends AudioVisBase {
     private static final int DEFAULT_BAR_HEIGHT = 100;
     private volatile float mSpectrumBarScale = 1f;
 
-    private static final String PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
-    /** 万花筒画法：频谱带按 ±45° 旋转，并各自做一次左右镜像后叠加。 */
-    static final int KALEIDO_COPIES = 8;
+    private static final String PREF_SYMMETRY = "vis3_symmetry";
+    private static final String LEGACY_PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
 
-    private static final float[] KALEIDO_ANGLES = {0f, 45f, 90f, 135f};
+    enum Symmetry {
+        NONE(0),
+        KALEIDOSCOPE(8),
+        CROSS(4);
 
-    /** 仅 FFT（vis3）生效的万花筒样式开关。 */
-    boolean mKaleidoscope;
+        final int copies;
 
-    final float[][] mKaleidoMvps = new float[KALEIDO_COPIES][16];
-    private final float[] mKaleidoScratch = new float[16];
+        Symmetry(int copies) {
+            this.copies = copies;
+        }
+    }
+
+    volatile Symmetry mSymmetry = Symmetry.NONE;
+    final float[][] mSymmetryMvps = new float[Symmetry.KALEIDOSCOPE.copies][16];
+    private final float[] mSymmetryModel = new float[16];
 
     final Mode mMode;
 
@@ -209,9 +216,25 @@ public final class WaveScene extends AudioVisBase {
         mSlowFall = p.getBoolean("musicvis_slow_fall", false);
         if (mMode == Mode.FFT) {
             setSpectrumBarHeight(safeGetInt(p, PREF_SPECTRUM_BAR_HEIGHT, DEFAULT_BAR_HEIGHT));
-            mKaleidoscope = p.getBoolean(PREF_KALEIDOSCOPE, false);
-        } else {
-            mKaleidoscope = false;
+            mSymmetry = readSymmetry(p);
+        }
+    }
+
+    static Symmetry readSymmetry(SharedPreferences prefs) {
+        String value = safeGetString(prefs, PREF_SYMMETRY, null);
+        if (value == null) {
+            // The engine may start before the settings list writes the new preference.
+            return Boolean.TRUE.equals(prefs.getAll().get(LEGACY_PREF_KALEIDOSCOPE))
+                    ? Symmetry.KALEIDOSCOPE
+                    : Symmetry.NONE;
+        }
+        switch (value) {
+            case "kaleidoscope":
+                return Symmetry.KALEIDOSCOPE;
+            case "cross":
+                return Symmetry.CROSS;
+            default:
+                return Symmetry.NONE;
         }
     }
 
@@ -776,12 +799,19 @@ public final class WaveScene extends AudioVisBase {
     }
 
     /** Apply the standalone Spectrum setting after projection and vertex positions are updated. */
-    void applySpectrumBarHeight() {
+    void applySpectrumBarHeight(Symmetry symmetry) {
         float scale = mSpectrumBarScale;
         if (mMode != Mode.FFT || scale == 1f) return;
 
         // A bar's world Y projects onto both screen axes when the scene rotates.
-        float clipUnitsPerBarUnit = Math.max(Math.abs(mMvp[4]), Math.abs(mMvp[5]));
+        float clipUnitsPerBarUnit = 0f;
+        if (symmetry == Symmetry.NONE) {
+            clipUnitsPerBarUnit = barClipScale(mMvp);
+        } else {
+            for (int i = 0; i < symmetry.copies; i++) {
+                clipUnitsPerBarUnit = Math.max(clipUnitsPerBarUnit, barClipScale(mSymmetryMvps[i]));
+            }
+        }
         float maxHalfHeight = scale < 1f && clipUnitsPerBarUnit > 0f
                 ? scale / clipUnitsPerBarUnit
                 : Float.POSITIVE_INFINITY;
@@ -789,6 +819,10 @@ public final class WaveScene extends AudioVisBase {
             float scaled = mPositions[i] * scale;
             mPositions[i] = Math.copySign(Math.min(Math.abs(scaled), maxHalfHeight), scaled);
         }
+    }
+
+    private static float barClipScale(float[] matrix) {
+        return Math.max(Math.abs(matrix[4]), Math.abs(matrix[5]));
     }
 
     /** Build mAdjustData[] from HSL state. */
@@ -806,7 +840,7 @@ public final class WaveScene extends AudioVisBase {
 
     // ---- MVP ----
 
-    void updateMvp() {
+    void updateMvp(Symmetry symmetry) {
         float left, right, bottom, top;
         if (mWidth > mHeight) {
             float aspect = (float) mWidth / (float) mHeight;
@@ -823,6 +857,11 @@ public final class WaveScene extends AudioVisBase {
         }
         Mat4.orthoM(mProj, left, right, bottom, top, -1f, 1f);
 
+        if (symmetry != Symmetry.NONE) {
+            buildSymmetryMvps(symmetry);
+            return;
+        }
+
         // 基准比例默认是 AOSP 的 0.004165f(≈2/480，竖屏恒有约 480 条可见、其余在屏外)；
         // 打开 musicvis_fit_screen 后按屏幕短边缩放，采样与物理像素约 1:1。见 AudioVisBase#baseScale。
         float scale =
@@ -832,34 +871,26 @@ public final class WaveScene extends AudioVisBase {
         Mat4.scaleM(mModel, scale, scale, scale);
 
         Mat4.multiplyMM(mMvp, mProj, mModel);
-
-        if (mKaleidoscope && mMode == Mode.FFT) {
-            buildKaleidoMvps();
-        }
     }
 
     /**
-     * 万花筒模式的 4 份矩阵：±45° 旋转 × 是否左右镜像。
+     * 围绕翻页或节拍角度布置频谱带，每条带叠加自身和左右镜像。
      *
      * <p>频谱数据本身关于水平轴对称（每根柱子同时画 +v 与 -v），因此再加左右镜像
-     * 就得到上下左右四向对称；长度按屏幕对角线铺满。
+     * 就得到对称图案。默认按对角线铺满；「显示更多采样」使用短边采样比例。
      */
-    private void buildKaleidoMvps() {
+    private void buildSymmetryMvps(Symmetry symmetry) {
         float aspect = (float) Math.max(mWidth, mHeight) / (float) Math.min(mWidth, mHeight);
         float diagonal = 2f * (float) Math.sqrt(1f + aspect * aspect);
-        float geoScale = diagonal * 1.12f / LINE_COUNT;
-        int index = 0;
-        for (int a = 0; a < KALEIDO_ANGLES.length; a++) {
-            for (int mirror = 0; mirror < 2; mirror++) {
-                float[] model = mKaleidoScratch;
-                Mat4.setIdentityM(model);
-                Mat4.rotateM(model, KALEIDO_ANGLES[a], 0f, 0f, 1f);
-                if (mirror != 0) {
-                    Mat4.scaleM(model, -1f, 1f, 1f);
-                }
-                Mat4.scaleM(model, geoScale, geoScale, 1f);
-                Mat4.multiplyMM(mKaleidoMvps[index++], mProj, model);
-            }
+        float geoScale = mFitScreen ? baseScale() : diagonal * 1.12f / LINE_COUNT;
+        float angleStep = 360f / symmetry.copies;
+        for (int i = 0; i < symmetry.copies; i++) {
+            float[] model = mSymmetryModel;
+            Mat4.setIdentityM(model);
+            Mat4.rotateM(model, mYRotation + (i / 2) * angleStep, 0f, 0f, 1f);
+            float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
+            Mat4.scaleM(model, scaleX, geoScale, 1f);
+            Mat4.multiplyMM(mSymmetryMvps[i], mProj, model);
         }
     }
 }

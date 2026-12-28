@@ -59,7 +59,7 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    /** 万花筒着色器：mvp + vec4(uParams)，其中 uParams.x = 层亮度。 */
+    /** 万花筒着色器：MVP、层亮度和 HSL。 */
     private static final int KALEIDO_PUSH_FLOATS = 20;
 
     private static final int KALEIDO_PUSH_BYTES = KALEIDO_PUSH_FLOATS * 4;
@@ -92,7 +92,7 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
     private VkPass mColorStrip;
     private VkPass mColorLine;
 
-    /** vis3 万花筒模式：每层一份 pass，共享频谱缓冲和线条纹理，逐层推送不同的 MVP。 */
+    /** vis3 对称样式：每层共享频谱缓冲和纹理，使用各自的 MVP。 */
     private VkPass[] mKaleidoStrip;
 
     private VkPass[] mKaleidoLine;
@@ -170,7 +170,6 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
         synchronized (scene) {
             scene.setPluginPrefs(prefs);
         }
-        applyClearColor(scene);
     }
 
     @Override
@@ -310,31 +309,34 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
         if (mMode == WaveScene.Mode.FFT) {
             String kVert = KALEIDO_SHADER_PREFIX + ".vert.spv";
             String kFrag = KALEIDO_SHADER_PREFIX + ".frag.spv";
-            mKaleidoStrip = new VkPass[WaveScene.KALEIDO_COPIES];
-            mKaleidoLine = new VkPass[WaveScene.KALEIDO_COPIES];
-            for (int i = 0; i < WaveScene.KALEIDO_COPIES; i++) {
+            int maxCopies = WaveScene.Symmetry.KALEIDOSCOPE.copies;
+            mKaleidoStrip = new VkPass[maxCopies];
+            mKaleidoLine = new VkPass[maxCopies];
+            for (int i = 0; i < maxCopies; i++) {
                 mKaleidoStrip[i] = addPass(
-                        scene,
-                        kVert,
-                        kFrag,
-                        new int[] {2, 2},
-                        PLAIN_STRIDE_BYTES,
-                        PLAIN_BUFFER,
-                        VkPass.TOPOLOGY_TRIANGLE_STRIP,
-                        VkPass.BLEND_ADDITIVE,
-                        KALEIDO_PUSH_BYTES,
-                        LINE_TEXTURE);
+                                scene,
+                                kVert,
+                                kFrag,
+                                new int[] {2, 2},
+                                PLAIN_STRIDE_BYTES,
+                                PLAIN_BUFFER,
+                                VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                                VkPass.BLEND_ADDITIVE,
+                                KALEIDO_PUSH_BYTES,
+                                LINE_TEXTURE)
+                        .texture(1, GREY_TEXTURE);
                 mKaleidoLine[i] = addPass(
-                        scene,
-                        kVert,
-                        kFrag,
-                        new int[] {2, 2},
-                        PLAIN_STRIDE_BYTES,
-                        PLAIN_BUFFER,
-                        VkPass.TOPOLOGY_LINE_LIST,
-                        VkPass.BLEND_ADDITIVE,
-                        KALEIDO_PUSH_BYTES,
-                        LINE_TEXTURE);
+                                scene,
+                                kVert,
+                                kFrag,
+                                new int[] {2, 2},
+                                PLAIN_STRIDE_BYTES,
+                                PLAIN_BUFFER,
+                                VkPass.TOPOLOGY_LINE_LIST,
+                                VkPass.BLEND_ADDITIVE,
+                                KALEIDO_PUSH_BYTES,
+                                LINE_TEXTURE)
+                        .texture(1, GREY_TEXTURE);
             }
         }
 
@@ -403,19 +405,20 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
 
         synchronized (s) {
             recreateFftCaptureIfNeeded(s);
+            // 设置页可以直接更新 WaveScene，无需经过 onPluginPrefsChanged。
+            applyClearColor(s);
+
+            WaveScene.Symmetry symmetry =
+                    mKaleidoStrip != null ? s.mSymmetry : WaveScene.Symmetry.NONE;
+            boolean recolor = s.mRecolorEnabled;
+            boolean strip = s.mUseTriangleStrip;
 
             s.updateWaveData(timeMs);
             s.applyIdleAndFade();
             s.updateBuffers();
             s.updateAdjustBuffer();
-            s.updateMvp();
-            s.applySpectrumBarHeight();
-
-            boolean recolor = s.mRecolorEnabled;
-            boolean strip = s.mUseTriangleStrip;
-
-            buildVertices(s, recolor);
-            Mat4.multiplyMM(mPush, CLIP_CORRECTION, s.mMvp);
+            s.updateMvp(symmetry);
+            s.applySpectrumBarHeight(symmetry);
 
             frame.setVertexCount(mPlainStrip, 0);
             frame.setVertexCount(mPlainLine, 0);
@@ -423,20 +426,23 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
             frame.setVertexCount(mColorLine, 0);
             zeroKaleidoPasses(frame);
 
-            if (s.mKaleidoscope && s.mMode == WaveScene.Mode.FFT && mKaleidoStrip != null) {
+            if (symmetry != WaveScene.Symmetry.NONE) {
                 buildVertices(s, false);
                 mPlainVertices.position(0);
                 frame.upload(PLAIN_BUFFER, mPlainVertices, VERTEX_COUNT * PLAIN_STRIDE_BYTES);
                 VkPass[] layers = strip ? mKaleidoStrip : mKaleidoLine;
-                for (int i = 0; i < WaveScene.KALEIDO_COPIES; i++) {
-                    Mat4.multiplyMM(mKaleidoPush, CLIP_CORRECTION, s.mKaleidoMvps[i]);
-                    mKaleidoPush[16] = KALEIDO_INTENSITY;
+                mKaleidoPush[16] = KALEIDO_INTENSITY;
+                System.arraycopy(s.mAdjustData, 0, mKaleidoPush, 17, 3);
+                for (int i = 0; i < symmetry.copies; i++) {
+                    Mat4.multiplyMM(mKaleidoPush, CLIP_CORRECTION, s.mSymmetryMvps[i]);
                     frame.pushConstants(layers[i], mKaleidoPush);
                     frame.setVertexCount(layers[i], VERTEX_COUNT);
                 }
                 return;
             }
 
+            buildVertices(s, recolor);
+            Mat4.multiplyMM(mPush, CLIP_CORRECTION, s.mMvp);
             VkPass active;
             ByteBuffer buffer;
             int strideBytes;
