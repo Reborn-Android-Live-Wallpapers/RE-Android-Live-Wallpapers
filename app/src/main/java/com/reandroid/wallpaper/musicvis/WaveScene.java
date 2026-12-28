@@ -228,13 +228,17 @@ public final class WaveScene extends AudioVisBase {
                     ? Symmetry.KALEIDOSCOPE
                     : Symmetry.NONE;
         }
-        switch (value) {
+                switch (value) {
             case "kaleidoscope":
                 return Symmetry.KALEIDOSCOPE;
             case "cross":
                 return Symmetry.CROSS;
+            case "dual_cross":
+                return Symmetry.DUAL_CROSS;
             default:
                 return Symmetry.NONE;
+        }
+
         }
     }
 
@@ -879,17 +883,26 @@ public final class WaveScene extends AudioVisBase {
      * <p>频谱数据本身关于水平轴对称（每根柱子同时画 +v 与 -v），因此再加左右镜像
      * 就得到对称图案。默认按对角线铺满；「显示更多采样」使用短边采样比例。
      */
-    private void buildSymmetryMvps(Symmetry symmetry) {
-        float aspect = (float) Math.max(mWidth, mHeight) / (float) Math.min(mWidth, mHeight);
+        private void buildSymmetryMvps(Symmetry symmetry) {
+        float aspect = (float) Math.max(mWidth, mHeight) / Math.min(mWidth, mHeight);
         float diagonal = 2f * (float) Math.sqrt(1f + aspect * aspect);
-        float geoScale = mFitScreen ? baseScale() : diagonal * 1.12f / LINE_COUNT;
+        float geoScale = mFitScreen ? baseScale() : diagonal * 1.1f / LINE_COUNT;
         float angleStep = 360f / symmetry.copies;
+
         for (int i = 0; i < symmetry.copies; i++) {
             float[] model = mSymmetryModel;
             Mat4.setIdentityM(model);
-            Mat4.rotateM(model, mYRotation + (i / 2) * angleStep, 0f, 0f, 1f);
-            float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
-            Mat4.scaleM(model, scaleX, geoScale, 1f);
+
+            if (symmetry == Symmetry.DUAL_CROSS) {
+                float angle = (i == 0) ? (45f - mYRotation) : (-45f + mYRotation);
+                Mat4.rotateM(model, angle, 0f, 0f, 1f);
+                float fullEdgeScale = diagonal * 2.5f / LINE_COUNT;
+                Mat4.scaleM(model, fullEdgeScale, fullEdgeScale, 1f);
+            } else {
+                Mat4.rotateM(model, mYRotation + (i / 2) * angleStep, 0f, 0f, 1f);
+                float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
+                Mat4.scaleM(model, scaleX, geoScale, 1f);
+            }
             Mat4.multiplyMM(mSymmetryMvps[i], mProj, model);
         }
     }
