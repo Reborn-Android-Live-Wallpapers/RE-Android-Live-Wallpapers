@@ -17,8 +17,7 @@ import java.nio.ByteOrder;
  * Galaxy4 的 VK 渲染器 —— 壁纸与预览共用。
  *
  * <p>四个 pass 全部由通用 {@code VkPassRenderer} 执行，这里只声明它们并每帧喂数据：
- * 背景四边形、云、环绕星星、静态星星。顶点布局/混合/纹理绑定与旧的
- * {@code galaxy4vk_jni.cpp} 完全一致。
+ * 背景四边形、云、环绕星星、静态星星。
  */
 final class Galaxy4VkDelegate extends VkPassRendererDelegate {
 

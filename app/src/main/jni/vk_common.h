@@ -205,6 +205,7 @@ public:
         vkGetPhysicalDeviceFeatures(physicalDevice_, &supported);
         VkPhysicalDeviceFeatures features{};
         features.largePoints = supported.largePoints;
+        features.textureCompressionASTC_LDR = supported.textureCompressionASTC_LDR;
         const char* devExts[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
         VkDeviceCreateInfo dci{};
@@ -627,14 +628,13 @@ public:
 
     // ─── generic texture upload (parameterized) ───
 
-    bool uploadTextureLocked(uint32_t& texId, VkImage& image, VkDeviceMemory& mem,
+    bool uploadTextureLocked(VkImage& image, VkDeviceMemory& mem,
                               VkImageView& view, VkSampler& sampler,
-                              VkDescriptorSet descSet, uint32_t binding,
-                              const int32_t* rgbaPixels, uint32_t w, uint32_t h,
+                              const void* pixels, VkDeviceSize imageSize, VkFormat format,
+                              uint32_t w, uint32_t h,
                               VkFilter filter, VkSamplerAddressMode addressMode,
                               VkFilter minFilter = VK_FILTER_MAX_ENUM) {
-        if (rgbaPixels == nullptr || w == 0 || h == 0) return false;
-        VkDeviceSize imageSize = static_cast<VkDeviceSize>(w) * h * 4;
+        if (pixels == nullptr || imageSize == 0 || w == 0 || h == 0) return false;
 
         VkBuffer stageBuf = VK_NULL_HANDLE;
         VkDeviceMemory stageMem = VK_NULL_HANDLE;
@@ -660,19 +660,13 @@ public:
         if (vkMapMemory(device_, stageMem, 0, imageSize, 0, &mapped) != VK_SUCCESS || mapped == nullptr) {
             vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false;
         }
-        std::memcpy(mapped, rgbaPixels, imageSize);
+        std::memcpy(mapped, pixels, imageSize);
         vkUnmapMemory(device_, stageMem);
-
-        // Destroy old texture if exists
-        if (view != VK_NULL_HANDLE) vkDestroyImageView(device_, view, nullptr);
-        if (sampler != VK_NULL_HANDLE) vkDestroySampler(device_, sampler, nullptr);
-        if (image != VK_NULL_HANDLE) vkDestroyImage(device_, image, nullptr);
-        if (mem != VK_NULL_HANDLE) vkFreeMemory(device_, mem, nullptr);
 
         VkImageCreateInfo ii{};
         ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         ii.imageType = VK_IMAGE_TYPE_2D;
-        ii.format = VK_FORMAT_R8G8B8A8_UNORM;
+        ii.format = format;
         ii.extent = {w, h, 1};
         ii.mipLevels = 1;
         ii.arrayLayers = 1;
@@ -691,12 +685,12 @@ public:
         mai.allocationSize = imr.size;
         mai.memoryTypeIndex = vkFindMemoryType(physicalDevice_, imr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         if (vkAllocateMemory(device_, &mai, nullptr, &mem) != VK_SUCCESS || mem == VK_NULL_HANDLE) {
-            vkDestroyImage(device_, image, nullptr); vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false;
+            vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false;
         }
         vkBindImageMemory(device_, image, mem, 0);
 
         VkCommandBuffer cb = beginOneTimeCommandsLocked();
-        if (cb == VK_NULL_HANDLE) { vkDestroyImage(device_, image, nullptr); vkFreeMemory(device_, mem, nullptr); vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false; }
+        if (cb == VK_NULL_HANDLE) { vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false; }
 
         transitionImageLayoutLocked(cb, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         VkBufferImageCopy region{};
@@ -707,7 +701,7 @@ public:
         transitionImageLayoutLocked(cb, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
         if (!endOneTimeCommandsLocked(cb)) {
-            vkDestroyImage(device_, image, nullptr); vkFreeMemory(device_, mem, nullptr); vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false;
+            vkDestroyBuffer(device_, stageBuf, nullptr); vkFreeMemory(device_, stageMem, nullptr); return false;
         }
 
         vkDestroyBuffer(device_, stageBuf, nullptr);
@@ -717,11 +711,11 @@ public:
         vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         vi.image = image;
         vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        vi.format = VK_FORMAT_R8G8B8A8_UNORM;
+        vi.format = format;
         vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         vi.subresourceRange.levelCount = 1;
         vi.subresourceRange.layerCount = 1;
-        vkCreateImageView(device_, &vi, nullptr, &view);
+        if (vkCreateImageView(device_, &vi, nullptr, &view) != VK_SUCCESS) return false;
 
         VkSamplerCreateInfo sci{};
         sci.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
@@ -731,23 +725,7 @@ public:
         sci.addressModeU = addressMode;
         sci.addressModeV = addressMode;
         sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        vkCreateSampler(device_, &sci, nullptr, &sampler);
-
-        if (descSet != VK_NULL_HANDLE) {
-            VkDescriptorImageInfo dii{};
-            dii.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            dii.imageView = view;
-            dii.sampler = sampler;
-            VkWriteDescriptorSet wds{};
-            wds.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            wds.dstSet = descSet;
-            wds.dstBinding = binding;
-            wds.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            wds.descriptorCount = 1;
-            wds.pImageInfo = &dii;
-            vkUpdateDescriptorSets(device_, 1, &wds, 0, nullptr);
-        }
-        return true;
+        return vkCreateSampler(device_, &sci, nullptr, &sampler) == VK_SUCCESS;
     }
 
     // ─── member access ─── via hooks that Derived overrides ───

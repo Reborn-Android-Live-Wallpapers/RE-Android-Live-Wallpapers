@@ -58,6 +58,9 @@ public final class VkPass {
     boolean depthWrite;
 
     String bufferName = "";
+    String indexBufferName;
+    String uniformBufferName;
+    String postProcessTarget;
     int vertexCount;
     boolean clear;
     int pushConstantBytes;
@@ -86,6 +89,25 @@ public final class VkPass {
     public VkPass buffer(String name, int vertexCount) {
         this.bufferName = name;
         this.vertexCount = vertexCount;
+        return this;
+    }
+
+    /** Draws unsigned 16-bit indices from an index buffer. */
+    public VkPass indexed(String name, int indexCount) {
+        indexBufferName = name;
+        vertexCount = indexCount;
+        return this;
+    }
+
+    /** Binds a uniform buffer to set 0, binding 8. */
+    public VkPass uniforms(String name) {
+        uniformBufferName = name;
+        return this;
+    }
+
+    /** Runs after the scene is rendered offscreen. An empty target writes to the screen. */
+    public VkPass postProcess(String target) {
+        postProcessTarget = target;
         return this;
     }
 

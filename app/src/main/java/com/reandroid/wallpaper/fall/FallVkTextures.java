@@ -1,104 +1,47 @@
 package com.reandroid.wallpaper.fall;
 
 import android.content.Context;
-import android.content.res.AssetManager;
 import android.graphics.Bitmap;
-import android.view.Surface;
 
+import com.reandroid.plugin.VkPassScene;
 import com.reandroid.utils.AssetLoader;
 import com.reandroid.utils.SkyField;
 
 import java.util.ArrayList;
 import java.util.List;
 
-final class FallVKNative {
-    static {
-        System.loadLibrary("rebornvk");
-    }
+final class FallVkTextures {
+    private FallVkTextures() {}
 
-    private FallVKNative() {}
-
-    static native long nCreateRenderer(AssetManager assetManager);
-
-    static native void nDestroyRenderer(long handle);
-
-    static native boolean nOnSurfaceCreated(long handle, Surface surface, int width, int height);
-
-    static native void nOnSurfaceChanged(long handle, Surface surface, int width, int height);
-
-    static native void nOnSurfaceDestroyed(long handle);
-
-    static native void nRenderFrame(
-            long handle,
-            float[] lighting,
-            float[] algaeParams,
-            float[] glowParams,
-            boolean glowEnabled,
-            float[] projectionMatrix,
-            float[] viewMatrix,
-            float[] leavesData,
-            int leafCount,
-            float xOffset,
-            float[] waterVertices,
-            float[] waterTexCoords,
-            short[] waterIndices,
-            int waterVertexCount,
-            int waterIndexCount,
-            float[] dropData,
-            float[] algaePower,
-            float[] algaeWorld,
-            int dropCount,
-            float glHeight,
-            float bgScale,
-            float meshScaleX,
-            float meshScaleY,
-            float dxMul,
-            int rotate);
-
-    /** 河床遮罩：单通道字节（白=天空 黑=树）。 */
-    static native void nSetMaskTexture(long handle, byte[] mask, int width, int height);
-
-    /** 河床天空：24x64 的色带像素。 */
-    static native void nSetSkyTexture(long handle, int[] argbPixels, int width, int height);
-
-    /** 蓝藻噪声：单通道字节，REPEAT 采样（水面与叶子共用一张）。 */
-    static native void nSetAlgaeTexture(long handle, byte[] pixels, int width, int height);
-
-    static native void nSetLeafTexture(long handle, int[] argbPixels, int width, int height);
-
-    static native void nSetLeafAtlasFrameCount(long handle, int frameCount);
-
-    static native boolean nIsVulkanSupported();
-
-    static int uploadTextures(Context context, long handle, boolean greenLeaves) {
-        uploadMaskTexture(context, handle);
-        uploadSkyTexture(context, handle);
-        uploadAlgaeTexture(context, handle);
-        return uploadLeafAtlas(context, handle, greenLeaves);
+    static int uploadTextures(Context context, VkPassScene scene, boolean greenLeaves) {
+        uploadMaskTexture(context, scene);
+        uploadSkyTexture(context, scene);
+        uploadAlgaeTexture(context, scene);
+        return uploadLeafAtlas(context, scene, greenLeaves);
     }
 
     /** 蓝藻的团状噪声：灰度图，只取红通道（与 GLES 的 decodeMask 同一条路径）。 */
-    private static void uploadAlgaeTexture(Context context, long handle) {
-        if (context == null || handle == 0L) {
+    private static void uploadAlgaeTexture(Context context, VkPassScene scene) {
+        if (context == null || scene == null) {
             return;
         }
         AssetLoader.Mask noise = AssetLoader.decodeMask(context, "fall/drawable/algae_noise.png");
         if (noise == null || noise.pixels.length == 0) {
             return;
         }
-        nSetAlgaeTexture(handle, noise.pixels, noise.width, noise.height);
+        scene.setMaskTexture("algae", noise.pixels, noise.width, noise.height);
     }
 
     /** 河床的树：白底黑图 -> 单通道遮罩。 */
-    private static void uploadMaskTexture(Context context, long handle) {
-        if (context == null || handle == 0L) {
+    private static void uploadMaskTexture(Context context, VkPassScene scene) {
+        if (context == null || scene == null) {
             return;
         }
         AssetLoader.Mask mask = AssetLoader.decodeMask(context, "fall/drawable/pond_mask.png");
         if (mask == null || mask.pixels.length == 0) {
             return;
         }
-        nSetMaskTexture(handle, mask.pixels, mask.width, mask.height);
+        scene.setMaskTexture("mask", mask.pixels, mask.width, mask.height);
     }
 
     /** 四条天空色带：晨、昼、昏、夜。首次用到时解析并缓存。 */
@@ -118,8 +61,8 @@ final class FallVKNative {
      * <p>混色放在水面着色器里做（权重每帧随 drop UBO 传入），所以日夜过渡是逐帧连续的，
      * 也不会每一帧都重建一次贴图。
      */
-    private static void uploadSkyTexture(Context context, long handle) {
-        if (context == null || handle == 0L) {
+    private static void uploadSkyTexture(Context context, VkPassScene scene) {
+        if (context == null || scene == null) {
             return;
         }
         int[][] fields = loadSkyFields(context);
@@ -133,7 +76,7 @@ final class FallVKNative {
         System.arraycopy(fields[0], 0, stacked, size, size);
         System.arraycopy(fields[2], 0, stacked, size * 2, size);
         System.arraycopy(fields[1], 0, stacked, size * 3, size);
-        nSetSkyTexture(handle, stacked, width, height * 4);
+        scene.setTexture("sky", stacked, width, height * 4);
     }
 
     private static int[][] loadSkyFields(Context context) {
@@ -150,7 +93,7 @@ final class FallVKNative {
         return fields;
     }
 
-    private static int uploadLeafAtlas(Context context, long handle, boolean greenLeavesEnabled) {
+    static int uploadLeafAtlas(Context context, VkPassScene scene, boolean greenLeavesEnabled) {
         String[] candidates;
         if (greenLeavesEnabled) {
             candidates = new String[] {
@@ -201,8 +144,7 @@ final class FallVKNative {
         }
 
         if (leafBitmaps.isEmpty()) {
-            uploadLeafTexture(context, handle, "fall/drawable/leaves_5.png");
-            nSetLeafAtlasFrameCount(handle, 1);
+            uploadLeafTexture(context, scene, "fall/drawable/leaves_5.png");
             return 1;
         }
 
@@ -223,8 +165,7 @@ final class FallVKNative {
             bitmap.recycle();
         }
 
-        nSetLeafTexture(handle, atlasPixels, atlasWidth, atlasHeight);
-        nSetLeafAtlasFrameCount(handle, frameCount);
+        scene.setTexture("leaves", atlasPixels, atlasWidth, atlasHeight);
         return frameCount;
     }
 
@@ -280,8 +221,8 @@ final class FallVKNative {
         return packed;
     }
 
-    private static void uploadLeafTexture(Context context, long handle, String assetPath) {
-        if (context == null || handle == 0L) {
+    private static void uploadLeafTexture(Context context, VkPassScene scene, String assetPath) {
+        if (context == null || scene == null) {
             return;
         }
 
@@ -295,6 +236,6 @@ final class FallVKNative {
         int[] pixels = new int[width * height];
         System.arraycopy(pixelData, 3, pixels, 0, pixels.length);
 
-        nSetLeafTexture(handle, pixels, width, height);
+        scene.setTexture("leaves", pixels, width, height);
     }
 }

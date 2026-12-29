@@ -59,18 +59,73 @@ void VkPassRenderer::setClearColor(float r, float g, float b, float a) {
 }
 
 void VkPassRenderer::createBuffer(const std::string& name, uint32_t strideBytes,
-                                  uint32_t capacityVertices, bool dynamic) {
+                                  uint32_t capacityVertices, bool dynamic,
+                                  VkBufferUsageFlags usage) {
     std::lock_guard<std::mutex> lock(mutex_);
     BufferEntry entry;
     entry.strideBytes = strideBytes;
     entry.capacityVertices = capacityVertices;
     entry.size = static_cast<VkDeviceSize>(strideBytes) * capacityVertices;
     entry.dynamic = dynamic;
+    entry.usage = usage;
     bool ok = true;
     if (device_ != VK_NULL_HANDLE) {
         ok = createBufferLocked(name, entry);
     }
     if (ok) buffers_[name] = std::move(entry);
+}
+
+void VkPassRenderer::bindBuffers(int passIndex, std::string indices, std::string uniforms) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (passIndex < 0 || static_cast<size_t>(passIndex) >= passes_.size()) return;
+    passes_[passIndex].indexBufferName = std::move(indices);
+    passes_[passIndex].uniformBufferName = std::move(uniforms);
+}
+
+void VkPassRenderer::createRenderTarget(const std::string& name, float scale) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    targets_[name].scale = scale;
+}
+
+void VkPassRenderer::configurePostProcess(int passIndex, std::string target) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (passIndex < 0 || static_cast<size_t>(passIndex) >= passes_.size()) return;
+    passes_[passIndex].postProcess = true;
+    passes_[passIndex].outputTarget = std::move(target);
+}
+
+bool VkPassRenderer::setPostProcessing(const std::string& scene, bool enabled) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const bool wasActive = !sceneTarget_.empty();
+    if (enabled && postProcessReady_ && targets_.count(scene) != 0) {
+        sceneTarget_ = scene;
+    } else {
+        sceneTarget_.clear();
+    }
+    const bool active = !sceneTarget_.empty();
+    if (active != wasActive) LOGI("Offscreen post-processing %s", active ? "enabled" : "disabled");
+    return active;
+}
+
+void VkPassRenderer::beginDraws() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    useQueuedDraws_ = true;
+    queuedDrawCount_ = 0;
+}
+
+void VkPassRenderer::queueDraw(int passIndex, uint32_t first, uint32_t count,
+                               const float* push, size_t floats) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (passIndex < 0 || static_cast<size_t>(passIndex) >= passes_.size()) return;
+    Draw entry{passIndex, first, count};
+    entry.pushFloats = std::min(floats, entry.push.size());
+    if (entry.pushFloats != 0) std::copy_n(push, entry.pushFloats, entry.push.begin());
+    if (queuedDrawCount_ == queuedDraws_.size()) {
+        queuedDraws_.push_back(entry);
+    } else {
+        queuedDraws_[queuedDrawCount_] = entry;
+    }
+    ++queuedDrawCount_;
 }
 
 void VkPassRenderer::createTexture(const std::string& name) {
@@ -107,18 +162,38 @@ void VkPassRenderer::setTexturePixels(const std::string& name, const int32_t* ar
     std::lock_guard<std::mutex> lock(mutex_);
     TextureEntry& tex = textures_[name];
     const size_t count = static_cast<size_t>(width) * height;
-    tex.pending.resize(count);
-    std::memcpy(tex.pending.data(), argb, count * sizeof(uint32_t));
-    vkArgbToRgba(reinterpret_cast<int32_t*>(tex.pending.data()), count);
+    tex.pending.resize(count * 4);
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t pixel = static_cast<uint32_t>(argb[i]);
+        tex.pending[i * 4] = pixel >> 16;
+        tex.pending[i * 4 + 1] = pixel >> 8;
+        tex.pending[i * 4 + 2] = pixel;
+        tex.pending[i * 4 + 3] = pixel >> 24;
+    }
+    tex.format = VK_FORMAT_R8G8B8A8_UNORM;
     tex.pendingWidth = width;
     tex.pendingHeight = height;
     tex.dirty = true;
+    pendingTextureUpload_ = true;
+}
 
-    if (recoveryResult_ == VK_SUCCESS && device_ != VK_NULL_HANDLE
-            && commandPool_ != VK_NULL_HANDLE) {
-        uploadPendingTexturesLocked(false);
-        refreshDescriptorsLocked();
-    }
+void VkPassRenderer::setTextureBytes(const std::string& name, const void* pixels, size_t length,
+        uint32_t width, uint32_t height, VkFormat format) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    TextureEntry& tex = textures_[name];
+    auto* bytes = static_cast<const uint8_t*>(pixels);
+    tex.pending.assign(bytes, bytes + length);
+    tex.format = format;
+    tex.pendingWidth = width;
+    tex.pendingHeight = height;
+    tex.dirty = true;
+    pendingTextureUpload_ = true;
+}
+
+bool VkPassRenderer::hasTexture(const std::string& name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto tex = textures_.find(name);
+    return tex != textures_.end() && tex->second.view != VK_NULL_HANDLE;
 }
 
 void VkPassRenderer::uploadBuffer(const std::string& name, const void* data, size_t bytes) {
@@ -153,7 +228,7 @@ void VkPassRenderer::setVertexCount(int passIndex, uint32_t vertexCount) {
 bool VkPassRenderer::onDeviceCreated() {
     // descriptor 资源可能在 surface 重建时被销毁过，这里与 createPipelinesLocked 共用
     if (descriptorSetLayout_ == VK_NULL_HANDLE) {
-        VkDescriptorSetLayoutBinding bindings[kMaxTextures]{};
+        VkDescriptorSetLayoutBinding bindings[kMaxTextures + 1]{};
         for (uint32_t i = 0; i < kMaxTextures; ++i) {
             bindings[i].binding = i;
             bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -161,9 +236,11 @@ bool VkPassRenderer::onDeviceCreated() {
             bindings[i].stageFlags =
                     VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
         }
+        bindings[kMaxTextures] = {kMaxTextures, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1,
+                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
         VkDescriptorSetLayoutCreateInfo li{};
         li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        li.bindingCount = kMaxTextures;
+        li.bindingCount = kMaxTextures + 1;
         li.pBindings = bindings;
         if (vkCreateDescriptorSetLayout(device_, &li, nullptr, &descriptorSetLayout_) != VK_SUCCESS) {
             LOGE("vkCreateDescriptorSetLayout failed");
@@ -171,15 +248,15 @@ bool VkPassRenderer::onDeviceCreated() {
         }
     }
     if (descriptorPool_ == VK_NULL_HANDLE) {
-        VkDescriptorPoolSize size{};
-        size.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        // 每个 set 按布局占用 kMaxTextures 个 sampler；池子要覆盖 maxSets 份
-        size.descriptorCount = kMaxTextures * 256;
+        VkDescriptorPoolSize sizes[] = {
+            {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxTextures * 256},
+            {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 256},
+        };
         VkDescriptorPoolCreateInfo pi{};
         pi.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         pi.maxSets = 256;
-        pi.poolSizeCount = 1;
-        pi.pPoolSizes = &size;
+        pi.poolSizeCount = 2;
+        pi.pPoolSizes = sizes;
         if (vkCreateDescriptorPool(device_, &pi, nullptr, &descriptorPool_) != VK_SUCCESS) {
             LOGE("vkCreateDescriptorPool failed");
             return false;
@@ -205,6 +282,10 @@ bool VkPassRenderer::createPipelinesLocked() {
         return false;
     }
 
+    if (!targets_.empty()) {
+        postProcessReady_ = createRenderTargetsLocked();
+        if (!postProcessReady_) destroyRenderTargetsLocked();
+    }
     vkResetDescriptorPool(device_, descriptorPool_, 0);
     runtime_.clear();
     runtime_.resize(passes_.size());
@@ -212,138 +293,13 @@ bool VkPassRenderer::createPipelinesLocked() {
     for (size_t i = 0; i < passes_.size(); ++i) {
         const VkPassDesc& pass = passes_[i];
         PassRuntime& rt = runtime_[i];
+        if (pass.postProcess && offscreenRenderPass_ == VK_NULL_HANDLE) continue;
 
-        // 去重键：shader + 顶点布局 + 图元 + 混合 + push constant 大小
-        std::string key = pass.vsPath + "|" + pass.fsPath + "|";
-        for (uint32_t size : pass.attribSizes) key += std::to_string(size) + ",";
-        key += std::to_string(pass.strideBytes) + "|" + std::to_string(pass.primitive) + "|"
-             + std::to_string(pass.blendEnable ? 1 : 0) + ":"
-             + std::to_string(pass.srcColor) + "," + std::to_string(pass.dstColor) + ","
-             + std::to_string(pass.srcAlpha) + "," + std::to_string(pass.dstAlpha) + "|"
-             + std::to_string(pass.pushConstantBytes);
-
-        rt.layout = layoutCache_[pass.pushConstantBytes];
-        auto cachedPipeline = pipelineCache_.find(key);
-        if (cachedPipeline != pipelineCache_.end()) {
-            rt.pipeline = cachedPipeline->second;
-            VkDescriptorSetAllocateInfo alloc{};
-            alloc.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-            alloc.descriptorPool = descriptorPool_;
-            alloc.descriptorSetCount = 1;
-            alloc.pSetLayouts = &descriptorSetLayout_;
-            if (vkAllocateDescriptorSets(device_, &alloc, &rt.descriptors) != VK_SUCCESS) {
-                LOGE("vkAllocateDescriptorSets failed");
-            }
-            continue;
-        }
-
-        VkShaderModule vs = createShaderModuleLocked({pass.vsPath.c_str()});
-        VkShaderModule fs = createShaderModuleLocked({pass.fsPath.c_str()});
-        if (vs == VK_NULL_HANDLE || fs == VK_NULL_HANDLE) {
-            if (vs) vkDestroyShaderModule(device_, vs, nullptr);
-            if (fs) vkDestroyShaderModule(device_, fs, nullptr);
-            LOGE("missing shader %s / %s", pass.vsPath.c_str(), pass.fsPath.c_str());
-            continue;
-        }
-
-        VkPipelineShaderStageCreateInfo stages[2]{};
-        stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-        stages[0].module = vs;
-        stages[0].pName = "main";
-        stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-        stages[1].module = fs;
-        stages[1].pName = "main";
-
-        VkVertexInputBindingDescription binding{};
-        binding.binding = 0;
-        binding.stride = pass.strideBytes;
-        binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-
-        std::vector<VkVertexInputAttributeDescription> attributes;
-        uint32_t offset = 0;
-        for (size_t a = 0; a < pass.attribSizes.size(); ++a) {
-            VkVertexInputAttributeDescription attr{};
-            attr.location = static_cast<uint32_t>(a);
-            attr.binding = 0;
-            attr.format = formatForComponents(pass.attribSizes[a]);
-            attr.offset = offset;
-            offset += pass.attribSizes[a] * sizeof(float);
-            attributes.push_back(attr);
-        }
-
-        VkPipelineVertexInputStateCreateInfo vertexInput{};
-        vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        // 空属性 = 不给顶点缓冲，几何体由 gl_VertexIndex 生成（galaxy 的 bg/light 就是这样）
-        vertexInput.vertexBindingDescriptionCount = attributes.empty() ? 0 : 1;
-        vertexInput.pVertexBindingDescriptions = attributes.empty() ? nullptr : &binding;
-        vertexInput.vertexAttributeDescriptionCount =
-                static_cast<uint32_t>(attributes.size());
-        vertexInput.pVertexAttributeDescriptions =
-                attributes.empty() ? nullptr : attributes.data();
-
-        VkPipelineInputAssemblyStateCreateInfo assembly{};
-        assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        if (pass.primitive == 2) {
-            assembly.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-        } else if (pass.primitive == 3) {
-            assembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
-        } else if (pass.primitive == 4) {
-            assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
-        } else if (pass.triangleStrip) {
-            assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-        } else {
-            assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        }
-
-        VkViewport viewport{0.0f, 0.0f,
-                            static_cast<float>(swapchainExtent_.width),
-                            static_cast<float>(swapchainExtent_.height), 0.0f, 1.0f};
-        VkRect2D scissor{{0, 0}, swapchainExtent_};
-        VkPipelineViewportStateCreateInfo viewportState{};
-        viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        viewportState.viewportCount = 1;
-        viewportState.pViewports = &viewport;
-        viewportState.scissorCount = 1;
-        viewportState.pScissors = &scissor;
-
-        VkPipelineRasterizationStateCreateInfo raster{};
-        raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        raster.lineWidth = 1.0f;
-
-        VkPipelineMultisampleStateCreateInfo multisample{};
-        multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-
-        VkPipelineColorBlendAttachmentState blend{};
-        blend.blendEnable = pass.blendEnable ? VK_TRUE : VK_FALSE;
-        blend.srcColorBlendFactor = static_cast<VkBlendFactor>(pass.srcColor);
-        blend.dstColorBlendFactor = static_cast<VkBlendFactor>(pass.dstColor);
-        blend.srcAlphaBlendFactor = static_cast<VkBlendFactor>(pass.srcAlpha);
-        blend.dstAlphaBlendFactor = static_cast<VkBlendFactor>(pass.dstAlpha);
-        blend.colorWriteMask = 0xF;
-
-        VkPipelineColorBlendStateCreateInfo blendState{};
-        blendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        blendState.attachmentCount = 1;
-        blendState.pAttachments = &blend;
-
-        VkPipelineDepthStencilStateCreateInfo depthState{};
-        depthState.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-        if (depthEnabled_) {
-            depthState.depthTestEnable = pass.depthTest ? VK_TRUE : VK_FALSE;
-            depthState.depthWriteEnable = pass.depthWrite ? VK_TRUE : VK_FALSE;
-            depthState.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
-            depthState.depthBoundsTestEnable = VK_FALSE;
-            depthState.stencilTestEnable = VK_FALSE;
-        }
-
-        VkPushConstantRange pushRange{};
-        pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-        pushRange.size = pass.pushConstantBytes;
-
-        if (rt.layout == VK_NULL_HANDLE) {
+        VkPipelineLayout& layout = layoutCache_[pass.pushConstantBytes];
+        if (layout == VK_NULL_HANDLE) {
+            VkPushConstantRange pushRange{};
+            pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            pushRange.size = pass.pushConstantBytes;
             VkPipelineLayoutCreateInfo layoutInfo{};
             layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
             layoutInfo.setLayoutCount = 1;
@@ -352,39 +308,18 @@ bool VkPassRenderer::createPipelinesLocked() {
                 layoutInfo.pushConstantRangeCount = 1;
                 layoutInfo.pPushConstantRanges = &pushRange;
             }
-            if (vkCreatePipelineLayout(device_, &layoutInfo, nullptr, &rt.layout) != VK_SUCCESS) {
+            if (vkCreatePipelineLayout(device_, &layoutInfo, nullptr, &layout) != VK_SUCCESS) {
                 LOGE("vkCreatePipelineLayout failed");
-                vkDestroyShaderModule(device_, vs, nullptr);
-                vkDestroyShaderModule(device_, fs, nullptr);
+                postProcessReady_ = false;
                 continue;
             }
-            layoutCache_[pass.pushConstantBytes] = rt.layout;
         }
-
-        VkGraphicsPipelineCreateInfo pipelineInfo{};
-        pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        pipelineInfo.stageCount = 2;
-        pipelineInfo.pStages = stages;
-        pipelineInfo.pVertexInputState = &vertexInput;
-        pipelineInfo.pInputAssemblyState = &assembly;
-        pipelineInfo.pViewportState = &viewportState;
-        pipelineInfo.pRasterizationState = &raster;
-        pipelineInfo.pMultisampleState = &multisample;
-        pipelineInfo.pColorBlendState = &blendState;
-        pipelineInfo.pDepthStencilState = depthEnabled_ ? &depthState : nullptr;
-        pipelineInfo.layout = rt.layout;
-        pipelineInfo.renderPass = renderPass_;
-        pipelineInfo.subpass = 0;
-
-        VkResult result = vkCreateGraphicsPipelines(
-                device_, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &rt.pipeline);
-        vkDestroyShaderModule(device_, vs, nullptr);
-        vkDestroyShaderModule(device_, fs, nullptr);
-        if (result != VK_SUCCESS) {
-            LOGE("vkCreateGraphicsPipelines failed: %d", result);
-            continue;
+        rt.layout = layout;
+        const bool outputOffscreen = pass.postProcess && !pass.outputTarget.empty();
+        rt.pipeline = createPipelineLocked(pass, layout, outputOffscreen);
+        if (!pass.postProcess && offscreenRenderPass_ != VK_NULL_HANDLE) {
+            rt.offscreenPipeline = createPipelineLocked(pass, layout, true);
         }
-        pipelineCache_[key] = rt.pipeline;
 
         VkDescriptorSetAllocateInfo alloc{};
         alloc.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
@@ -394,10 +329,161 @@ bool VkPassRenderer::createPipelinesLocked() {
         if (vkAllocateDescriptorSets(device_, &alloc, &rt.descriptors) != VK_SUCCESS) {
             LOGE("vkAllocateDescriptorSets failed");
         }
+        if (pass.postProcess ? rt.pipeline == VK_NULL_HANDLE
+                            : rt.offscreenPipeline == VK_NULL_HANDLE) {
+            postProcessReady_ = false;
+        }
+        if (rt.descriptors == VK_NULL_HANDLE) postProcessReady_ = false;
     }
-
     refreshDescriptorsLocked();
     return true;
+}
+
+VkPipeline VkPassRenderer::createPipelineLocked(
+        const VkPassDesc& pass, VkPipelineLayout layout, bool offscreen) {
+    std::string key = pass.vsPath + "|" + pass.fsPath + "|";
+    for (uint32_t size : pass.attribSizes) key += std::to_string(size) + ",";
+    key += std::to_string(pass.strideBytes) + "|" + std::to_string(pass.primitive) + "|"
+         + std::to_string(pass.blendEnable ? 1 : 0) + ":"
+         + std::to_string(pass.srcColor) + "," + std::to_string(pass.dstColor) + ","
+         + std::to_string(pass.srcAlpha) + "," + std::to_string(pass.dstAlpha) + "|"
+         + std::to_string(pass.pushConstantBytes) + "|"
+         + std::to_string(pass.depthTest) + std::to_string(pass.depthWrite)
+         + std::to_string(offscreen);
+
+    auto cachedPipeline = pipelineCache_.find(key);
+    if (cachedPipeline != pipelineCache_.end()) {
+        return cachedPipeline->second;
+    }
+
+    VkShaderModule vs = createShaderModuleLocked({pass.vsPath.c_str()});
+    VkShaderModule fs = createShaderModuleLocked({pass.fsPath.c_str()});
+    if (vs == VK_NULL_HANDLE || fs == VK_NULL_HANDLE) {
+        if (vs) vkDestroyShaderModule(device_, vs, nullptr);
+        if (fs) vkDestroyShaderModule(device_, fs, nullptr);
+        LOGE("missing shader %s / %s", pass.vsPath.c_str(), pass.fsPath.c_str());
+        return VK_NULL_HANDLE;
+    }
+
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = vs;
+    stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = fs;
+    stages[1].pName = "main";
+
+    VkVertexInputBindingDescription binding{};
+    binding.binding = 0;
+    binding.stride = pass.strideBytes;
+    binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+
+    std::vector<VkVertexInputAttributeDescription> attributes;
+    uint32_t offset = 0;
+    for (size_t a = 0; a < pass.attribSizes.size(); ++a) {
+        VkVertexInputAttributeDescription attr{};
+        attr.location = static_cast<uint32_t>(a);
+        attr.binding = 0;
+        attr.format = formatForComponents(pass.attribSizes[a]);
+        attr.offset = offset;
+        offset += pass.attribSizes[a] * sizeof(float);
+        attributes.push_back(attr);
+    }
+
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    // 空属性 = 不给顶点缓冲，几何体由 gl_VertexIndex 生成（galaxy 的 bg/light 就是这样）
+    vertexInput.vertexBindingDescriptionCount = attributes.empty() ? 0 : 1;
+    vertexInput.pVertexBindingDescriptions = attributes.empty() ? nullptr : &binding;
+    vertexInput.vertexAttributeDescriptionCount =
+            static_cast<uint32_t>(attributes.size());
+    vertexInput.pVertexAttributeDescriptions =
+            attributes.empty() ? nullptr : attributes.data();
+
+    VkPipelineInputAssemblyStateCreateInfo assembly{};
+    assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    if (pass.primitive == 2) {
+        assembly.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+    } else if (pass.primitive == 3) {
+        assembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
+    } else if (pass.primitive == 4) {
+        assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
+    } else if (pass.triangleStrip) {
+        assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    } else {
+        assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    }
+
+    VkPipelineViewportStateCreateInfo viewportState{};
+    viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.viewportCount = 1;
+    viewportState.scissorCount = 1;
+    const VkDynamicState states[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDynamicStateCreateInfo dynamic{};
+    dynamic.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamic.dynamicStateCount = 2;
+    dynamic.pDynamicStates = states;
+
+    VkPipelineRasterizationStateCreateInfo raster{};
+    raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    raster.lineWidth = 1.0f;
+
+    VkPipelineMultisampleStateCreateInfo multisample{};
+    multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    VkPipelineColorBlendAttachmentState blend{};
+    blend.blendEnable = pass.blendEnable ? VK_TRUE : VK_FALSE;
+    blend.srcColorBlendFactor = static_cast<VkBlendFactor>(pass.srcColor);
+    blend.dstColorBlendFactor = static_cast<VkBlendFactor>(pass.dstColor);
+    blend.srcAlphaBlendFactor = static_cast<VkBlendFactor>(pass.srcAlpha);
+    blend.dstAlphaBlendFactor = static_cast<VkBlendFactor>(pass.dstAlpha);
+    blend.colorWriteMask = 0xF;
+
+    VkPipelineColorBlendStateCreateInfo blendState{};
+    blendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    blendState.attachmentCount = 1;
+    blendState.pAttachments = &blend;
+
+    VkPipelineDepthStencilStateCreateInfo depthState{};
+    depthState.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    if (depthEnabled_ && !offscreen) {
+        depthState.depthTestEnable = pass.depthTest ? VK_TRUE : VK_FALSE;
+        depthState.depthWriteEnable = pass.depthWrite ? VK_TRUE : VK_FALSE;
+        depthState.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+        depthState.depthBoundsTestEnable = VK_FALSE;
+        depthState.stencilTestEnable = VK_FALSE;
+    }
+
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.stageCount = 2;
+    pipelineInfo.pStages = stages;
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &assembly;
+    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pRasterizationState = &raster;
+    pipelineInfo.pMultisampleState = &multisample;
+    pipelineInfo.pColorBlendState = &blendState;
+    pipelineInfo.pDepthStencilState = depthEnabled_ && !offscreen ? &depthState : nullptr;
+    pipelineInfo.pDynamicState = &dynamic;
+    pipelineInfo.layout = layout;
+    pipelineInfo.renderPass = offscreen ? offscreenRenderPass_ : renderPass_;
+    pipelineInfo.subpass = 0;
+
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    VkResult result = vkCreateGraphicsPipelines(
+            device_, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);
+    vkDestroyShaderModule(device_, vs, nullptr);
+    vkDestroyShaderModule(device_, fs, nullptr);
+    if (result != VK_SUCCESS) {
+        LOGE("vkCreateGraphicsPipelines failed: %d", result);
+        return VK_NULL_HANDLE;
+    }
+    pipelineCache_[key] = pipeline;
+    return pipeline;
 }
 
 bool VkPassRenderer::onSwapchainCreated() {
@@ -423,22 +509,137 @@ bool VkPassRenderer::onSwapchainCreated() {
 }
 
 bool VkPassRenderer::isSceneReadyLocked() const {
-    for (const PassRuntime& rt : runtime_) {
-        if (rt.pipeline != VK_NULL_HANDLE) return true;
+    for (size_t i = 0; i < runtime_.size(); ++i) {
+        if (!passes_[i].postProcess && runtime_[i].pipeline != VK_NULL_HANDLE) return true;
     }
     return false;
+}
+
+bool VkPassRenderer::createRenderTargetsLocked() {
+    constexpr VkFormat format = VK_FORMAT_R16G16B16A16_SFLOAT;
+    constexpr VkFormatFeatureFlags required = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
+            | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT
+            | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+    VkFormatProperties properties{};
+    vkGetPhysicalDeviceFormatProperties(physicalDevice_, format, &properties);
+    if ((properties.optimalTilingFeatures & required) != required) return false;
+
+    VkAttachmentDescription attachment{};
+    attachment.format = format;
+    attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    attachment.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkAttachmentReference color{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &color;
+    // The blur passes can read a target that is overwritten by a later pass.
+    VkSubpassDependency dependencies[] = {
+        {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_SHADER_READ_BIT,
+         VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0},
+        {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+         VK_ACCESS_SHADER_READ_BIT, 0},
+    };
+    VkRenderPassCreateInfo pass{};
+    pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    pass.attachmentCount = 1;
+    pass.pAttachments = &attachment;
+    pass.subpassCount = 1;
+    pass.pSubpasses = &subpass;
+    pass.dependencyCount = 2;
+    pass.pDependencies = dependencies;
+    if (vkCreateRenderPass(device_, &pass, nullptr, &offscreenRenderPass_) != VK_SUCCESS) return false;
+    offscreenSampler_ = createSampler(device_, VK_FILTER_LINEAR, VK_FILTER_LINEAR,
+            VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    if (offscreenSampler_ == VK_NULL_HANDLE) return false;
+
+    for (auto& entry : targets_) {
+        RenderTarget& target = entry.second;
+        target.extent = {
+            std::max(1u, static_cast<uint32_t>(swapchainExtent_.width * target.scale)),
+            std::max(1u, static_cast<uint32_t>(swapchainExtent_.height * target.scale)),
+        };
+        VkImageCreateInfo image{};
+        image.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        image.imageType = VK_IMAGE_TYPE_2D;
+        image.format = format;
+        image.extent = {target.extent.width, target.extent.height, 1};
+        image.mipLevels = 1;
+        image.arrayLayers = 1;
+        image.samples = VK_SAMPLE_COUNT_1_BIT;
+        image.tiling = VK_IMAGE_TILING_OPTIMAL;
+        image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        if (vkCreateImage(device_, &image, nullptr, &target.image) != VK_SUCCESS) return false;
+        VkMemoryRequirements requirements{};
+        vkGetImageMemoryRequirements(device_, target.image, &requirements);
+        VkMemoryAllocateInfo allocation{};
+        allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        allocation.allocationSize = requirements.size;
+        allocation.memoryTypeIndex = vkFindMemoryType(physicalDevice_, requirements.memoryTypeBits,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (vkAllocateMemory(device_, &allocation, nullptr, &target.memory) != VK_SUCCESS
+                || vkBindImageMemory(device_, target.image, target.memory, 0) != VK_SUCCESS) return false;
+
+        VkImageViewCreateInfo view{};
+        view.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        view.image = target.image;
+        view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view.format = format;
+        view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(device_, &view, nullptr, &target.view) != VK_SUCCESS) return false;
+
+        VkFramebufferCreateInfo framebuffer{};
+        framebuffer.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        framebuffer.renderPass = offscreenRenderPass_;
+        framebuffer.attachmentCount = 1;
+        framebuffer.pAttachments = &target.view;
+        framebuffer.width = target.extent.width;
+        framebuffer.height = target.extent.height;
+        framebuffer.layers = 1;
+        if (vkCreateFramebuffer(device_, &framebuffer, nullptr, &target.framebuffer) != VK_SUCCESS) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void VkPassRenderer::destroyRenderTargetsLocked() {
+    postProcessReady_ = false;
+    sceneTarget_.clear();
+    for (auto& entry : targets_) {
+        RenderTarget& target = entry.second;
+        if (target.framebuffer) vkDestroyFramebuffer(device_, target.framebuffer, nullptr);
+        if (target.view) vkDestroyImageView(device_, target.view, nullptr);
+        if (target.image) vkDestroyImage(device_, target.image, nullptr);
+        if (target.memory) vkFreeMemory(device_, target.memory, nullptr);
+        target = RenderTarget{target.scale};
+    }
+    if (offscreenSampler_) vkDestroySampler(device_, offscreenSampler_, nullptr);
+    if (offscreenRenderPass_) vkDestroyRenderPass(device_, offscreenRenderPass_, nullptr);
+    offscreenSampler_ = VK_NULL_HANDLE;
+    offscreenRenderPass_ = VK_NULL_HANDLE;
 }
 
 void VkPassRenderer::destroyTexturesLocked() {
     if (device_ == VK_NULL_HANDLE) return;
     // 只销毁 GPU 资源；pending 像素保留，surface 重建后可以重新上传
     for (auto& entry : textures_) {
-        TextureEntry& tex = entry.second;
-        if (tex.view != VK_NULL_HANDLE) { vkDestroyImageView(device_, tex.view, nullptr); tex.view = VK_NULL_HANDLE; }
-        if (tex.sampler != VK_NULL_HANDLE) { vkDestroySampler(device_, tex.sampler, nullptr); tex.sampler = VK_NULL_HANDLE; }
-        if (tex.image != VK_NULL_HANDLE) { vkDestroyImage(device_, tex.image, nullptr); tex.image = VK_NULL_HANDLE; }
-        if (tex.memory != VK_NULL_HANDLE) { vkFreeMemory(device_, tex.memory, nullptr); tex.memory = VK_NULL_HANDLE; }
+        destroyTextureLocked(entry.second);
     }
+}
+
+void VkPassRenderer::destroyTextureLocked(TextureEntry& tex) {
+    if (tex.view != VK_NULL_HANDLE) { vkDestroyImageView(device_, tex.view, nullptr); tex.view = VK_NULL_HANDLE; }
+    if (tex.sampler != VK_NULL_HANDLE) { vkDestroySampler(device_, tex.sampler, nullptr); tex.sampler = VK_NULL_HANDLE; }
+    if (tex.image != VK_NULL_HANDLE) { vkDestroyImage(device_, tex.image, nullptr); tex.image = VK_NULL_HANDLE; }
+    if (tex.memory != VK_NULL_HANDLE) { vkFreeMemory(device_, tex.memory, nullptr); tex.memory = VK_NULL_HANDLE; }
 }
 
 void VkPassRenderer::destroyPresentSemaphoresLocked() {
@@ -459,6 +660,7 @@ void VkPassRenderer::destroyPipelinesLocked() {
         if (entry.second != VK_NULL_HANDLE) vkDestroyPipeline(device_, entry.second, nullptr);
     }
     pipelineCache_.clear();
+    destroyRenderTargetsLocked();
     for (auto& entry : layoutCache_) {
         if (entry.second != VK_NULL_HANDLE) vkDestroyPipelineLayout(device_, entry.second, nullptr);
     }
@@ -474,7 +676,7 @@ bool VkPassRenderer::createBufferLocked(const std::string& name, BufferEntry& en
     VkBufferCreateInfo bi{};
     bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     bi.size = entry.size;
-    bi.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    bi.usage = entry.usage;
     bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     if (vkCreateBuffer(device_, &bi, nullptr, &entry.buffer) != VK_SUCCESS) {
         LOGE("vkCreateBuffer(%s) failed", name.c_str());
@@ -516,22 +718,36 @@ void VkPassRenderer::destroyBufferLocked(BufferEntry& entry) {
 
 bool VkPassRenderer::uploadPendingTexturesLocked(bool force) {
     if (device_ == VK_NULL_HANDLE || commandPool_ == VK_NULL_HANDLE) return false;
+    pendingTextureUpload_ = false;
     bool allOk = true;
     for (auto& entry : textures_) {
         TextureEntry& tex = entry.second;
         if (tex.pending.empty()) continue;
         if (!force && !tex.dirty) continue;
         tex.dirty = false;
-        uint32_t unused = 0;
+        if (tex.format == VK_FORMAT_ASTC_4x4_UNORM_BLOCK) {
+            VkPhysicalDeviceFeatures features{};
+            vkGetPhysicalDeviceFeatures(physicalDevice_, &features);
+            VkFormatProperties props{};
+            vkGetPhysicalDeviceFormatProperties(physicalDevice_, tex.format, &props);
+            if (!features.textureCompressionASTC_LDR
+                    || !(props.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)) continue;
+        }
+        TextureEntry replacement;
         if (!uploadTextureLocked(
-                    unused, tex.image, tex.memory, tex.view, tex.sampler,
-                    VK_NULL_HANDLE, 0,
-                    reinterpret_cast<const int32_t*>(tex.pending.data()),
-                    tex.pendingWidth, tex.pendingHeight,
+                    replacement.image, replacement.memory, replacement.view, replacement.sampler,
+                    tex.pending.data(), tex.pending.size(), tex.format, tex.pendingWidth, tex.pendingHeight,
                     tex.magFilter, tex.addressMode, tex.minFilter)) {
             LOGE("uploadTexture(%s) failed", entry.first.c_str());
+            destroyTextureLocked(replacement);
             allOk = false;
+            continue;
         }
+        destroyTextureLocked(tex);
+        tex.image = replacement.image;
+        tex.memory = replacement.memory;
+        tex.view = replacement.view;
+        tex.sampler = replacement.sampler;
     }
     return allOk;
 }
@@ -543,11 +759,17 @@ void VkPassRenderer::refreshDescriptorsLocked() {
         if (rt.descriptors == VK_NULL_HANDLE) continue;
         for (const auto& binding : passes_[i].textures) {
             auto it = textures_.find(binding.second);
-            if (it == textures_.end() || it->second.view == VK_NULL_HANDLE) continue;
             VkDescriptorImageInfo info{};
             info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            info.imageView = it->second.view;
-            info.sampler = it->second.sampler;
+            if (it != textures_.end() && it->second.view != VK_NULL_HANDLE) {
+                info.imageView = it->second.view;
+                info.sampler = it->second.sampler;
+            } else {
+                auto target = targets_.find(binding.second);
+                if (target == targets_.end() || target->second.view == VK_NULL_HANDLE) continue;
+                info.imageView = target->second.view;
+                info.sampler = offscreenSampler_;
+            }
             VkWriteDescriptorSet write{};
             write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             write.dstSet = rt.descriptors;
@@ -555,6 +777,18 @@ void VkPassRenderer::refreshDescriptorsLocked() {
             write.descriptorCount = 1;
             write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             write.pImageInfo = &info;
+            vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
+        }
+        auto uniforms = buffers_.find(passes_[i].uniformBufferName);
+        if (uniforms != buffers_.end() && uniforms->second.buffer != VK_NULL_HANDLE) {
+            VkDescriptorBufferInfo info{uniforms->second.buffer, 0, uniforms->second.size};
+            VkWriteDescriptorSet write{};
+            write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            write.dstSet = rt.descriptors;
+            write.dstBinding = kMaxTextures;
+            write.descriptorCount = 1;
+            write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            write.pBufferInfo = &info;
             vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
         }
     }
@@ -568,6 +802,40 @@ VkResult VkPassRenderer::recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIn
     VkResult result = vkBeginCommandBuffer(cmd, &begin);
     if (result != VK_SUCCESS) return result;
 
+    const RenderTarget* scene = nullptr;
+    if (!sceneTarget_.empty() && postProcessReady_) scene = &targets_.at(sceneTarget_);
+    beginTargetLocked(cmd, imageIndex, scene);
+    if (useQueuedDraws_) {
+        for (size_t i = 0; i < queuedDrawCount_; ++i) {
+            const Draw& draw = queuedDraws_[i];
+            recordDrawLocked(cmd, draw.passIndex, scene != nullptr, draw.first, draw.count,
+                    draw.push.data(), draw.pushFloats);
+        }
+    } else {
+        for (size_t i = 0; i < passes_.size(); ++i) {
+            if (passes_[i].postProcess) continue;
+            recordDrawLocked(cmd, i, scene != nullptr, 0, passes_[i].vertexCount,
+                    runtime_[i].push.data(), runtime_[i].push.size());
+        }
+    }
+    vkCmdEndRenderPass(cmd);
+
+    if (scene != nullptr) {
+        for (size_t i = 0; i < passes_.size(); ++i) {
+            const auto& pass = passes_[i];
+            if (!pass.postProcess) continue;
+            auto target = targets_.find(pass.outputTarget);
+            beginTargetLocked(cmd, imageIndex, target == targets_.end() ? nullptr : &target->second);
+            recordDrawLocked(cmd, i, false, 0, pass.vertexCount,
+                    runtime_[i].push.data(), runtime_[i].push.size());
+            vkCmdEndRenderPass(cmd);
+        }
+    }
+    return vkEndCommandBuffer(cmd);
+}
+
+void VkPassRenderer::beginTargetLocked(
+        VkCommandBuffer cmd, uint32_t imageIndex, const RenderTarget* target) {
     VkClearValue clear{};
     clear.color.float32[0] = clearColor_[0];
     clear.color.float32[1] = clearColor_[1];
@@ -579,50 +847,62 @@ VkResult VkPassRenderer::recordFrameLocked(VkCommandBuffer cmd, uint32_t imageIn
 
     VkRenderPassBeginInfo passBegin{};
     passBegin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    passBegin.renderPass = renderPass_;
-    passBegin.framebuffer = swapchainFramebuffers_[imageIndex];
-    passBegin.renderArea = {{0, 0}, swapchainExtent_};
-    passBegin.clearValueCount = depthEnabled_ ? 2 : 1;
+    const VkExtent2D extent = target != nullptr ? target->extent : swapchainExtent_;
+    passBegin.renderPass = target != nullptr ? offscreenRenderPass_ : renderPass_;
+    passBegin.framebuffer = target != nullptr ? target->framebuffer : swapchainFramebuffers_[imageIndex];
+    passBegin.renderArea = {{0, 0}, extent};
+    passBegin.clearValueCount = depthEnabled_ && target == nullptr ? 2 : 1;
     passBegin.pClearValues = clears;
     vkCmdBeginRenderPass(cmd, &passBegin, VK_SUBPASS_CONTENTS_INLINE);
+    VkViewport viewport{0.0f, 0.0f, static_cast<float>(extent.width),
+                        static_cast<float>(extent.height), 0.0f, 1.0f};
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &passBegin.renderArea);
+}
 
-    for (size_t i = 0; i < passes_.size() && i < runtime_.size(); ++i) {
-        const VkPassDesc& pass = passes_[i];
-        const PassRuntime& rt = runtime_[i];
-        if (rt.pipeline == VK_NULL_HANDLE || rt.layout == VK_NULL_HANDLE) continue;
+void VkPassRenderer::recordDrawLocked(VkCommandBuffer cmd, size_t index, bool offscreen,
+        uint32_t first, uint32_t count, const float* push, size_t pushFloats) {
+    if (count == 0 || index >= runtime_.size()) return;
+    const VkPassDesc& pass = passes_[index];
+    const PassRuntime& rt = runtime_[index];
+    const VkPipeline pipeline = offscreen ? rt.offscreenPipeline : rt.pipeline;
+    if (pipeline == VK_NULL_HANDLE || rt.layout == VK_NULL_HANDLE) return;
 
-        // bufferName 为空 = 不用顶点缓冲（几何体由 gl_VertexIndex 生成）
-        VkBuffer vertexBuffer = VK_NULL_HANDLE;
-        if (!pass.bufferName.empty()) {
-            auto bufferIt = buffers_.find(pass.bufferName);
-            if (bufferIt == buffers_.end() || bufferIt->second.buffer == VK_NULL_HANDLE) continue;
-            vertexBuffer = bufferIt->second.buffer;
-        }
-
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, rt.pipeline);
-        if (rt.descriptors != VK_NULL_HANDLE) {
-            vkCmdBindDescriptorSets(
-                    cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, rt.layout, 0, 1,
-                    &rt.descriptors, 0, nullptr);
-        }
-        if (pass.pushConstantBytes > 0 && !rt.push.empty()) {
-            const uint32_t bytes = std::min<uint32_t>(
-                    pass.pushConstantBytes,
-                    static_cast<uint32_t>(rt.push.size() * sizeof(float)));
-            vkCmdPushConstants(
-                    cmd, rt.layout,
-                    VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                    0, bytes, rt.push.data());
-        }
-        if (vertexBuffer != VK_NULL_HANDLE) {
-            VkDeviceSize offset = 0;
-            vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer, &offset);
-        }
-        vkCmdDraw(cmd, pass.vertexCount, 1, 0, 0);
+    // bufferName 为空 = 不用顶点缓冲（几何体由 gl_VertexIndex 生成）
+    VkBuffer vertexBuffer = VK_NULL_HANDLE;
+    if (!pass.bufferName.empty()) {
+        auto bufferIt = buffers_.find(pass.bufferName);
+        if (bufferIt == buffers_.end() || bufferIt->second.buffer == VK_NULL_HANDLE) return;
+        vertexBuffer = bufferIt->second.buffer;
     }
 
-    vkCmdEndRenderPass(cmd);
-    return vkEndCommandBuffer(cmd);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    if (rt.descriptors != VK_NULL_HANDLE) {
+        vkCmdBindDescriptorSets(
+                cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, rt.layout, 0, 1,
+                &rt.descriptors, 0, nullptr);
+    }
+    if (pass.pushConstantBytes > 0 && pushFloats > 0) {
+        const uint32_t bytes = std::min<uint32_t>(
+                pass.pushConstantBytes,
+                static_cast<uint32_t>(pushFloats * sizeof(float)));
+        vkCmdPushConstants(
+                cmd, rt.layout,
+                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                0, bytes, push);
+    }
+    if (vertexBuffer != VK_NULL_HANDLE) {
+        VkDeviceSize offset = 0;
+        vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer, &offset);
+    }
+    if (pass.indexBufferName.empty()) {
+        vkCmdDraw(cmd, count, 1, first, 0);
+    } else {
+        auto indices = buffers_.find(pass.indexBufferName);
+        if (indices == buffers_.end() || indices->second.buffer == VK_NULL_HANDLE) return;
+        vkCmdBindIndexBuffer(cmd, indices->second.buffer, 0, VK_INDEX_TYPE_UINT16);
+        vkCmdDrawIndexed(cmd, count, 1, first, 0, 0);
+    }
 }
 
 void VkPassRenderer::drawFrame() {
@@ -650,6 +930,10 @@ void VkPassRenderer::drawFrame() {
     }
 
     // The preceding frame can no longer read these buffers after its fence signals.
+    if (pendingTextureUpload_) {
+        uploadPendingTexturesLocked(false);
+        refreshDescriptorsLocked();
+    }
     for (auto& namedBuffer : buffers_) {
         BufferEntry& entry = namedBuffer.second;
         if (entry.mapped != nullptr && entry.dirtyBytes > 0) {
@@ -965,6 +1249,61 @@ static void JNICALL nCreateBuffer(
     }
 }
 
+static void JNICALL nCreateDataBuffer(
+        JNIEnv* env, jclass, jlong handle, jstring name, jint stride, jint capacity,
+        jboolean indices) {
+    auto* renderer = asRenderer(handle);
+    if (renderer == nullptr || stride <= 0 || capacity <= 0) return;
+    renderer->createBuffer(jstringToStd(env, name), static_cast<uint32_t>(stride),
+            static_cast<uint32_t>(capacity), true,
+            indices == JNI_TRUE ? VK_BUFFER_USAGE_INDEX_BUFFER_BIT : VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+}
+
+static void JNICALL nBindBuffers(
+        JNIEnv* env, jclass, jlong handle, jint passIndex, jstring indexBuffer,
+        jstring uniformBuffer) {
+    if (auto* renderer = asRenderer(handle)) {
+        renderer->bindBuffers(passIndex, jstringToStd(env, indexBuffer), jstringToStd(env, uniformBuffer));
+    }
+}
+
+static void JNICALL nCreateRenderTarget(
+        JNIEnv* env, jclass, jlong handle, jstring name, jfloat scale) {
+    auto* renderer = asRenderer(handle);
+    if (renderer != nullptr && scale > 0.0f && scale <= 1.0f) {
+        renderer->createRenderTarget(jstringToStd(env, name), scale);
+    }
+}
+
+static void JNICALL nConfigurePostProcess(
+        JNIEnv* env, jclass, jlong handle, jint index, jstring target) {
+    if (auto* renderer = asRenderer(handle)) {
+        renderer->configurePostProcess(index, jstringToStd(env, target));
+    }
+}
+
+static jboolean JNICALL nSetPostProcessing(
+        JNIEnv* env, jclass, jlong handle, jstring scene, jboolean enabled) {
+    auto* renderer = asRenderer(handle);
+    return renderer != nullptr && renderer->setPostProcessing(jstringToStd(env, scene), enabled)
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+static void JNICALL nBeginDraws(JNIEnv*, jclass, jlong handle) {
+    if (auto* renderer = asRenderer(handle)) renderer->beginDraws();
+}
+
+static void JNICALL nQueueDraw(
+        JNIEnv* env, jclass, jlong handle, jint pass, jint first, jint count, jfloatArray push) {
+    auto* renderer = asRenderer(handle);
+    if (renderer == nullptr || first < 0 || count <= 0) return;
+    std::array<float, 32> constants{};
+    const jsize length = push == nullptr ? 0
+            : std::min<jsize>(env->GetArrayLength(push), constants.size());
+    if (length != 0) env->GetFloatArrayRegion(push, 0, length, constants.data());
+    renderer->queueDraw(pass, first, count, constants.data(), length);
+}
+
 static void JNICALL nCreateTexture(JNIEnv* env, jclass, jlong handle, jstring name) {
     if (auto* renderer = asRenderer(handle)) {
         renderer->createTexture(jstringToStd(env, name));
@@ -1002,6 +1341,26 @@ static void JNICALL nSetTexture(
             jstringToStd(env, name), data,
             static_cast<uint32_t>(width), static_cast<uint32_t>(height));
     env->ReleaseIntArrayElements(pixels, data, JNI_ABORT);
+}
+
+static void JNICALL nSetTextureBytes(JNIEnv* env, jclass, jlong handle, jstring name,
+        jbyteArray pixels, jint width, jint height, jboolean astc) {
+    auto* renderer = asRenderer(handle);
+    if (renderer == nullptr || pixels == nullptr || width <= 0 || height <= 0) return;
+    const size_t w = static_cast<size_t>(width);
+    const size_t h = static_cast<size_t>(height);
+    const size_t length = astc ? ((w + 3) / 4) * ((h + 3) / 4) * 16 : w * h;
+    if (length != static_cast<size_t>(env->GetArrayLength(pixels))) return;
+    jbyte* data = env->GetByteArrayElements(pixels, nullptr);
+    if (data == nullptr) return;
+    renderer->setTextureBytes(jstringToStd(env, name), data, length, width, height,
+            astc ? VK_FORMAT_ASTC_4x4_UNORM_BLOCK : VK_FORMAT_R8_UNORM);
+    env->ReleaseByteArrayElements(pixels, data, JNI_ABORT);
+}
+
+static jboolean JNICALL nHasTexture(JNIEnv* env, jclass, jlong handle, jstring name) {
+    auto* renderer = asRenderer(handle);
+    return renderer != nullptr && renderer->hasTexture(jstringToStd(env, name)) ? JNI_TRUE : JNI_FALSE;
 }
 
 static void JNICALL nUploadBuffer(
@@ -1066,11 +1425,20 @@ static const JNINativeMethod kMethods[] = {
      "(JLjava/lang/String;Ljava/lang/String;[IIIZIIIIILjava/lang/String;IZZZ)I",
      reinterpret_cast<void*>(nAddPass)},
     {"nCreateBuffer", "(JLjava/lang/String;IIZ)V", reinterpret_cast<void*>(nCreateBuffer)},
+    {"nCreateDataBuffer", "(JLjava/lang/String;IIZ)V", reinterpret_cast<void*>(nCreateDataBuffer)},
+    {"nBindBuffers", "(JILjava/lang/String;Ljava/lang/String;)V", reinterpret_cast<void*>(nBindBuffers)},
+    {"nCreateRenderTarget", "(JLjava/lang/String;F)V", reinterpret_cast<void*>(nCreateRenderTarget)},
+    {"nConfigurePostProcess", "(JILjava/lang/String;)V", reinterpret_cast<void*>(nConfigurePostProcess)},
+    {"nSetPostProcessing", "(JLjava/lang/String;Z)Z", reinterpret_cast<void*>(nSetPostProcessing)},
+    {"nBeginDraws", "(J)V", reinterpret_cast<void*>(nBeginDraws)},
+    {"nQueueDraw", "(JIII[F)V", reinterpret_cast<void*>(nQueueDraw)},
     {"nCreateTexture", "(JLjava/lang/String;)V", reinterpret_cast<void*>(nCreateTexture)},
     {"nSetTextureSampler", "(JLjava/lang/String;III)V",
      reinterpret_cast<void*>(nSetTextureSampler)},
     {"nBindTexture", "(JIILjava/lang/String;)V", reinterpret_cast<void*>(nBindTexture)},
     {"nSetTexture", "(JLjava/lang/String;[III)V", reinterpret_cast<void*>(nSetTexture)},
+    {"nSetTextureBytes", "(JLjava/lang/String;[BIIZ)V", reinterpret_cast<void*>(nSetTextureBytes)},
+    {"nHasTexture", "(JLjava/lang/String;)Z", reinterpret_cast<void*>(nHasTexture)},
     {"nUploadBuffer", "(JLjava/lang/String;Ljava/nio/ByteBuffer;I)V",
      reinterpret_cast<void*>(nUploadBuffer)},
     {"nSetPushConstants", "(JI[F)V", reinterpret_cast<void*>(nSetPushConstants)},

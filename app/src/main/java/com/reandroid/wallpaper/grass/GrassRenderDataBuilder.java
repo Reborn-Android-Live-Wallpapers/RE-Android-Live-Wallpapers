@@ -834,10 +834,7 @@ final class GrassRenderDataBuilder {
     /**
      * 草叶顶点格式：x, y, r, g, b, 叶尖位置, u, 逐叶受光, 萤火虫阴影。
      *
-     * <p>GLES 与 Vulkan **共用同一份几何**，所以这个数改了另一侧也要跟着改：
-     * Vulkan 那边是 {@code GrassVertex} 与它的 {@code static_assert}
-     * （{@code grassvk_jni.cpp}）。Vulkan 的着色器不读第 9 个分量，那条管线只声明前
-     * 三个属性 —— 顶点属性多出来是合法的，只要 stride 盖得住。
+     * <p>GLES 与 {@link GrassVkDelegate} 共用这份几何与顶点步长。
      */
     static final int FLOATS_PER_GRASS_VERTEX = 9;
 
