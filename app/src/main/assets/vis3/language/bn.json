@@ -55,5 +55,6 @@
   "vis3_symmetry": "প্রতিসাম্য",
   "vis3_symmetry_label_none": "বন্ধ",
   "vis3_symmetry_label_kaleidoscope": "ক্যালিডোস্কোপ",
-  "vis3_symmetry_label_cross": "ক্রস প্রতিসাম্য"
+  "vis3_symmetry_label_cross": "ক্রস প্রতিসাম্য",
+  "vis3_symmetry_label_x": "X-আকৃতির প্রতিসাম্য"
 }

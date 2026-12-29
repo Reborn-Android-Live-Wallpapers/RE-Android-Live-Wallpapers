@@ -56,5 +56,6 @@
   "vis3_symmetry": "對稱",
   "vis3_symmetry_label_none": "關閉",
   "vis3_symmetry_label_kaleidoscope": "萬花筒",
-  "vis3_symmetry_label_cross": "十字對稱"
+  "vis3_symmetry_label_cross": "十字對稱",
+  "vis3_symmetry_label_x": "X 形對稱"
 }

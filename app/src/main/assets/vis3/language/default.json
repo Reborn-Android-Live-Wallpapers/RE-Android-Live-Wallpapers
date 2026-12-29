@@ -56,5 +56,6 @@
   "vis3_symmetry": "Symmetry",
   "vis3_symmetry_label_none": "Off",
   "vis3_symmetry_label_kaleidoscope": "Kaleidoscope",
-  "vis3_symmetry_label_cross": "Cross symmetry"
+  "vis3_symmetry_label_cross": "Cross symmetry",
+  "vis3_symmetry_label_x": "X symmetry"
 }
