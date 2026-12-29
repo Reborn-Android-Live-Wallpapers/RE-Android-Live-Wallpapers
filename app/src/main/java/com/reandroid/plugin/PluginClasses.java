@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Build;
 import android.util.Log;
 
+import com.reandroid.utils.AssetLoader;
 import com.reandroid.utils.IoUtils;
 import com.reandroid.wallpaper.BuildConfig;
 
@@ -16,7 +17,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -60,9 +60,7 @@ public final class PluginClasses {
         if (loader != null) return loader;
 
         if (catalog == null) {
-            try (InputStream data = context.getAssets().open(CATALOG_NAME)) {
-                catalog = new JSONObject(new String(IoUtils.readAllBytes(data), StandardCharsets.UTF_8));
-            }
+            catalog = PluginResources.readJson(context, CATALOG_NAME);
         }
         String parentId = catalog.getString(pluginId);
         ClassLoader parent = HOST;
@@ -80,7 +78,7 @@ public final class PluginClasses {
 
     private static ClassLoader createLoader(Context context, String pluginId, ClassLoader parent)
             throws IOException {
-        try (InputStream dex = context.getAssets().open(pluginId + "/" + DEX_NAME)) {
+        try (InputStream dex = AssetLoader.open(context, pluginId + "/" + DEX_NAME)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 return Api26.load(dex, parent);
             }

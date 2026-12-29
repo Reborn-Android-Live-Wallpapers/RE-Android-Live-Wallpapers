@@ -4,8 +4,6 @@
 
 #include <jni.h>
 
-#include <android/asset_manager.h>
-#include <android/asset_manager_jni.h>
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -593,37 +591,6 @@ public:
             dstStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         }
         vkCmdPipelineBarrier(cb, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-    }
-
-    // ─── shader / asset helpers ───
-
-    VkShaderModule createShaderModuleLocked(std::initializer_list<const char*> paths) {
-        AAssetManager* am = static_cast<Derived*>(this)->getAssetManager();
-        std::vector<char> spv;
-        for (const char* p : paths) {
-            spv = readAssetLocked(am, p);
-            if (!spv.empty()) break;
-        }
-        if (spv.empty()) { LOGE("Shader not found"); return VK_NULL_HANDLE; }
-        VkShaderModuleCreateInfo ci{};
-        ci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-        ci.codeSize = spv.size();
-        ci.pCode = reinterpret_cast<const uint32_t*>(spv.data());
-        VkShaderModule mod = VK_NULL_HANDLE;
-        VkResult r = vkCreateShaderModule(device_, &ci, nullptr, &mod);
-        if (r != VK_SUCCESS) { LOGE("vkCreateShaderModule failed: %d", r); return VK_NULL_HANDLE; }
-        return mod;
-    }
-
-    static std::vector<char> readAssetLocked(AAssetManager* am, const char* path) {
-        AAsset* a = AAssetManager_open(am, path, AASSET_MODE_BUFFER);
-        if (a == nullptr) return {};
-        auto len = static_cast<size_t>(AAsset_getLength(a));
-        std::vector<char> data(len);
-        int64_t read = AAsset_read(a, data.data(), len);
-        AAsset_close(a);
-        if (static_cast<size_t>(read) != len) { LOGE("AAsset_read(%s) short: %lld/%zu", path, (long long)read, len); return {}; }
-        return data;
     }
 
     // ─── generic texture upload (parameterized) ───

@@ -403,7 +403,7 @@ final class EarthVkDelegate extends VkPassRendererDelegate {
     private void loadGlobe() {
         if (mGlobeFailed) return;
         if (mGlobe == null) {
-            try (InputStream in = context.getAssets().open("earth/data/globe.obj")) {
+            try (InputStream in = AssetLoader.open(context, "earth/data/globe.obj")) {
                 mGlobe = EarthGlobe.load(in);
             } catch (Exception e) {
                 Log.e(TAG, "球体网格加载失败，本次只渲染光晕", e);

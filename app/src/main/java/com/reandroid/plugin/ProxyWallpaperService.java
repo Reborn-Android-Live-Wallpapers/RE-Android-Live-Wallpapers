@@ -18,12 +18,10 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 
 import com.reandroid.settings.WallpaperSettings;
-import com.reandroid.utils.IoUtils;
 import com.reandroid.vulkan.FrameRateManager;
 
 import org.json.JSONObject;
 
-import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.function.Consumer;
 
@@ -680,12 +678,10 @@ public class ProxyWallpaperService extends WallpaperService {
             // Read info.json for plugin class name
             String className = null;
             String pluginVk = null;
-            try (InputStream is = getAssets().open(pluginId + "/info.json")) {
-                JSONObject json = new JSONObject(new String(IoUtils.readAllBytes(is), "UTF-8"));
+            JSONObject json = PluginResources.loadInfo(ProxyWallpaperService.this, pluginId);
+            if (json != null) {
                 className = json.optString("plugin", null);
                 pluginVk = json.optString("pluginVk", null);
-            } catch (Exception e) {
-                Log.w(TAG, "No info.json for " + pluginId + ", trying convention");
             }
 
             // Check for Vulkan renderer preference, but only where Vulkan can actually run

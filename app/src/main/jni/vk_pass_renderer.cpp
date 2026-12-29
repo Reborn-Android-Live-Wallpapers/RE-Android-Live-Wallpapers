@@ -41,6 +41,11 @@ static VkSampler createSampler(VkDevice device, VkFilter minFilter, VkFilter mag
 
 // ─────────────────────────── scene building ───────────────────────────
 
+void VkPassRenderer::registerShader(std::string path, std::vector<uint32_t> code) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    shaderCode_.emplace(std::move(path), std::move(code));
+}
+
 int VkPassRenderer::addPass(VkPassDesc desc) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (desc.depthTest || desc.depthWrite) {
@@ -339,6 +344,24 @@ bool VkPassRenderer::createPipelinesLocked() {
     return true;
 }
 
+VkShaderModule VkPassRenderer::createShaderModuleLocked(const std::string& path) {
+    auto shader = shaderCode_.find(path);
+    if (shader == shaderCode_.end()) return VK_NULL_HANDLE;
+
+    const auto& code = shader->second;
+    VkShaderModuleCreateInfo ci{};
+    ci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    ci.codeSize = code.size() * sizeof(uint32_t);
+    ci.pCode = code.data();
+    VkShaderModule module = VK_NULL_HANDLE;
+    VkResult result = vkCreateShaderModule(device_, &ci, nullptr, &module);
+    if (result != VK_SUCCESS) {
+        LOGE("vkCreateShaderModule(%s) failed: %d", path.c_str(), result);
+        return VK_NULL_HANDLE;
+    }
+    return module;
+}
+
 VkPipeline VkPassRenderer::createPipelineLocked(
         const VkPassDesc& pass, VkPipelineLayout layout, bool offscreen) {
     std::string key = pass.vsPath + "|" + pass.fsPath + "|";
@@ -356,8 +379,8 @@ VkPipeline VkPassRenderer::createPipelineLocked(
         return cachedPipeline->second;
     }
 
-    VkShaderModule vs = createShaderModuleLocked({pass.vsPath.c_str()});
-    VkShaderModule fs = createShaderModuleLocked({pass.fsPath.c_str()});
+    VkShaderModule vs = createShaderModuleLocked(pass.vsPath);
+    VkShaderModule fs = createShaderModuleLocked(pass.fsPath);
     if (vs == VK_NULL_HANDLE || fs == VK_NULL_HANDLE) {
         if (vs) vkDestroyShaderModule(device_, vs, nullptr);
         if (fs) vkDestroyShaderModule(device_, fs, nullptr);
@@ -1183,10 +1206,8 @@ void VkPassRenderer::destroy() {
 
 // ─────────────────────────── JNI ───────────────────────────
 
-static jlong JNICALL nCreate(JNIEnv* env, jclass, jobject assetManager) {
-    AAssetManager* assets = AAssetManager_fromJava(env, assetManager);
-    if (assets == nullptr) return 0;
-    return reinterpret_cast<jlong>(new VkPassRenderer(assets));
+static jlong JNICALL nCreate(JNIEnv*, jclass) {
+    return reinterpret_cast<jlong>(new VkPassRenderer());
 }
 
 static void JNICALL nDestroy(JNIEnv*, jclass, jlong handle) {
@@ -1194,6 +1215,26 @@ static void JNICALL nDestroy(JNIEnv*, jclass, jlong handle) {
         renderer->destroy();
         delete renderer;
     }
+}
+
+static void JNICALL nRegisterShader(
+        JNIEnv* env, jclass, jlong handle, jstring path, jbyteArray shader) {
+    auto* renderer = asRenderer(handle);
+    if (renderer == nullptr || path == nullptr || shader == nullptr) return;
+
+    const std::string name = jstringToStd(env, path);
+    if (env->ExceptionCheck()) return;
+    const jsize size = env->GetArrayLength(shader);
+    constexpr jsize wordBytes = sizeof(uint32_t);
+    constexpr jsize headerBytes = 5 * wordBytes;
+    if (size < headerBytes || size % wordBytes != 0) {
+        LOGE("Invalid SPIR-V size for %s: %d", name.c_str(), size);
+        return;
+    }
+    std::vector<uint32_t> code(size / wordBytes);
+    env->GetByteArrayRegion(shader, 0, size, reinterpret_cast<jbyte*>(code.data()));
+    if (env->ExceptionCheck()) return;
+    renderer->registerShader(name, std::move(code));
 }
 
 static void JNICALL nSetClearColor(
@@ -1418,8 +1459,9 @@ static jboolean JNICALL nIsSupported(JNIEnv*, jclass) {
 }
 
 static const JNINativeMethod kMethods[] = {
-    {"nCreate", "(Landroid/content/res/AssetManager;)J", reinterpret_cast<void*>(nCreate)},
+    {"nCreate", "()J", reinterpret_cast<void*>(nCreate)},
     {"nDestroy", "(J)V", reinterpret_cast<void*>(nDestroy)},
+    {"nRegisterShader", "(JLjava/lang/String;[B)V", reinterpret_cast<void*>(nRegisterShader)},
     {"nSetClearColor", "(JFFFF)V", reinterpret_cast<void*>(nSetClearColor)},
     {"nAddPass",
      "(JLjava/lang/String;Ljava/lang/String;[IIIZIIIIILjava/lang/String;IZZZ)I",

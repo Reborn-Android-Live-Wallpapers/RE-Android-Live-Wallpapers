@@ -2,13 +2,9 @@ package com.reandroid.plugin;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.AssetManager;
-
-import com.reandroid.utils.IoUtils;
 
 import org.json.JSONObject;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -46,36 +42,17 @@ public final class RotationPlaylist {
     /** 可参与轮播的壁纸 id（按固定顺序，排除隐藏壁纸与轮播自身）。 */
     public static List<String> availableWallpapers(Context context) {
         List<String> result = new ArrayList<>();
-        AssetManager am = context.getAssets();
-        try {
-            String[] dirs = am.list("");
-            if (dirs == null) return result;
-            for (String dir : dirs) {
-                if (PLUGIN_ID.equals(dir) || !hasInfoJson(am, dir)) continue;
-                try (InputStream is = am.open(dir + "/info.json")) {
-                    JSONObject info = new JSONObject(new String(IoUtils.readAllBytes(is), "UTF-8"));
-                    if (info.optBoolean("hidden", false)) continue;
-                    if (info.optBoolean("useLegacySettings", false)) continue;
-                    if (info.optString("plugin", "").isEmpty()) continue;
-                    result.add(dir);
-                } catch (Exception ignored) {
-                    // 不是可解析的插件目录，跳过
-                }
-            }
-        } catch (Exception ignored) {
+        for (String dir : PluginResources.listWallpaperIds(context)) {
+            if (PLUGIN_ID.equals(dir)) continue;
+            JSONObject info = PluginResources.loadInfo(context, dir);
+            if (info == null) continue;
+            if (info.optBoolean("hidden", false)) continue;
+            if (info.optBoolean("useLegacySettings", false)) continue;
+            if (info.optString("plugin", "").isEmpty()) continue;
+            result.add(dir);
         }
         Collections.sort(result);
         return result;
-    }
-
-    private static boolean hasInfoJson(AssetManager am, String dir) {
-        try {
-            for (String child : am.list(dir)) {
-                if ("info.json".equals(child)) return true;
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
     }
 
     /** 用户选中的壁纸 id，过滤无效项并按可用列表的固定顺序返回。 */

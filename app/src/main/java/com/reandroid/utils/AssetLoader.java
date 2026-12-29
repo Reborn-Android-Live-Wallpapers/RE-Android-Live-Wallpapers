@@ -4,29 +4,27 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Loads text, float arrays, bitmaps, and raw bytes from assets/.
+ * Opens wallpaper resources by their logical asset paths.
  */
 public final class AssetLoader {
     private AssetLoader() {}
 
+    public static InputStream open(Context context, String assetPath) throws IOException {
+        return context.getAssets().open(assetPath);
+    }
+
+    public static String[] list(Context context, String assetPath) throws IOException {
+        String[] entries = context.getAssets().list(assetPath);
+        return entries == null ? new String[0] : entries;
+    }
+
     public static String readText(Context context, String assetPath) {
-        try (InputStream input = context.getAssets().open(assetPath)) {
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
-            }
-            return output.toString(StandardCharsets.UTF_8.name());
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to read asset: " + assetPath, e);
-        }
+        return new String(readBytes(context, assetPath), StandardCharsets.UTF_8);
     }
 
     public static float[] readFloatArray(Context context, String assetPath) {
@@ -41,18 +39,14 @@ public final class AssetLoader {
     }
 
     public static Bitmap decodeBitmap(Context context, String assetPath) {
-        try (InputStream input = context.getAssets().open(assetPath)) {
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inPremultiplied = false;
-            return BitmapFactory.decodeStream(input, null, opts);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to decode asset bitmap: " + assetPath, e);
-        }
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inPremultiplied = false;
+        return decodeBitmapWithOptions(context, assetPath, opts);
     }
 
     public static Bitmap decodeBitmapWithOptions(Context context, String assetPath,
                                                   BitmapFactory.Options opts) {
-        try (InputStream input = context.getAssets().open(assetPath)) {
+        try (InputStream input = open(context, assetPath)) {
             return BitmapFactory.decodeStream(input, null, opts);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to decode asset bitmap: " + assetPath, e);
@@ -112,14 +106,8 @@ public final class AssetLoader {
     }
 
     public static byte[] readBytes(Context context, String assetPath) {
-        try (InputStream input = context.getAssets().open(assetPath)) {
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
-            }
-            return output.toByteArray();
+        try (InputStream input = open(context, assetPath)) {
+            return IoUtils.readAllBytes(input);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read asset bytes: " + assetPath, e);
         }

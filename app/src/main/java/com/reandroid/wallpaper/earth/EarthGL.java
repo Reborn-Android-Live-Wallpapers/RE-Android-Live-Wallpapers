@@ -550,7 +550,7 @@ public class EarthGL extends GLESScene {
 
         // 网格（解析失败则只画天空，不崩）
         try {
-            InputStream in = mContext.getAssets().open("earth/data/globe.obj");
+            InputStream in = AssetLoader.open(mContext, "earth/data/globe.obj");
             EarthGlobe globe;
             try {
                 globe = EarthGlobe.load(in);
