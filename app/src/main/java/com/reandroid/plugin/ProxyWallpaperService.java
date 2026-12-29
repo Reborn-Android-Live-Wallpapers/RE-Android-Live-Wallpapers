@@ -703,7 +703,7 @@ public class ProxyWallpaperService extends WallpaperService {
                 className = "com.reandroid.wallpaper." + pluginId + "." + capId + "Plugin";
             }
 
-            Class<?> clazz = Class.forName(className);
+            Class<?> clazz = PluginClasses.load(ProxyWallpaperService.this, pluginId, className);
             return (WallpaperPlugin) clazz.getDeclaredConstructor().newInstance();
         }
     }

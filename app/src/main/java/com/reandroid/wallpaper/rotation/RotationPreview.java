@@ -9,6 +9,7 @@ import android.view.MotionEvent;
 import android.view.Surface;
 
 import com.reandroid.gles.GLESScene;
+import com.reandroid.plugin.PluginClasses;
 import com.reandroid.plugin.PluginPrefsInjector;
 import com.reandroid.plugin.PluginPrefsProvider;
 import com.reandroid.plugin.PluginResources;
@@ -213,7 +214,7 @@ public final class RotationPreview extends GLESScene {
         String className = info != null ? info.optString("previewClass", null) : null;
         if (className == null || className.isEmpty()) return null;
         try {
-            Class<?> clz = Class.forName(className);
+            Class<?> clz = PluginClasses.load(mContext, pluginId, className);
             try {
                 return (GLESScene) clz.getConstructor(int.class, int.class, Context.class)
                         .newInstance(mWidth, mHeight, mContext);

@@ -9,13 +9,18 @@ import javax.inject.Inject
 import org.apache.tools.ant.taskdefs.condition.Os
 import java.util.Properties
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
 
 /**
  * 按变体挑选 assets：全量变体默认全收；来源分组只收本组的目录。
@@ -88,6 +93,51 @@ abstract class RelocateVulkanShaders extends DefaultTask {
                 }
                 details.path = "${owner}/shaders/Vulkan/" + segments.drop(2).join('/')
             }
+        }
+    }
+}
+
+/** Package the experiment's Cube implementation as an asset DEX. */
+abstract class DexCubePlugin extends DefaultTask {
+    @Classpath
+    abstract RegularFileProperty getD8Jar()
+
+    @Classpath
+    abstract ConfigurableFileCollection getAndroidLibraries()
+
+    @Classpath
+    abstract DirectoryProperty getHostClasses()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getPluginClasses()
+
+    @Input
+    abstract Property<Integer> getMinimumApi()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @Inject
+    abstract ExecOperations getExecOperations()
+
+    @TaskAction
+    void dex() {
+        File assets = outputDir.get().asFile
+        assets.deleteDir()
+        File cube = new File(assets, 'cube')
+        cube.mkdirs()
+        def arguments = ['--min-api', minimumApi.get().toString(), '--output', cube.absolutePath,
+                         '--classpath', hostClasses.get().asFile.absolutePath]
+        androidLibraries.each { arguments.addAll(['--lib', it.absolutePath]) }
+        arguments.addAll(pluginClasses.asFileTree.matching { include '**/*.class' }.files.sort())
+        execOperations.javaexec {
+            classpath(d8Jar)
+            mainClass.set('com.android.tools.r8.D8')
+            args(arguments)
+        }
+        if (cube.listFiles()*.name != ['classes.dex']) {
+            throw new GradleException('The Cube plugin must produce exactly one classes.dex')
         }
     }
 }
@@ -298,6 +348,7 @@ android {
         // Keep testing hidden wallpapers without putting their classes in the release APK.
         maybeCreate('testRelease').java.srcDirs(
                 hiddenAssetDirs.collect { id -> "src/main/java/com/reandroid/wallpaper/${id}" })
+        maybeCreate('testDebugStage3').java.srcDir('src/main/java/com/reandroid/wallpaper/cube')
         // 单壁纸包沿用所属分组的权限裁剪；不在任何分组里的壁纸使用 main 的完整权限。
         visibleWallpapers.each { w ->
             if (w.group != null) {
@@ -385,6 +436,12 @@ android {
             // 使用与 release 相同的 signingConfig（可改为单独的 debug keystore）
             signingConfig signingConfigs.release
         }
+        debugStage3 {
+            initWith debug
+            applicationIdSuffix '.stage3'
+            signingConfig signingConfigs.debug
+            manifestPlaceholders = [appLabel: 'Reborn Stage 3']
+        }
         /*
          * 每日构建通道：与正式版**并存**（独立包名），供测试者装当天的最新提交。
          *
@@ -457,7 +514,7 @@ android {
          * 单壁纸安装包：每个可见壁纸一个独立 buildType，只打这个壁纸的 assets。
          * 和分组包一样不进入 assembleDebug / assembleRelease；用 :app:assemble<id> 单独构建。
          */
-        def reservedBuildTypes = ['debug', 'release', 'nightly', 'basic', 'mtk', 'musicvis', 'samsung']
+        def reservedBuildTypes = ['debug', 'debugStage3', 'release', 'nightly', 'basic', 'mtk', 'musicvis', 'samsung']
         visibleWallpapers.each { w ->
             if (reservedBuildTypes.contains(w.id)) return
             create(w.id) {
@@ -497,6 +554,34 @@ androidComponents {
             outputDir.set(layout.buildDirectory.dir("generated/assets/${variant.name}"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, { it.outputDir })
+        if (buildType == 'debugStage3') {
+            // AGP registers its compile task after onVariants callbacks.
+            def hostTask = 'compileDebugStage3JavaWithJavac'
+            def host = providers.provider { tasks.named(hostTask, JavaCompile).get() }
+            def bootClasspath = sdkComponents.bootClasspath
+            def compileCube = tasks.register('compileDebugStage3CubePlugin', JavaCompile) {
+                dependsOn(hostTask)
+                source(fileTree('src/main/java/com/reandroid/wallpaper/cube') { include '**/*.java' })
+                classpath = files(host.map { it.classpath }, host.flatMap { it.destinationDirectory })
+                options.bootstrapClasspath = files(bootClasspath)
+                options.encoding = 'UTF-8'
+                javaCompiler.set(host.flatMap { it.javaCompiler })
+                sourceCompatibility = '1.8'
+                targetCompatibility = '1.8'
+                destinationDirectory.set(layout.buildDirectory.dir('intermediates/stage3/cube-classes'))
+            }
+            def d8Path = "build-tools/${android.buildToolsVersion}/lib/d8.jar"
+            def d8 = sdkComponents.sdkDirectory.map { it.file(d8Path) }
+            def dexCube = tasks.register('dexDebugStage3CubePlugin', DexCubePlugin) {
+                d8Jar.set(d8)
+                androidLibraries.from(bootClasspath)
+                hostClasses.set(host.flatMap { it.destinationDirectory })
+                pluginClasses.set(compileCube.flatMap { it.destinationDirectory })
+                minimumApi.set(variant.minSdk.apiLevel)
+                outputDir.set(layout.buildDirectory.dir('generated/stage3/plugin-assets'))
+            }
+            variant.sources.assets?.addGeneratedSourceDirectory(dexCube, { it.outputDir })
+        }
         def relocateShaders = tasks.register(
                 "relocate${variant.name.capitalize()}VulkanShaders", RelocateVulkanShaders)
         variant.artifacts.use(relocateShaders)
@@ -509,6 +594,9 @@ androidComponents {
 tasks.withType(JavaCompile).configureEach {
     if (name == 'compileReleaseJavaWithJavac') {
         exclude(hiddenAssetDirs.collect { id -> "com/reandroid/wallpaper/${id}/**" })
+    }
+    if (name == 'compileDebugStage3JavaWithJavac') {
+        exclude('com/reandroid/wallpaper/cube/**')
     }
 }
 

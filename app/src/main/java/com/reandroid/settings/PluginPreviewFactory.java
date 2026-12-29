@@ -9,6 +9,7 @@ import android.widget.FrameLayout;
 
 import com.reandroid.gles.GLESPreviewView;
 import com.reandroid.gles.GLESScene;
+import com.reandroid.plugin.PluginClasses;
 import com.reandroid.plugin.PluginPrefsInjector;
 import com.reandroid.plugin.PluginResources;
 import com.reandroid.plugin.WallpaperPlugin;
@@ -83,7 +84,7 @@ final class PluginPreviewFactory {
             return null;
         }
         try {
-            Class<?> clz = Class.forName(mPreviewClass);
+            Class<?> clz = PluginClasses.load(mActivity, mPluginId, mPreviewClass);
             GLESScene scene;
             try {
                 scene = (GLESScene) clz.getConstructor(int.class, int.class, Context.class)
@@ -122,8 +123,8 @@ final class PluginPreviewFactory {
             return null;
         }
         try {
-            WallpaperPlugin plugin = (WallpaperPlugin)
-                    Class.forName(mPluginVkClass).getDeclaredConstructor().newInstance();
+            WallpaperPlugin plugin = PluginClasses.load(mActivity, mPluginId, mPluginVkClass)
+                    .asSubclass(WallpaperPlugin.class).getDeclaredConstructor().newInstance();
             View view = plugin.createVulkanPreview(mActivity, prefs);
             if (view instanceof WallpaperPreview) {
                 return (WallpaperPreview) view;
