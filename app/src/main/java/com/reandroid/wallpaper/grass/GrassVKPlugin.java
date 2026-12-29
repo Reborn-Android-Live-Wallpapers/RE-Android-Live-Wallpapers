@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.view.View;
 
+import com.reandroid.plugin.VkPassNative;
 import com.reandroid.plugin.VkRendererEngine;
 import com.reandroid.plugin.WallpaperEngine;
 import com.reandroid.plugin.WallpaperPlugin;
@@ -29,7 +30,7 @@ public class GrassVKPlugin implements WallpaperPlugin {
      */
     @Override
     public View createVulkanPreview(Context context, SharedPreferences prefs) {
-        if (!GrassVKNative.nIsVulkanSupported()) return null;
+        if (!VkPassNative.nIsSupported()) return null;
         return new VKSurfaceView(context, new GrassVkDelegate(context, prefs, true));
     }
 

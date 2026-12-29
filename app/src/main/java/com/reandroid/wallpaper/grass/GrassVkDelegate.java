@@ -2,10 +2,17 @@ package com.reandroid.wallpaper.grass;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.SystemClock;
-import android.view.Surface;
 
-import com.reandroid.plugin.VkRendererDelegate;
+import com.reandroid.plugin.VkBloom;
+import com.reandroid.plugin.VkPass;
+import com.reandroid.plugin.VkPassFrame;
+import com.reandroid.plugin.VkPassRendererDelegate;
+import com.reandroid.plugin.VkPassScene;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.Arrays;
 
 /**
  * Grass 的 VK 渲染器 —— 壁纸与预览共用这一份。
@@ -13,22 +20,47 @@ import com.reandroid.plugin.VkRendererDelegate;
  * <p>原来写了两遍（{@code GrassVKPluginEngine} 喂壁纸、{@code GrassVKSurfaceView} 喂预览）。
  * 它是唯一需要知道"自己是不是在预览里"的壁纸（场景初始化不同），所以构造时收一个标记。
  */
-final class GrassVkDelegate implements VkRendererDelegate {
+final class GrassVkDelegate extends VkPassRendererDelegate {
 
-    /** {@link #buildGrassLightParams} 的长度，与 grassvk_jni.cpp 的偏移一一对应。 */
+    /** {@link #buildGrassLightParams} 的长度。 */
     private static final int GRASS_LIGHT_PARAM_COUNT = 22;
 
-    private final Context mContext;
+    static final float BLUR_SIGMA_STEPS = 2.0f;
+    private static final String SHADERS = "grass/shaders/Vulkan/grassvk_";
+    private static final String GRASS = "grassVertices";
+    private static final String INDICES = "grassIndices";
+    private static final String SPRITES = "spriteVertices";
+    private static final String LIGHT = "grassLight";
+    private static final String SUN = "sunParams";
+    private static final int GRASS_STRIDE = GrassRenderDataBuilder.FLOATS_PER_GRASS_VERTEX;
+    private static final int SPRITE_STRIDE = GrassSpriteRecorder.FLOATS_PER_VERTEX;
+    private static final int MAX_GRASS_VERTICES = 50000;
+    private static final int MAX_GRASS_INDICES = 150000;
+    private static final int MAX_SPRITE_VERTICES = 60000 + 2 * 16384;
+
     private final SharedPreferences mPrefs;
     private final boolean mPreview;
+    private final ByteBuffer mGrassVertices = directBuffer(MAX_GRASS_VERTICES * GRASS_STRIDE * Float.BYTES);
+    private final ByteBuffer mGrassIndices = directBuffer(MAX_GRASS_INDICES * Short.BYTES);
+    private final ByteBuffer mSpriteBytes = directBuffer(MAX_SPRITE_VERTICES * SPRITE_STRIDE * Float.BYTES);
+    private final FloatBuffer mSpriteVertices = mSpriteBytes.asFloatBuffer();
+    private final ByteBuffer mLightUniforms = directBuffer((GrassConstants.FIREFLY_LIGHT_MAX + 7) * 16);
+    private final ByteBuffer mSunUniforms = directBuffer(20 * Float.BYTES);
+    private final VkPass[] mSpritePasses = new VkPass[GrassVkTextures.SPRITE_COUNT];
+    private final float[] mSkyPush = new float[8];
+    private final float[] mSpritePush = new float[20];
+    private final float[] mMoonPush = new float[32];
+    private final float[] mSunPush = new float[24];
+
+    private VkPass mSky;
+    private VkPass mGrass;
+    private VkPass mSun;
+    private VkPass mMoon;
+    private VkPass mDayMoon;
+    private VkBloom mBloom;
+    private boolean mIndicesUploaded;
 
     private GrassScene mScene;
-    private long mRendererHandle;
-    /**
-     * native 侧 Vulkan 初始化是否成功。没有 Vulkan 物理设备时为 false
-     * （Stack G11 / Android 9 实测就是这样），这时不能进 native 画帧。
-     */
-    private boolean mSurfaceReady;
 
     private int mWidth, mHeight;
     private short[] mCachedIndices = new short[0];
@@ -52,8 +84,6 @@ final class GrassVkDelegate implements VkRendererDelegate {
     private final GrassSpriteRecorder mWeatherTone = new GrassSpriteRecorder();
     private final GrassSpriteRecorder mWeatherBack = new GrassSpriteRecorder();
     private final GrassSpriteRecorder mWeatherFront = new GrassSpriteRecorder();
-    /** 空批，见 {@link #pack}。 */
-    private static final float[] EMPTY_BATCHES = {0f};
 
     private boolean mVisible = true;
     private boolean mSceneCreated;
@@ -63,9 +93,13 @@ final class GrassVkDelegate implements VkRendererDelegate {
     private static final int SLOT_WHITE = 5;
 
     GrassVkDelegate(Context context, SharedPreferences prefs, boolean preview) {
-        mContext = context.getApplicationContext();
+        super(context);
         mPrefs = prefs;
         mPreview = preview;
+    }
+
+    private static ByteBuffer directBuffer(int bytes) {
+        return ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
     }
 
     @Override
@@ -80,7 +114,7 @@ final class GrassVkDelegate implements VkRendererDelegate {
 
     @Override
     public boolean isReady() {
-        return mScene != null && mSurfaceReady;
+        return mScene != null && super.isReady();
     }
 
     @Override
@@ -117,17 +151,17 @@ final class GrassVkDelegate implements VkRendererDelegate {
         mSceneCreated = true;
         mWeatherRenderer.setHeadless(true);
         mWeatherRenderer.setViewport(mWidth, mHeight);
-        mWeatherRenderer.setDensity(mContext.getResources().getDisplayMetrics().density);
+        mWeatherRenderer.setDensity(context.getResources().getDisplayMetrics().density);
         mWeatherRenderer.loadTextures(
                 (path, repeat, mipmap) -> weatherSlotForAsset(path), (r, g, b, a) -> SLOT_WHITE);
         mWeatherRenderer.setToneTexture(SLOT_WEATHER_TONE);
-        mWeatherIntegration.onCreate(mContext);
+        mWeatherIntegration.onCreate(context);
         if (mVisible) {
             mWeatherIntegration.start(mPreview);
         }
     }
 
-    /** 资产路径 → VK 精灵槽位，与 {@code GrassVKNative.uploadSpriteTextures} 一致。 */
+    /** 资产路径 → VK 精灵槽位，与 {@link GrassVkTextures} 一致。 */
     private int weatherSlotForAsset(String assetPath) {
         switch (assetPath) {
             case "grass/drawable/grass_rain_streak.png":
@@ -176,75 +210,59 @@ final class GrassVkDelegate implements VkRendererDelegate {
         }
     }
 
-    /**
-     * 把录好的一趟批压成一个数组交给 native：
-     * {@code [批数][每批 8 个 float 的头部][顶点…]}。
-     *
-     * <p>按实际长度复制，native 用数组长度推顶点数 —— 复用超长数组会把上一帧的尾巴带过去。
-     */
-    private static float[] pack(GrassSpriteRecorder recorder) {
-        int batchCount = recorder.batchCount();
-        if (batchCount <= 0) {
-            return EMPTY_BATCHES;
+    @Override
+    protected void buildScene(VkPassScene scene) {
+        mIndicesUploaded = false;
+        scene.createBuffer(GRASS, GRASS_STRIDE * Float.BYTES, MAX_GRASS_VERTICES, true);
+        scene.createIndexBuffer(INDICES, MAX_GRASS_INDICES);
+        scene.createBuffer(SPRITES, SPRITE_STRIDE * Float.BYTES, MAX_SPRITE_VERTICES, true);
+        scene.createUniformBuffer(LIGHT, mLightUniforms.capacity());
+        scene.createUniformBuffer(SUN, mSunUniforms.capacity());
+        scene.createTexture("aa", VkPassScene.FILTER_NEAREST, VkPassScene.ADDRESS_REPEAT);
+        mSky = scene.add(pass("sky", new int[0], 0, VkPass.TOPOLOGY_TRIANGLE_LIST,
+                VkPass.BLEND_NONE)).pushConstants(32);
+        for (int i = 0; i < 5; i++) {
+            scene.createTexture("sky" + i, VkPassScene.FILTER_LINEAR, VkPassScene.ADDRESS_REPEAT);
+            mSky.texture(i, "sky" + i);
         }
-        int headerFloats = batchCount * GrassSpriteRecorder.HEADER_FLOATS;
-        int vertexFloats = recorder.vertexFloats();
-        float[] out = new float[1 + headerFloats + vertexFloats];
-        out[0] = batchCount;
-        System.arraycopy(recorder.headers(), 0, out, 1, headerFloats);
-        System.arraycopy(recorder.vertices(), 0, out, 1 + headerFloats, vertexFloats);
-        return out;
-    }
-
-    @Override
-    public long createRenderer() {
-        if (mRendererHandle != 0L) return mRendererHandle;
-        mRendererHandle = GrassVKNative.nCreateRenderer(mContext.getAssets());
-        if (mRendererHandle != 0L) {
-            GrassVKNative.uploadSkyTextures(mContext, mRendererHandle);
-            GrassVKNative.uploadAATexture(mRendererHandle);
-            GrassVKNative.uploadSpriteTextures(mContext, mRendererHandle);
-            GrassVKNative.uploadSunTextures(mContext, mRendererHandle);
+        mGrass = scene.add(pass("grass", new int[] {2, 4, 2, 1}, GRASS_STRIDE,
+                VkPass.TOPOLOGY_TRIANGLE_LIST, VkPass.BLEND_ALPHA)).buffer(GRASS, 0)
+                .indexed(INDICES, 0).uniforms(LIGHT).pushConstants(80).texture(0, "aa");
+        mSun = scene.add(pass("sun", new int[0], 0, VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                VkPass.BLEND_ADDITIVE)).pushConstants(96).uniforms(SUN)
+                .blendFactors(VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE,
+                        VkPass.FACTOR_ONE, VkPass.FACTOR_ZERO)
+                .texture(0, "sunLut0").texture(1, "sunLut1").texture(2, "sunLut2");
+        for (int i = 0; i < mSpritePasses.length; i++) {
+            mSpritePasses[i] = scene.add(spritePass("sprite", i, 80));
         }
-        return mRendererHandle;
+        mMoon = scene.add(spritePass("moon", 3, 128));
+        mDayMoon = scene.add(spritePass("moon", 3, 128)).blendFactors(
+                VkPass.FACTOR_ONE, VkPass.FACTOR_ONE_MINUS_SRC_COLOR,
+                VkPass.FACTOR_ONE, VkPass.FACTOR_ONE_MINUS_SRC_COLOR);
+        mBloom = new VkBloom(scene, SHADERS + "glow", true);
+
+        GrassVkTextures.uploadSkyTextures(context, scene);
+        GrassVkTextures.uploadAATexture(scene);
+        GrassVkTextures.uploadSpriteTextures(context, scene);
+        GrassVkTextures.uploadSunTextures(context, scene);
+    }
+
+    private static VkPass pass(String shader, int[] attributes, int floats, int topology, int blend) {
+        return new VkPass(SHADERS + shader + ".vert.spv", SHADERS + shader + ".frag.spv",
+                attributes, floats * Float.BYTES, topology, blend);
+    }
+
+    private static VkPass spritePass(String shader, int slot, int pushBytes) {
+        return pass(shader, new int[] {2, 2, 1}, SPRITE_STRIDE,
+                VkPass.TOPOLOGY_TRIANGLE_LIST, VkPass.BLEND_ALPHA)
+                .buffer(SPRITES, 0).pushConstants(pushBytes).texture(0, GrassVkTextures.sprite(slot));
     }
 
     @Override
-    public void destroyRenderer() {
-        if (mRendererHandle != 0L) {
-            GrassVKNative.nDestroyRenderer(mRendererHandle);
-            mRendererHandle = 0L;
-        }
-    }
-
-    @Override
-    public void onSurfaceCreated(Surface surface, int width, int height) {
-        mWidth = width;
-        mHeight = height;
-        mSurfaceReady = GrassVKNative.nOnSurfaceCreated(mRendererHandle, surface, width, height);
-    }
-
-    @Override
-    public void onSurfaceChanged(Surface surface, int width, int height) {
-        mWidth = width;
-        mHeight = height;
-        GrassVKNative.nOnSurfaceChanged(mRendererHandle, surface, width, height);
-    }
-
-    @Override
-    public void onSurfaceDestroyed() {
-        mSurfaceReady = false;
-        GrassVKNative.nOnSurfaceDestroyed(mRendererHandle);
-    }
-
-    /** Grass 没有需要热切换的贴图。 */
-    @Override
-    public void syncTexturesIfNeeded() {}
-
-    @Override
-    public void renderFrame() {
-        if (!mSurfaceReady) return;
-        long now = SystemClock.uptimeMillis();
+    protected void updateFrame(VkPassFrame frame, long now) {
+        frame.beginDraws();
+        if (mScene == null) return;
 
         // 天气要先于场景更新：颜色/透明度/粒子都挂在 SceneData 上
         GrassWeatherIntegration.FrameUpdate weatherUpdate =
@@ -259,8 +277,11 @@ final class GrassVkDelegate implements VkRendererDelegate {
         mScene.update(now);
         SceneData sd = mScene.getSceneData();
 
-        if (sd.bladeIndexRebuildNeeded || mCachedIndices.length == 0) {
+        if (sd.bladeIndexRebuildNeeded || !mIndicesUploaded) {
             mCachedIndices = mScene.mRenderDataBuilder.buildGrassIndexArray();
+            mGrassIndices.asShortBuffer().put(mCachedIndices);
+            frame.upload(INDICES, mGrassIndices, mCachedIndices.length * Short.BYTES);
+            mIndicesUploaded = true;
         }
 
         /*
@@ -301,46 +322,116 @@ final class GrassVkDelegate implements VkRendererDelegate {
         mWeatherFront.begin();
         mWeatherRenderer.drawWeatherOverlays(sd, true, weatherOn, null, mWeatherFront);
 
-        GrassVKNative.nRenderFrame(
-                mRendererHandle,
-                sky,
-                sd.projectionMatrix,
-                verts,
-                vertCount,
-                mCachedIndices,
-                mCachedIndices.length,
-                mScene.mRenderDataBuilder.buildSunSpriteVertices(sd),
-                mScene.mRenderDataBuilder.getSunVertexCount(),
-                stars.white,
-                stars.whiteCount,
-                stars.warm,
-                stars.warmCount,
-                stars.cool,
-                stars.coolCount,
-                stars.yellow,
-                stars.yellowCount,
-                mScene.mRenderDataBuilder.buildDandelionSpriteVertices(sd),
-                mScene.mRenderDataBuilder.getDandelionVertexCount(),
-                fireflyBody,
-                fireflyBodyCount,
-                fireflyFlare,
-                fireflyFlareCount,
-                mScene.mRenderDataBuilder.buildMoonSpriteVertices(sd),
-                mScene.mRenderDataBuilder.getMoonVertexCount(),
-                mScene.mRenderDataBuilder.buildMoonParams(sd),
-                buildGrassLightParams(sd),
-                mFireflyLighting.lights,
-                buildGlowParams(sd),
-                sd.glowEnabled,
-                pack(mWeatherTone),
-                pack(mWeatherBack),
-                pack(mWeatherFront),
-                sd.proceduralSunEnabled,
-                buildSunParams(sd));
+        float[] glow = buildGlowParams(sd);
+        mBloom.update(frame, sd.glowEnabled, mWidth, mHeight, glow[0], glow[1], glow[2], glow[3],
+                BLUR_SIGMA_STEPS, glow[4], glow[5]);
+        System.arraycopy(sky, 0, mSkyPush, 0, 4);
+        mSkyPush[4] = sky[5];
+        mSkyPush[5] = sky[4];
+        frame.draw(mSky, 0, 3, mSkyPush);
+
+        mSpriteVertices.clear();
+        System.arraycopy(sd.projectionMatrix, 0, mSpritePush, 0, 16);
+        drawWeather(frame, mWeatherTone);
+        if (sd.proceduralSunEnabled && frame.hasTexture("sunLut0")
+                && frame.hasTexture("sunLut1") && frame.hasTexture("sunLut2")) {
+            drawProceduralSun(frame, sd);
+        } else {
+            drawSprite(frame, 0, builder.buildSunSpriteVertices(sd), builder.getSunVertexCount());
+        }
+        drawSprite(frame, 5, stars.white, stars.whiteCount);
+        drawSprite(frame, 6, stars.warm, stars.warmCount);
+        drawSprite(frame, 7, stars.cool, stars.coolCount);
+        drawSprite(frame, 8, stars.yellow, stars.yellowCount);
+        drawMoon(frame, sd, builder);
+        drawWeather(frame, mWeatherBack);
+
+        if (vertCount > 0 && mCachedIndices.length > 0) {
+            mGrassVertices.asFloatBuffer().put(verts, 0, vertCount * GRASS_STRIDE);
+            frame.upload(GRASS, mGrassVertices, vertCount * GRASS_STRIDE * Float.BYTES);
+            uploadGrassLight(frame, buildGrassLightParams(sd));
+            frame.draw(mGrass, 0, mCachedIndices.length, mSpritePush);
+        }
+
+        drawSprite(frame, 1, builder.buildDandelionSpriteVertices(sd), builder.getDandelionVertexCount());
+        drawSprite(frame, 2, fireflyBody, fireflyBodyCount);
+        drawSprite(frame, 4, fireflyFlare, fireflyFlareCount);
+        drawWeather(frame, mWeatherFront);
+        frame.upload(SPRITES, mSpriteBytes, mSpriteVertices.position() * Float.BYTES);
+    }
+
+    private void drawSprite(VkPassFrame frame, int slot, float[] vertices, int count) {
+        int first = mSpriteVertices.position() / SPRITE_STRIDE;
+        int written = appendSprites(vertices, count);
+        frame.draw(mSpritePasses[slot], first, written, mSpritePush);
+    }
+
+    private int appendSprites(float[] vertices, int count) {
+        int available = Math.min(count, mSpriteVertices.remaining() / SPRITE_STRIDE);
+        int wholeTriangles = available - available % 3;
+        if (wholeTriangles > 0) mSpriteVertices.put(vertices, 0, wholeTriangles * SPRITE_STRIDE);
+        return wholeTriangles;
+    }
+
+    private void drawWeather(VkPassFrame frame, GrassSpriteRecorder recorder) {
+        int base = mSpriteVertices.position() / SPRITE_STRIDE;
+        int written = appendSprites(recorder.vertices(), recorder.vertexFloats() / SPRITE_STRIDE);
+        float[] headers = recorder.headers();
+        int limit = recorder.batchCount() * GrassSpriteRecorder.HEADER_FLOATS;
+        for (int h = 0; h < limit; h += GrassSpriteRecorder.HEADER_FLOATS) {
+            int slot = (int) headers[h];
+            int first = (int) headers[h + 1];
+            int count = Math.min((int) headers[h + 2], written - first);
+            if (count <= 0 || slot < 0 || slot >= mSpritePasses.length) continue;
+            System.arraycopy(headers, h + 3, mSpritePush, 16, 4);
+            frame.draw(mSpritePasses[slot], base + first, count, mSpritePush);
+        }
+        Arrays.fill(mSpritePush, 16, 20, 1.0f);
+    }
+
+    private void drawMoon(VkPassFrame frame, SceneData sd, GrassRenderDataBuilder builder) {
+        float[] vertices = builder.buildMoonSpriteVertices(sd);
+        int first = mSpriteVertices.position() / SPRITE_STRIDE;
+        int count = appendSprites(vertices, builder.getMoonVertexCount());
+        if (count <= 0) return;
+        float[] params = builder.buildMoonParams(sd);
+        System.arraycopy(sd.projectionMatrix, 0, mMoonPush, 0, 16);
+        System.arraycopy(params, 0, mMoonPush, 16, 16);
+        frame.draw(params[3] > .5f ? mDayMoon : mMoon, first, count, mMoonPush);
+    }
+
+    private void drawProceduralSun(VkPassFrame frame, SceneData sd) {
+        float[] params = buildSunParams(sd);
+        System.arraycopy(sd.projectionMatrix, 0, mSunPush, 0, 16);
+        System.arraycopy(params, 0, mSunPush, 16, 5);
+        mSunPush[22] = 320.0f;
+
+        FloatBuffer uniforms = mSunUniforms.asFloatBuffer();
+        uniforms.put(params[5]).put(params, 9, 10).put(params[18]);
+        uniforms.position(16);
+        uniforms.put(params, 6, 3);
+        frame.upload(SUN, mSunUniforms);
+        frame.draw(mSun, 0, 4, mSunPush);
+    }
+
+    // std140 layout of GrassLightBlock in grassvk_grass.frag.
+    private void uploadGrassLight(VkPassFrame frame, float[] params) {
+        FloatBuffer uniforms = mLightUniforms.asFloatBuffer();
+        for (int i = 0; i < GrassConstants.FIREFLY_LIGHT_MAX; i++) {
+            uniforms.put(mFireflyLighting.lights, i * 3, 3).put(0);
+        }
+        uniforms.put(params, 19, 3).put(params[18]);
+        uniforms.put(params[16]).put(params[17]).put(0).put(0);
+        uniforms.put(params, 0, 4);
+        uniforms.put(params[4]).put(params[14]).put(params[15]).put(0);
+        uniforms.put(params, 5, 3).put(0);
+        uniforms.put(params, 8, 3).put(0);
+        uniforms.put(params, 11, 3).put(0);
+        frame.upload(LIGHT, mLightUniforms);
     }
 
     /**
-     * 草叶光照的每帧参数，顺序与 grassvk_jni.cpp 的 {@code unlockGrassLight} 一一对应：
+     * 草叶光照的每帧参数，由 {@link #uploadGrassLight} 写入 shader 的 uniform block：
      * {@code [0..4]} 总强度 / 高光门控 / 横截面张角 / 叶根系数 / 叶尖系数，
      * {@code [5..7]} 透射色、{@code [8..10]} 冷影、{@code [11..13]} 迎光边颜色，
      * {@code [14..15]} 迎光边增益 / 阴影增益，
@@ -391,7 +482,7 @@ final class GrassVkDelegate implements VkRendererDelegate {
     }
 
     /**
-     * 程序化太阳的每帧参数，顺序见 grassvk_jni.cpp 的 {@code drawProceduralSunLocked}：
+     * 程序化太阳的每帧参数，由 {@link #drawProceduralSun} 写入 shader：
      * 分辨率 / 太阳位置 / 时间 / 不透明度 / 本体染色，然后是 {@code GrassConstants} 里
      * 那组观感常量（两个渲染器同一份）。
      */

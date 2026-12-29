@@ -4,7 +4,7 @@ layout(set = 0, binding = 0) uniform sampler2D uSunRamp;
 layout(set = 0, binding = 1) uniform sampler2D uAnnulusRamp;
 layout(set = 0, binding = 2) uniform sampler2D uRays;
 
-layout(set = 0, binding = 3) uniform SunFragmentBlock {
+layout(set = 0, binding = 8) uniform SunFragmentBlock {
     float uOpacity;
     float uCircleAlpha;
     float uCircleOffset;

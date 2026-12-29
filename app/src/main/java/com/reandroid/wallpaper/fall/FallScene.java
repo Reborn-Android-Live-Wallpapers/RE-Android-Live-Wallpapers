@@ -33,7 +33,7 @@ final class FallScene {
     static final int DEFAULT_LEAVES_COUNT = 14;
     static final int DEFAULT_RANDOM_DROPS = 10;
     static final float LEAF_SIZE = 0.55f;
-    private static final int MESH_RESOLUTION = 48;
+    static final int MESH_RESOLUTION = 48;
 
     /**
      * 世界尺寸：**定值**，不随屏幕变。

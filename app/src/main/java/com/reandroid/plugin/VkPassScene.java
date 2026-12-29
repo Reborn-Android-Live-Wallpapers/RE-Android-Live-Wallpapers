@@ -41,6 +41,18 @@ public final class VkPassScene {
         VkPassNative.nCreateBuffer(handle, name, strideBytes, capacityVertices, dynamic);
     }
 
+    public void createIndexBuffer(String name, int capacityIndices) {
+        VkPassNative.nCreateDataBuffer(handle, name, Short.BYTES, capacityIndices, true);
+    }
+
+    public void createUniformBuffer(String name, int capacityBytes) {
+        VkPassNative.nCreateDataBuffer(handle, name, 1, capacityBytes, false);
+    }
+
+    public void createRenderTarget(String name, float scale) {
+        VkPassNative.nCreateRenderTarget(handle, name, scale);
+    }
+
     public void createTexture(String name) {
         VkPassNative.nCreateTexture(handle, name);
     }
@@ -74,6 +86,14 @@ public final class VkPassScene {
         VkPassNative.nSetTexture(handle, name, argb, width, height);
     }
 
+    public void setMaskTexture(String name, byte[] red, int width, int height) {
+        VkPassNative.nSetTextureBytes(handle, name, red, width, height, false);
+    }
+
+    public void setAstcTexture(String name, byte[] blocks, int width, int height) {
+        VkPassNative.nSetTextureBytes(handle, name, blocks, width, height, true);
+    }
+
     void commit() {
         for (VkPass pass : passes) {
             int[] factors = pass.resolveBlendFactors();
@@ -97,6 +117,13 @@ public final class VkPassScene {
                     pass.depthWrite);
             for (VkPass.TextureBinding texture : pass.textures) {
                 VkPassNative.nBindTexture(handle, pass.index, texture.binding, texture.name);
+            }
+            if (pass.indexBufferName != null || pass.uniformBufferName != null) {
+                VkPassNative.nBindBuffers(handle, pass.index, pass.indexBufferName,
+                        pass.uniformBufferName);
+            }
+            if (pass.postProcessTarget != null) {
+                VkPassNative.nConfigurePostProcess(handle, pass.index, pass.postProcessTarget);
             }
         }
     }

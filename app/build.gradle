@@ -200,33 +200,8 @@ def reflectiveClassesFor = { String id ->
 }
 
 /** 为变体生成只保留选中壁纸反射类的 R8 规则。 */
-def nativeClassesFor = { String id ->
-    def info = file("src/main/assets/${id}/info.json")
-    if (!info.exists()) return []
-    def json
-    try {
-        json = new groovy.json.JsonSlurper().parseText(info.text)
-    } catch (Exception ignored) {
-        return []
-    }
-    def pluginClass = json['plugin'] as String
-    if (!pluginClass) return []
-    def pkg = pluginClass.substring(0, pluginClass.lastIndexOf('.'))
-    def dir = file('src/main/java/' + pkg.replace('.', '/'))
-    def out = []
-    if (dir.isDirectory()) {
-        dir.eachFileRecurse { f ->
-            if (f.name.endsWith('VKNative.java')) {
-                def rel = f.absolutePath.substring(file('src/main/java').absolutePath.length() + 1)
-                out << rel.replaceAll(/\.java$/, '').replace(File.separatorChar, '.' as char)
-            }
-        }
-    }
-    return out
-}
-
 def variantRulesFor = { String name, Collection<String> ids ->
-    def classes = ids.collectMany { id -> reflectiveClassesFor(id) + nativeClassesFor(id) }.unique()
+    def classes = ids.collectMany { id -> reflectiveClassesFor(id) }.unique()
     def f = file("$buildDir/generated/proguard/${name}.pro")
     f.parentFile.mkdirs()
     def text = new StringBuilder()
