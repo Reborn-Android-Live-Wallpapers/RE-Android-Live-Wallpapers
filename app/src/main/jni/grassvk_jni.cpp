@@ -898,14 +898,14 @@ public:
     // ===== pipelines =====
 
     bool createPipelinesLocked() {
-        VkShaderModule skyVert  = createShaderModuleLocked({"shaders/grassvk_sky.vert.spv",  "shaders/grassvk_sky.vert.spv"});
-        VkShaderModule skyFrag  = createShaderModuleLocked({"shaders/grassvk_sky.frag.spv",  "shaders/grassvk_sky.frag.spv"});
-        VkShaderModule gVert    = createShaderModuleLocked({"shaders/grassvk_grass.vert.spv", "shaders/grassvk_grass.vert.spv"});
-        VkShaderModule gFrag    = createShaderModuleLocked({"shaders/grassvk_grass.frag.spv", "shaders/grassvk_grass.frag.spv"});
-        VkShaderModule sVert    = createShaderModuleLocked({"shaders/grassvk_sprite.vert.spv", "shaders/grassvk_sprite.vert.spv"});
-        VkShaderModule sFrag    = createShaderModuleLocked({"shaders/grassvk_sprite.frag.spv", "shaders/grassvk_sprite.frag.spv"});
-        VkShaderModule mVert    = createShaderModuleLocked({"shaders/grassvk_moon.vert.spv", "shaders/grassvk_moon.vert.spv"});
-        VkShaderModule mFrag    = createShaderModuleLocked({"shaders/grassvk_moon.frag.spv", "shaders/grassvk_moon.frag.spv"});
+        VkShaderModule skyVert  = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sky.vert.spv",  "grass/shaders/Vulkan/grassvk_sky.vert.spv"});
+        VkShaderModule skyFrag  = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sky.frag.spv",  "grass/shaders/Vulkan/grassvk_sky.frag.spv"});
+        VkShaderModule gVert    = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_grass.vert.spv", "grass/shaders/Vulkan/grassvk_grass.vert.spv"});
+        VkShaderModule gFrag    = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_grass.frag.spv", "grass/shaders/Vulkan/grassvk_grass.frag.spv"});
+        VkShaderModule sVert    = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sprite.vert.spv", "grass/shaders/Vulkan/grassvk_sprite.vert.spv"});
+        VkShaderModule sFrag    = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sprite.frag.spv", "grass/shaders/Vulkan/grassvk_sprite.frag.spv"});
+        VkShaderModule mVert    = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_moon.vert.spv", "grass/shaders/Vulkan/grassvk_moon.vert.spv"});
+        VkShaderModule mFrag    = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_moon.frag.spv", "grass/shaders/Vulkan/grassvk_moon.frag.spv"});
 
         auto cleanup = [&](){
             if (skyVert  != VK_NULL_HANDLE) vkDestroyShaderModule(device_, skyVert,  nullptr);
@@ -934,9 +934,9 @@ public:
 
         if (sunFormatSupported_ && sunPipelineLayout_ != VK_NULL_HANDLE) {
             VkShaderModule sunVert = createShaderModuleLocked(
-                    {"shaders/grassvk_sun.vert.spv", "shaders/grassvk_sun.vert.spv"});
+                    {"grass/shaders/Vulkan/grassvk_sun.vert.spv", "grass/shaders/Vulkan/grassvk_sun.vert.spv"});
             VkShaderModule sunFrag = createShaderModuleLocked(
-                    {"shaders/grassvk_sun.frag.spv", "shaders/grassvk_sun.frag.spv"});
+                    {"grass/shaders/Vulkan/grassvk_sun.frag.spv", "grass/shaders/Vulkan/grassvk_sun.frag.spv"});
             if (sunVert != VK_NULL_HANDLE && sunFrag != VK_NULL_HANDLE) {
                 sunPipeline_ = createSunPipelineLocked(
                         sunVert, sunFrag, sunPipelineLayout_, renderPass_);
@@ -1302,13 +1302,13 @@ public:
         }
 
         VkShaderModule vert = createShaderModuleLocked(
-                {"shaders/grassvk_glow.vert.spv", "shaders/grassvk_glow.vert.spv"});
+                {"grass/shaders/Vulkan/grassvk_glow.vert.spv", "grass/shaders/Vulkan/grassvk_glow.vert.spv"});
         VkShaderModule brightFrag = createShaderModuleLocked(
-                {"shaders/grassvk_glow_bright.frag.spv", "shaders/grassvk_glow_bright.frag.spv"});
+                {"grass/shaders/Vulkan/grassvk_glow_bright.frag.spv", "grass/shaders/Vulkan/grassvk_glow_bright.frag.spv"});
         VkShaderModule blurFrag = createShaderModuleLocked(
-                {"shaders/grassvk_glow_blur.frag.spv", "shaders/grassvk_glow_blur.frag.spv"});
+                {"grass/shaders/Vulkan/grassvk_glow_blur.frag.spv", "grass/shaders/Vulkan/grassvk_glow_blur.frag.spv"});
         VkShaderModule compositeFrag = createShaderModuleLocked(
-                {"shaders/grassvk_glow_composite.frag.spv", "shaders/grassvk_glow_composite.frag.spv"});
+                {"grass/shaders/Vulkan/grassvk_glow_composite.frag.spv", "grass/shaders/Vulkan/grassvk_glow_composite.frag.spv"});
         if (vert == VK_NULL_HANDLE || brightFrag == VK_NULL_HANDLE
                 || blurFrag == VK_NULL_HANDLE || compositeFrag == VK_NULL_HANDLE) {
             if (vert) vkDestroyShaderModule(device_, vert, nullptr);
@@ -1334,14 +1334,14 @@ public:
          * 场景那一遍的附件是 RGBA16F，与交换链不是同一个 render pass ——
          * 五个场景管线必须按它再建一套，否则整帧什么都画不出来。
          */
-        VkShaderModule skyVert = createShaderModuleLocked({"shaders/grassvk_sky.vert.spv", "shaders/grassvk_sky.vert.spv"});
-        VkShaderModule skyFrag = createShaderModuleLocked({"shaders/grassvk_sky.frag.spv", "shaders/grassvk_sky.frag.spv"});
-        VkShaderModule gVert = createShaderModuleLocked({"shaders/grassvk_grass.vert.spv", "shaders/grassvk_grass.vert.spv"});
-        VkShaderModule gFrag = createShaderModuleLocked({"shaders/grassvk_grass.frag.spv", "shaders/grassvk_grass.frag.spv"});
-        VkShaderModule sVert = createShaderModuleLocked({"shaders/grassvk_sprite.vert.spv", "shaders/grassvk_sprite.vert.spv"});
-        VkShaderModule sFrag = createShaderModuleLocked({"shaders/grassvk_sprite.frag.spv", "shaders/grassvk_sprite.frag.spv"});
-        VkShaderModule mVert = createShaderModuleLocked({"shaders/grassvk_moon.vert.spv", "shaders/grassvk_moon.vert.spv"});
-        VkShaderModule mFrag = createShaderModuleLocked({"shaders/grassvk_moon.frag.spv", "shaders/grassvk_moon.frag.spv"});
+        VkShaderModule skyVert = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sky.vert.spv", "grass/shaders/Vulkan/grassvk_sky.vert.spv"});
+        VkShaderModule skyFrag = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sky.frag.spv", "grass/shaders/Vulkan/grassvk_sky.frag.spv"});
+        VkShaderModule gVert = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_grass.vert.spv", "grass/shaders/Vulkan/grassvk_grass.vert.spv"});
+        VkShaderModule gFrag = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_grass.frag.spv", "grass/shaders/Vulkan/grassvk_grass.frag.spv"});
+        VkShaderModule sVert = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sprite.vert.spv", "grass/shaders/Vulkan/grassvk_sprite.vert.spv"});
+        VkShaderModule sFrag = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_sprite.frag.spv", "grass/shaders/Vulkan/grassvk_sprite.frag.spv"});
+        VkShaderModule mVert = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_moon.vert.spv", "grass/shaders/Vulkan/grassvk_moon.vert.spv"});
+        VkShaderModule mFrag = createShaderModuleLocked({"grass/shaders/Vulkan/grassvk_moon.frag.spv", "grass/shaders/Vulkan/grassvk_moon.frag.spv"});
         if (skyVert && skyFrag && gVert && gFrag && sVert && sFrag && mVert && mFrag) {
             skyPipelineScene_ = createGraphicsPipelineLocked(
                     skyVert, skyFrag, skyPipelineLayout_, PIPELINE_SKY, scenePass_);
@@ -1378,9 +1378,9 @@ public:
         // 离屏那一遍的程序化太阳管线（与场景管线同一个理由：render pass 不同）
         if (sunFormatSupported_ && sunPipelineLayout_ != VK_NULL_HANDLE) {
             VkShaderModule sunVert = createShaderModuleLocked(
-                    {"shaders/grassvk_sun.vert.spv", "shaders/grassvk_sun.vert.spv"});
+                    {"grass/shaders/Vulkan/grassvk_sun.vert.spv", "grass/shaders/Vulkan/grassvk_sun.vert.spv"});
             VkShaderModule sunFrag = createShaderModuleLocked(
-                    {"shaders/grassvk_sun.frag.spv", "shaders/grassvk_sun.frag.spv"});
+                    {"grass/shaders/Vulkan/grassvk_sun.frag.spv", "grass/shaders/Vulkan/grassvk_sun.frag.spv"});
             if (sunVert != VK_NULL_HANDLE && sunFrag != VK_NULL_HANDLE) {
                 sunPipelineScene_ = createSunPipelineLocked(
                         sunVert, sunFrag, sunPipelineLayout_, scenePass_);

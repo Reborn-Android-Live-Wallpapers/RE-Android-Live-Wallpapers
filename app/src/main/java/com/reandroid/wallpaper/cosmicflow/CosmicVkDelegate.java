@@ -147,8 +147,8 @@ final class CosmicVkDelegate extends VkPassRendererDelegate {
         mFlowUploaded = false;
 
         mBgPass = scene.add(new VkPass(
-                        "shaders/cosmicflow_vk_bg.vert.spv",
-                        "shaders/cosmicflow_vk_bg.frag.spv",
+                        "cosmicflow/shaders/Vulkan/cosmicflow_vk_bg.vert.spv",
+                        "cosmicflow/shaders/Vulkan/cosmicflow_vk_bg.frag.spv",
                         new int[] {3, 2},
                         BG_STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,
@@ -162,8 +162,8 @@ final class CosmicVkDelegate extends VkPassRendererDelegate {
         mBgPass.texture(0, "bgTexture");
 
         mFlowPass = scene.add(new VkPass(
-                        "shaders/cosmicflow_vk_flow.vert.spv",
-                        "shaders/cosmicflow_vk_flow.frag.spv",
+                        "cosmicflow/shaders/Vulkan/cosmicflow_vk_flow.vert.spv",
+                        "cosmicflow/shaders/Vulkan/cosmicflow_vk_flow.frag.spv",
                         new int[] {3},
                         FLOW_STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,

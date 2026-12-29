@@ -88,8 +88,8 @@ public final class MusicVisVuVkDelegate extends VkPassRendererDelegate {
 
     // ---- 着色器 ----
 
-    private static final String SHADER_QUAD_VS = "shaders/vis4_vk.vert.spv";
-    private static final String SHADER_QUAD_FS = "shaders/vis4_vk.frag.spv";
+    private static final String SHADER_QUAD_VS = "vis4/shaders/Vulkan/vis4_vk.vert.spv";
+    private static final String SHADER_QUAD_FS = "vis4/shaders/Vulkan/vis4_vk.frag.spv";
 
     /**
      * GL 裁剪空间到 Vulkan：y 取反，z 从 [-w, w] 映射到 [0, w]。

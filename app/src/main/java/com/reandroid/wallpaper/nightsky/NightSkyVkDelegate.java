@@ -69,12 +69,12 @@ final class NightSkyVkDelegate extends VkPassRendererDelegate {
 
     private static final float TRAIL_SPEED_LENGTH_BOOST_MAX = 4.0f;
 
-    private static final String SPHERE_VERT = "shaders/nightsky_vk_sphere.vert.spv";
-    private static final String SPHERE_FRAG = "shaders/nightsky_vk_sphere.frag.spv";
-    private static final String STAR_VERT = "shaders/nightsky_vk_star.vert.spv";
-    private static final String STAR_FRAG = "shaders/nightsky_vk_star.frag.spv";
-    private static final String TRAIL_VERT = "shaders/nightsky_vk_trail.vert.spv";
-    private static final String TRAIL_FRAG = "shaders/nightsky_vk_trail.frag.spv";
+    private static final String SPHERE_VERT = "nightsky/shaders/Vulkan/nightsky_vk_sphere.vert.spv";
+    private static final String SPHERE_FRAG = "nightsky/shaders/Vulkan/nightsky_vk_sphere.frag.spv";
+    private static final String STAR_VERT = "nightsky/shaders/Vulkan/nightsky_vk_star.vert.spv";
+    private static final String STAR_FRAG = "nightsky/shaders/Vulkan/nightsky_vk_star.frag.spv";
+    private static final String TRAIL_VERT = "nightsky/shaders/Vulkan/nightsky_vk_trail.vert.spv";
+    private static final String TRAIL_FRAG = "nightsky/shaders/Vulkan/nightsky_vk_trail.frag.spv";
 
     private static final String MILKY_ASSET = "nightsky/drawable/nightsky_milkyway.jpg";
 

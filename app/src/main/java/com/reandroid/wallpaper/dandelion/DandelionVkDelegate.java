@@ -67,12 +67,14 @@ final class DandelionVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    private static final String SKY_VERT = "shaders/dandelion_vk_sky.vert.spv";
-    private static final String SKY_FRAG = "shaders/dandelion_vk_sky.frag.spv";
-    private static final String SPRITE_VERT = "shaders/dandelion_vk_sprite.vert.spv";
-    private static final String DUST_FRAG = "shaders/dandelion_vk_dust.frag.spv";
-    private static final String SPORE_FRAG = "shaders/dandelion_vk_spore.frag.spv";
-    private static final String FLOWER_FRAG = "shaders/dandelion_vk_flower.frag.spv";
+    private static final String SKY_VERT = "dandelion/shaders/Vulkan/dandelion_vk_sky.vert.spv";
+    private static final String SKY_FRAG = "dandelion/shaders/Vulkan/dandelion_vk_sky.frag.spv";
+    private static final String SPRITE_VERT =
+            "dandelion/shaders/Vulkan/dandelion_vk_sprite.vert.spv";
+    private static final String DUST_FRAG = "dandelion/shaders/Vulkan/dandelion_vk_dust.frag.spv";
+    private static final String SPORE_FRAG = "dandelion/shaders/Vulkan/dandelion_vk_spore.frag.spv";
+    private static final String FLOWER_FRAG =
+            "dandelion/shaders/Vulkan/dandelion_vk_flower.frag.spv";
 
     private static final int[] SKY_ATTRS = {2, 1};
     private static final int[] SPRITE_ATTRS = {2, 2, 1, 1};

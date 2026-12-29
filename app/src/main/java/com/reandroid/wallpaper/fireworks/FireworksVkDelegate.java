@@ -53,10 +53,12 @@ final class FireworksVkDelegate extends VkPassRendererDelegate {
     private static final String BG_TEXTURE = "backgroundTexture";
     private static final String STAR_TEXTURE = "starTexture";
 
-    private static final String BG_VERT = "shaders/fireworks_vk.vert.spv";
-    private static final String BG_FRAG = "shaders/fireworks_vk.frag.spv";
-    private static final String PARTICLE_VERT = "shaders/fireworks_vk_particle.vert.spv";
-    private static final String PARTICLE_FRAG = "shaders/fireworks_vk_particle.frag.spv";
+    private static final String BG_VERT = "fireworks/shaders/Vulkan/fireworks_vk.vert.spv";
+    private static final String BG_FRAG = "fireworks/shaders/Vulkan/fireworks_vk.frag.spv";
+    private static final String PARTICLE_VERT =
+            "fireworks/shaders/Vulkan/fireworks_vk_particle.vert.spv";
+    private static final String PARTICLE_FRAG =
+            "fireworks/shaders/Vulkan/fireworks_vk_particle.frag.spv";
 
     // 与 FireworksGL 相同的设置键
     private static final String KEY_COUNT = "pref_fireworks_count";

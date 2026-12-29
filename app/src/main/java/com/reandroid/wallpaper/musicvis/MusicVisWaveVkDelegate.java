@@ -66,7 +66,7 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
 
     private static final float KALEIDO_INTENSITY = 0.34f;
 
-    private static final String KALEIDO_SHADER_PREFIX = "shaders/vis3_kaleido_vk";
+    private static final String KALEIDO_SHADER_PREFIX = "vis3/shaders/Vulkan/vis3_kaleido_vk";
 
     /**
      * GL 裁剪空间 → Vulkan：y 取反，z 从 [-w, w] 映射到 [0, w]。
@@ -119,7 +119,9 @@ public final class MusicVisWaveVkDelegate extends VkPassRendererDelegate {
         mPrefs = prefs;
         mMode = mode;
         mLineTextureAsset = lineTextureAsset;
-        mShaderPrefix = mode == WaveScene.Mode.FFT ? "shaders/vis3_vk" : "shaders/vis2_vk";
+        mShaderPrefix = mode == WaveScene.Mode.FFT
+                ? "vis3/shaders/Vulkan/vis3_vk"
+                : "vis2/shaders/Vulkan/vis2_vk";
     }
 
     @Override

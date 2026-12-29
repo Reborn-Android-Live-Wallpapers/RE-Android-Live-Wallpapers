@@ -40,10 +40,10 @@ final class NoiseFieldVkDelegate extends VkPassRendererDelegate {
     private static final String BG_BUFFER = "bg";
     private static final String DOT_TEXTURE = "dot";
 
-    private static final String DOT_VS = "shaders/noisefield_vk_dot.vert.spv";
-    private static final String DOT_FS = "shaders/noisefield_vk_dot.frag.spv";
-    private static final String BG_VS = "shaders/noisefield_vk_bg.vert.spv";
-    private static final String BG_FS = "shaders/noisefield_vk_bg.frag.spv";
+    private static final String DOT_VS = "noisefield/shaders/Vulkan/noisefield_vk_dot.vert.spv";
+    private static final String DOT_FS = "noisefield/shaders/Vulkan/noisefield_vk_dot.frag.spv";
+    private static final String BG_VS = "noisefield/shaders/Vulkan/noisefield_vk_bg.vert.spv";
+    private static final String BG_FS = "noisefield/shaders/Vulkan/noisefield_vk_bg.frag.spv";
 
     private static final String DOT_ASSET = "noisefield/drawable/noisefield_dot.png";
     private static final String BG_MESH_ASSET = "noisefield/data/noisefield_bg_mesh.csv";

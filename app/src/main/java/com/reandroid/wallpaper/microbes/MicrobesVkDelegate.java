@@ -173,29 +173,29 @@ final class MicrobesVkDelegate extends VkPassRendererDelegate {
 
         // 原版 glBlendFunc(GL_SRC_ALPHA, GL_ONE) 对颜色和 alpha 通道都生效，这里逐项照抄。
         mDecorPass = scene.add(pointPass(
-                "shaders/microbes_vk_decor.vert.spv",
-                "shaders/microbes_vk_decor.frag.spv",
+                "microbes/shaders/Vulkan/microbes_vk_decor.vert.spv",
+                "microbes/shaders/Vulkan/microbes_vk_decor.frag.spv",
                 new int[] {3},
                 DECOR_STRIDE,
                 DECOR_BUFFER,
                 DECOR_PUSH_BYTES));
         mDeadPass = scene.add(pointPass(
-                "shaders/microbes_vk_dead.vert.spv",
-                "shaders/microbes_vk_dead.frag.spv",
+                "microbes/shaders/Vulkan/microbes_vk_dead.vert.spv",
+                "microbes/shaders/Vulkan/microbes_vk_dead.frag.spv",
                 new int[] {4},
                 DEAD_STRIDE,
                 DEAD_BUFFER,
                 PUSH_BYTES));
         mFoodPass = scene.add(pointPass(
-                "shaders/microbes_vk_food.vert.spv",
-                "shaders/microbes_vk_food.frag.spv",
+                "microbes/shaders/Vulkan/microbes_vk_food.vert.spv",
+                "microbes/shaders/Vulkan/microbes_vk_food.frag.spv",
                 new int[] {3},
                 FOOD_STRIDE,
                 FOOD_BUFFER,
                 PUSH_BYTES));
         mMicrobePass = scene.add(pointPass(
-                "shaders/microbes_vk_microbe.vert.spv",
-                "shaders/microbes_vk_microbe.frag.spv",
+                "microbes/shaders/Vulkan/microbes_vk_microbe.vert.spv",
+                "microbes/shaders/Vulkan/microbes_vk_microbe.frag.spv",
                 new int[] {3, 3, 3},
                 MICROBE_STRIDE,
                 MICROBE_BUFFER,

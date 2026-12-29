@@ -70,8 +70,8 @@ final class PolarClockVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    private static final String VERT_SHADER = "shaders/polarclock_vk.vert.spv";
-    private static final String FRAG_SHADER = "shaders/polarclock_vk.frag.spv";
+    private static final String VERT_SHADER = "polarclock/shaders/Vulkan/polarclock_vk.vert.spv";
+    private static final String FRAG_SHADER = "polarclock/shaders/Vulkan/polarclock_vk.frag.spv";
 
     /** 场景与调色板会被主线程（设置变更）和渲染线程同时读写。 */
     private final Object mLock = new Object();

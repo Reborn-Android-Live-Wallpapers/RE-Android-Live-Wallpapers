@@ -118,12 +118,12 @@ public final class MusicVisManyVkDelegate extends VkPassRendererDelegate {
 
     // ---- 着色器 ----
 
-    private static final String SHADER_QUAD_VS = "shaders/vis5_vk.vert.spv";
-    private static final String SHADER_QUAD_FS = "shaders/vis5_vk.frag.spv";
-    private static final String SHADER_LINE_VS = "shaders/vis5_vk_line.vert.spv";
-    private static final String SHADER_LINE_FS = "shaders/vis5_vk_line.frag.spv";
-    private static final String SHADER_COLOR_VS = "shaders/vis5_vk_color.vert.spv";
-    private static final String SHADER_COLOR_FS = "shaders/vis5_vk_color.frag.spv";
+    private static final String SHADER_QUAD_VS = "vis5/shaders/Vulkan/vis5_vk.vert.spv";
+    private static final String SHADER_QUAD_FS = "vis5/shaders/Vulkan/vis5_vk.frag.spv";
+    private static final String SHADER_LINE_VS = "vis5/shaders/Vulkan/vis5_vk_line.vert.spv";
+    private static final String SHADER_LINE_FS = "vis5/shaders/Vulkan/vis5_vk_line.frag.spv";
+    private static final String SHADER_COLOR_VS = "vis5/shaders/Vulkan/vis5_vk_color.vert.spv";
+    private static final String SHADER_COLOR_FS = "vis5/shaders/Vulkan/vis5_vk_color.frag.spv";
 
     // ---- pass 下标 ----
 

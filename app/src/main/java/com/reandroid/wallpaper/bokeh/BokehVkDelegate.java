@@ -46,8 +46,8 @@ final class BokehVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    private static final String VERT_SHADER = "shaders/bokeh_vk.vert.spv";
-    private static final String FRAG_SHADER = "shaders/bokeh_vk.frag.spv";
+    private static final String VERT_SHADER = "bokeh/shaders/Vulkan/bokeh_vk.vert.spv";
+    private static final String FRAG_SHADER = "bokeh/shaders/Vulkan/bokeh_vk.frag.spv";
 
     private static final String BUFFER = "circles";
 

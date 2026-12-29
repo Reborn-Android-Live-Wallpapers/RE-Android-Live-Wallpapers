@@ -114,8 +114,8 @@ final class MagicSmokeVkDelegate extends VkPassRendererDelegate {
         // 全屏四边形由 gl_VertexIndex 生成（与 GLES 的顶点顺序相同），
         // 因此不需要顶点缓冲，也没有逐帧顶点上传。
         mPass5 = scene.add(new VkPass(
-                        "shaders/magicsmoke_vk_5tex.vert.spv",
-                        "shaders/magicsmoke_vk_5tex.frag.spv",
+                        "magicsmoke/shaders/Vulkan/magicsmoke_vk_5tex.vert.spv",
+                        "magicsmoke/shaders/Vulkan/magicsmoke_vk_5tex.frag.spv",
                         new int[] {},
                         0,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,
@@ -127,8 +127,8 @@ final class MagicSmokeVkDelegate extends VkPassRendererDelegate {
         }
 
         mPass4 = scene.add(new VkPass(
-                        "shaders/magicsmoke_vk_4tex.vert.spv",
-                        "shaders/magicsmoke_vk_4tex.frag.spv",
+                        "magicsmoke/shaders/Vulkan/magicsmoke_vk_4tex.vert.spv",
+                        "magicsmoke/shaders/Vulkan/magicsmoke_vk_4tex.frag.spv",
                         new int[] {},
                         0,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,

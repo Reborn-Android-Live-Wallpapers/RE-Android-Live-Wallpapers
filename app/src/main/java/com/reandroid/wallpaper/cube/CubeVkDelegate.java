@@ -137,8 +137,8 @@ final class CubeVkDelegate extends VkPassRendererDelegate {
         scene.createBuffer(VERTEX_BUFFER, STRIDE_BYTES, MAX_VERTICES, true);
 
         mPass = scene.add(new VkPass(
-                        "shaders/cube_vk.vert.spv",
-                        "shaders/cube_vk.frag.spv",
+                        "cube/shaders/Vulkan/cube_vk.vert.spv",
+                        "cube/shaders/Vulkan/cube_vk.frag.spv",
                         new int[] {2, 1},
                         STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,

@@ -81,20 +81,24 @@ final class DeepSeaVkDelegate extends VkPassRendererDelegate implements SensorEv
     private static final String ASSET_PARTICLE_ALPHA = "deepsea/drawable/particle_mip_0_alpha.png";
 
     // 着色器
-    private static final String VS_BG = "shaders/deepsea_vk_bg.vert.spv";
-    private static final String FS_BG = "shaders/deepsea_vk_bg.frag.spv";
-    private static final String VS_SUNSHINE = "shaders/deepsea_vk_sunshine.vert.spv";
-    private static final String FS_SUNSHINE = "shaders/deepsea_vk_sunshine.frag.spv";
-    private static final String VS_JELLYFISH = "shaders/deepsea_vk_jellyfish.vert.spv";
-    private static final String FS_JELLYFISH = "shaders/deepsea_vk_jellyfish.frag.spv";
-    private static final String VS_DROPS = "shaders/deepsea_vk_drops.vert.spv";
-    private static final String FS_DROPS = "shaders/deepsea_vk_drops.frag.spv";
-    private static final String VS_DROPS2 = "shaders/deepsea_vk_drops2.vert.spv";
-    private static final String FS_DROPS2 = "shaders/deepsea_vk_drops2.frag.spv";
-    private static final String VS_DROPS3 = "shaders/deepsea_vk_drops3.vert.spv";
-    private static final String FS_DROPS3 = "shaders/deepsea_vk_drops3.frag.spv";
-    private static final String VS_JELLY_DROPS = "shaders/deepsea_vk_jellydrops.vert.spv";
-    private static final String FS_JELLY_DROPS = "shaders/deepsea_vk_jellydrops.frag.spv";
+    private static final String VS_BG = "deepsea/shaders/Vulkan/deepsea_vk_bg.vert.spv";
+    private static final String FS_BG = "deepsea/shaders/Vulkan/deepsea_vk_bg.frag.spv";
+    private static final String VS_SUNSHINE = "deepsea/shaders/Vulkan/deepsea_vk_sunshine.vert.spv";
+    private static final String FS_SUNSHINE = "deepsea/shaders/Vulkan/deepsea_vk_sunshine.frag.spv";
+    private static final String VS_JELLYFISH =
+            "deepsea/shaders/Vulkan/deepsea_vk_jellyfish.vert.spv";
+    private static final String FS_JELLYFISH =
+            "deepsea/shaders/Vulkan/deepsea_vk_jellyfish.frag.spv";
+    private static final String VS_DROPS = "deepsea/shaders/Vulkan/deepsea_vk_drops.vert.spv";
+    private static final String FS_DROPS = "deepsea/shaders/Vulkan/deepsea_vk_drops.frag.spv";
+    private static final String VS_DROPS2 = "deepsea/shaders/Vulkan/deepsea_vk_drops2.vert.spv";
+    private static final String FS_DROPS2 = "deepsea/shaders/Vulkan/deepsea_vk_drops2.frag.spv";
+    private static final String VS_DROPS3 = "deepsea/shaders/Vulkan/deepsea_vk_drops3.vert.spv";
+    private static final String FS_DROPS3 = "deepsea/shaders/Vulkan/deepsea_vk_drops3.frag.spv";
+    private static final String VS_JELLY_DROPS =
+            "deepsea/shaders/Vulkan/deepsea_vk_jellydrops.vert.spv";
+    private static final String FS_JELLY_DROPS =
+            "deepsea/shaders/Vulkan/deepsea_vk_jellydrops.frag.spv";
 
     // 纹理名
     private static final String TEX_SEA = "sea";

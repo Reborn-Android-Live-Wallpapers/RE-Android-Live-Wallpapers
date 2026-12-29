@@ -25,11 +25,12 @@ public class GrassVkParityTest {
 
     private static final File GRASS_FS_GLES =
             new File("src/main/assets/grass/shaders/GLES/grass_grass_fs.glsl");
-    private static final File GRASS_FS_VK = new File("src/main/shaders/grassvk_grass.frag");
+    private static final File GRASS_FS_VK = new File("src/main/shaders/grass/grassvk_grass.frag");
     private static final File GRASS_JNI = new File("src/main/jni/grassvk_jni.cpp");
     private static final File GLOW_BLUR_GLES =
             new File("src/main/assets/grass/shaders/GLES/glow_blur_fs.glsl");
-    private static final File GLOW_BLUR_VK = new File("src/main/shaders/grassvk_glow_blur.frag");
+    private static final File GLOW_BLUR_VK =
+            new File("src/main/shaders/grass/grassvk_glow_blur.frag");
     private static final File GLOW_PARAMS =
             new File("src/main/java/com/reandroid/gles/GlowParams.java");
     private static final File GRASS_VNATIVE =

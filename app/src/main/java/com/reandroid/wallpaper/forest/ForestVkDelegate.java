@@ -50,8 +50,8 @@ final class ForestVkDelegate extends VkPassRendererDelegate {
     private static final int MAX_BALL_VERTICES = MAX_BALLS * VERTICES_PER_QUAD;
     private static final long BATTERY_INTERVAL_MS = 5000L;
 
-    private static final String VS_ASSET = "shaders/forest_vk.vert.spv";
-    private static final String FS_ASSET = "shaders/forest_vk.frag.spv";
+    private static final String VS_ASSET = "forest/shaders/Vulkan/forest_vk.vert.spv";
+    private static final String FS_ASSET = "forest/shaders/Vulkan/forest_vk.frag.spv";
 
     private static final String TEX_BG = "forest_tex_bg";
     private static final String TEX_BG_NIGHT = "forest_tex_bg_night";

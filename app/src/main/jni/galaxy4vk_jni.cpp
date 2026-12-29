@@ -410,14 +410,14 @@ public:
             return createShaderModuleLocked({name, name});
         };
 
-        VkShaderModule bgVert = loadShader("shaders/galaxy4vk_bg.vert.spv");
-        VkShaderModule bgFrag = loadShader("shaders/galaxy4vk_bg.frag.spv");
-        VkShaderModule cloudVert = loadShader("shaders/galaxy4vk_cloud.vert.spv");
-        VkShaderModule cloudFrag = loadShader("shaders/galaxy4vk_cloud.frag.spv");
-        VkShaderModule starVert = loadShader("shaders/galaxy4vk_star.vert.spv");
-        VkShaderModule starFrag = loadShader("shaders/galaxy4vk_star.frag.spv");
-        VkShaderModule staticVert = loadShader("shaders/galaxy4vk_static.vert.spv");
-        VkShaderModule staticFrag = loadShader("shaders/galaxy4vk_static.frag.spv");
+        VkShaderModule bgVert = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_bg.vert.spv");
+        VkShaderModule bgFrag = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_bg.frag.spv");
+        VkShaderModule cloudVert = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_cloud.vert.spv");
+        VkShaderModule cloudFrag = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_cloud.frag.spv");
+        VkShaderModule starVert = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_star.vert.spv");
+        VkShaderModule starFrag = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_star.frag.spv");
+        VkShaderModule staticVert = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_static.vert.spv");
+        VkShaderModule staticFrag = loadShader("galaxy4/shaders/Vulkan/galaxy4vk_static.frag.spv");
 
         if (!bgVert || !bgFrag || !cloudVert || !cloudFrag ||
             !starVert || !starFrag || !staticVert || !staticFrag) {

@@ -103,8 +103,8 @@ final class ChromaVkDelegate extends VkPassRendererDelegate {
         scene.createTexture(TEXTURE_NOISE, VkPassScene.FILTER_LINEAR, VkPassScene.ADDRESS_REPEAT);
 
         mPass = scene.add(new VkPass(
-                        "shaders/chroma_vk.vert.spv",
-                        "shaders/chroma_vk.frag.spv",
+                        "chroma/shaders/Vulkan/chroma_vk.vert.spv",
+                        "chroma/shaders/Vulkan/chroma_vk.frag.spv",
                         new int[] {FLOATS_PER_VERTEX},
                         STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,

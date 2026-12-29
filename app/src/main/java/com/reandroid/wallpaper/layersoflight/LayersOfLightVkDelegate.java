@@ -51,8 +51,10 @@ final class LayersOfLightVkDelegate extends VkPassRendererDelegate {
     /** 只有 mat4 投影。 */
     private static final int PUSH_BYTES = 16 * 4;
 
-    private static final String VERT_SHADER = "shaders/layersoflight_vk.vert.spv";
-    private static final String FRAG_SHADER = "shaders/layersoflight_vk.frag.spv";
+    private static final String VERT_SHADER =
+            "layersoflight/shaders/Vulkan/layersoflight_vk.vert.spv";
+    private static final String FRAG_SHADER =
+            "layersoflight/shaders/Vulkan/layersoflight_vk.frag.spv";
 
     private static final String BUFFER_NAME = "layersoflight_vertices";
 

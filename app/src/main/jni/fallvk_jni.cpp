@@ -499,10 +499,10 @@ public:
     // ── Pipeline management ──
 
     bool createPipelinesLocked() {
-        VkShaderModule bgVert = createShaderModuleLocked({"shaders/fallvk_water.vert.spv", "shaders/fallvk_water.vert.spv"});
-        VkShaderModule bgFrag = createShaderModuleLocked({"shaders/fallvk_water.frag.spv", "shaders/fallvk_water.frag.spv"});
-        VkShaderModule leafVert = createShaderModuleLocked({"shaders/fallvk_leaf.vert.spv", "shaders/fallvk_leaf.vert.spv"});
-        VkShaderModule leafFrag = createShaderModuleLocked({"shaders/fallvk_leaf.frag.spv", "shaders/fallvk_leaf.frag.spv"});
+        VkShaderModule bgVert = createShaderModuleLocked({"fall/shaders/Vulkan/fallvk_water.vert.spv", "fall/shaders/Vulkan/fallvk_water.vert.spv"});
+        VkShaderModule bgFrag = createShaderModuleLocked({"fall/shaders/Vulkan/fallvk_water.frag.spv", "fall/shaders/Vulkan/fallvk_water.frag.spv"});
+        VkShaderModule leafVert = createShaderModuleLocked({"fall/shaders/Vulkan/fallvk_leaf.vert.spv", "fall/shaders/Vulkan/fallvk_leaf.vert.spv"});
+        VkShaderModule leafFrag = createShaderModuleLocked({"fall/shaders/Vulkan/fallvk_leaf.frag.spv", "fall/shaders/Vulkan/fallvk_leaf.frag.spv"});
         if (bgVert == VK_NULL_HANDLE || bgFrag == VK_NULL_HANDLE || leafVert == VK_NULL_HANDLE || leafFrag == VK_NULL_HANDLE) {
             if (bgVert != VK_NULL_HANDLE) vkDestroyShaderModule(device_, bgVert, nullptr);
             if (bgFrag != VK_NULL_HANDLE) vkDestroyShaderModule(device_, bgFrag, nullptr);
@@ -834,13 +834,13 @@ public:
          * 附件是 RGBA16F、交换链是 8 位 —— 拿交换链的管线去画离屏遍什么都画不出来。
          */
         VkShaderModule sceneVert = createShaderModuleLocked(
-                {"shaders/fallvk_water.vert.spv", "shaders/fallvk_water.vert.spv"});
+                {"fall/shaders/Vulkan/fallvk_water.vert.spv", "fall/shaders/Vulkan/fallvk_water.vert.spv"});
         VkShaderModule sceneFrag = createShaderModuleLocked(
-                {"shaders/fallvk_water.frag.spv", "shaders/fallvk_water.frag.spv"});
+                {"fall/shaders/Vulkan/fallvk_water.frag.spv", "fall/shaders/Vulkan/fallvk_water.frag.spv"});
         VkShaderModule sceneLeafVert = createShaderModuleLocked(
-                {"shaders/fallvk_leaf.vert.spv", "shaders/fallvk_leaf.vert.spv"});
+                {"fall/shaders/Vulkan/fallvk_leaf.vert.spv", "fall/shaders/Vulkan/fallvk_leaf.vert.spv"});
         VkShaderModule sceneLeafFrag = createShaderModuleLocked(
-                {"shaders/fallvk_leaf.frag.spv", "shaders/fallvk_leaf.frag.spv"});
+                {"fall/shaders/Vulkan/fallvk_leaf.frag.spv", "fall/shaders/Vulkan/fallvk_leaf.frag.spv"});
         if (sceneVert != VK_NULL_HANDLE && sceneFrag != VK_NULL_HANDLE
                 && sceneLeafVert != VK_NULL_HANDLE && sceneLeafFrag != VK_NULL_HANDLE) {
             bgPipelineScene_ = createGraphicsPipelineLocked(
@@ -931,13 +931,13 @@ public:
         }
 
         VkShaderModule vert = createShaderModuleLocked(
-                {"shaders/fallvk_glow.vert.spv", "shaders/fallvk_glow.vert.spv"});
+                {"fall/shaders/Vulkan/fallvk_glow.vert.spv", "fall/shaders/Vulkan/fallvk_glow.vert.spv"});
         VkShaderModule brightFrag = createShaderModuleLocked(
-                {"shaders/fallvk_glow_bright.frag.spv", "shaders/fallvk_glow_bright.frag.spv"});
+                {"fall/shaders/Vulkan/fallvk_glow_bright.frag.spv", "fall/shaders/Vulkan/fallvk_glow_bright.frag.spv"});
         VkShaderModule blurFrag = createShaderModuleLocked(
-                {"shaders/fallvk_glow_blur.frag.spv", "shaders/fallvk_glow_blur.frag.spv"});
+                {"fall/shaders/Vulkan/fallvk_glow_blur.frag.spv", "fall/shaders/Vulkan/fallvk_glow_blur.frag.spv"});
         VkShaderModule compositeFrag = createShaderModuleLocked(
-                {"shaders/fallvk_glow_composite.frag.spv", "shaders/fallvk_glow_composite.frag.spv"});
+                {"fall/shaders/Vulkan/fallvk_glow_composite.frag.spv", "fall/shaders/Vulkan/fallvk_glow_composite.frag.spv"});
         if (vert == VK_NULL_HANDLE || brightFrag == VK_NULL_HANDLE
                 || blurFrag == VK_NULL_HANDLE || compositeFrag == VK_NULL_HANDLE) {
             if (vert) vkDestroyShaderModule(device_, vert, nullptr);

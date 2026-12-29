@@ -34,15 +34,17 @@ final class Aurora1VkDelegate extends VkPassRendererDelegate {
      * GLES 里颜色/流动/扰动是逐精灵 uniform，这里改放顶点属性以便同纹理合批。
      */
     private static final int FLOATS_PER_VERTEX = 11;
+
     private static final int VERTICES_PER_SPRITE = 6; // 两个三角形
     private static final int VERTEX_STRIDE_BYTES = FLOATS_PER_VERTEX * 4;
 
     /** push constant：4×4 裁剪修正矩阵 + 秒级时间。 */
     private static final int PUSH_FLOATS = 17;
+
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    private static final int MAX_STARS = 30;      // Aurora1Scene.STAR_COUNT
-    private static final int MAX_PARTICLES = 60;  // Aurora1Scene.MAX_PARTICLES
+    private static final int MAX_STARS = 30; // Aurora1Scene.STAR_COUNT
+    private static final int MAX_PARTICLES = 60; // Aurora1Scene.MAX_PARTICLES
 
     private static final String[] TEXTURE_ASSETS = {
         "aurora1/drawable/aurora1_bg.png",
@@ -59,8 +61,7 @@ final class Aurora1VkDelegate extends VkPassRendererDelegate {
 
     /** 每个纹理 pass 的精灵上限（LAYER_SPECS 的数量、STAR_COUNT、MAX_PARTICLES）。 */
     private static final int[] MAX_SPRITES = {
-        1, 1, 4, 7, 3, MAX_STARS,
-        MAX_PARTICLES, MAX_PARTICLES, MAX_PARTICLES, MAX_PARTICLES,
+        1, 1, 4, 7, 3, MAX_STARS, MAX_PARTICLES, MAX_PARTICLES, MAX_PARTICLES, MAX_PARTICLES,
     };
 
     private Aurora1Scene mScene;
@@ -136,20 +137,19 @@ final class Aurora1VkDelegate extends VkPassRendererDelegate {
             int maxVertices = MAX_SPRITES[i] * VERTICES_PER_SPRITE;
             scene.createBuffer(bufferName, VERTEX_STRIDE_BYTES, maxVertices, true);
             scene.createTexture(textureName);
-            mVertexBuffers[i] = ByteBuffer
-                    .allocateDirect(maxVertices * VERTEX_STRIDE_BYTES)
+            mVertexBuffers[i] = ByteBuffer.allocateDirect(maxVertices * VERTEX_STRIDE_BYTES)
                     .order(ByteOrder.nativeOrder());
 
             // pass 0/1 是两种背景（竖屏/横屏，实际只有一个有顶点），其余都是加法混合。
             // glBlendFunc 对 RGB 和 alpha 用同一组因子；通用预设把 alpha 的源因子写成 ONE，
             // 这里显式给全四个因子，保证逐通道都与 GLES 一致。
             VkPass pass = scene.add(new VkPass(
-                    "shaders/aurora1_vk.vert.spv",
-                    "shaders/aurora1_vk.frag.spv",
-                    new int[] {2, 2, 4, 2, 1},
-                    VERTEX_STRIDE_BYTES,
-                    VkPass.TOPOLOGY_TRIANGLE_LIST,
-                    i < 2 ? VkPass.BLEND_ALPHA : VkPass.BLEND_ADDITIVE))
+                            "aurora1/shaders/Vulkan/aurora1_vk.vert.spv",
+                            "aurora1/shaders/Vulkan/aurora1_vk.frag.spv",
+                            new int[] {2, 2, 4, 2, 1},
+                            VERTEX_STRIDE_BYTES,
+                            VkPass.TOPOLOGY_TRIANGLE_LIST,
+                            i < 2 ? VkPass.BLEND_ALPHA : VkPass.BLEND_ADDITIVE))
                     .buffer(bufferName, 0)
                     .pushConstants(PUSH_BYTES)
                     .blendFactors(
@@ -199,8 +199,7 @@ final class Aurora1VkDelegate extends VkPassRendererDelegate {
             int vertexCount = count * VERTICES_PER_SPRITE;
             frame.setVertexCount(pass, vertexCount);
             if (vertexCount > 0) {
-                frame.upload(mBufferNames[i], mVertexBuffers[i],
-                        vertexCount * VERTEX_STRIDE_BYTES);
+                frame.upload(mBufferNames[i], mVertexBuffers[i], vertexCount * VERTEX_STRIDE_BYTES);
             }
             frame.pushConstants(pass, mPush);
         }
@@ -237,9 +236,16 @@ final class Aurora1VkDelegate extends VkPassRendererDelegate {
         mSpriteCounts[textureId] = count + 1;
     }
 
-    private int putVertex(ByteBuffer buffer, int floatIndex,
-                          float localX, float localY, float u, float v,
-                          Aurora1Scene.Sprite sprite, float cos, float sin) {
+    private int putVertex(
+            ByteBuffer buffer,
+            int floatIndex,
+            float localX,
+            float localY,
+            float u,
+            float v,
+            Aurora1Scene.Sprite sprite,
+            float cos,
+            float sin) {
         // GLES: translate(x,y) * rotateZ * scale(width,height)
         float scaledX = localX * sprite.width;
         float scaledY = localY * sprite.height;
@@ -284,9 +290,6 @@ final class Aurora1VkDelegate extends VkPassRendererDelegate {
 
     /** GL NDC → Vulkan 裁剪空间（y 翻转、z 到 0..1）。与其它 VK 壁纸保持一致。 */
     private static final float[] CLIP_CORRECTION = {
-        1, 0, 0, 0,
-        0, -1, 0, 0,
-        0, 0, 0.5f, 0,
-        0, 0, 0.5f, 1,
+        1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0.5f, 1,
     };
 }

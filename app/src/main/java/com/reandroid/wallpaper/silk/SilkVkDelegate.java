@@ -116,8 +116,8 @@ final class SilkVkDelegate extends VkPassRendererDelegate {
         mBgBuffer = buildBackgroundBuffer();
 
         mBgPass = scene.add(new VkPass(
-                        "shaders/silk_vk_bg.vert.spv",
-                        "shaders/silk_vk_bg.frag.spv",
+                        "silk/shaders/Vulkan/silk_vk_bg.vert.spv",
+                        "silk/shaders/Vulkan/silk_vk_bg.frag.spv",
                         new int[] {2, 2},
                         BG_STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,
@@ -132,8 +132,8 @@ final class SilkVkDelegate extends VkPassRendererDelegate {
             String buffer = RIBBON_BUFFER + r;
             scene.createBuffer(buffer, RIBBON_STRIDE_BYTES, SilkScene.VERTICES, true);
             VkPass pass = scene.add(new VkPass(
-                            "shaders/silk_vk_ribbon.vert.spv",
-                            "shaders/silk_vk_ribbon.frag.spv",
+                            "silk/shaders/Vulkan/silk_vk_ribbon.vert.spv",
+                            "silk/shaders/Vulkan/silk_vk_ribbon.frag.spv",
                             RIBBON_ATTRIB_SIZES,
                             RIBBON_STRIDE_BYTES,
                             VkPass.TOPOLOGY_TRIANGLE_STRIP,

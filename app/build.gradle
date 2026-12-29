@@ -2,15 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
+import com.android.build.api.artifact.SingleArtifact
 import java.math.RoundingMode
 import java.util.TimeZone
+import javax.inject.Inject
 import org.apache.tools.ant.taskdefs.condition.Os
 import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.TaskAction
 
 /**
@@ -47,6 +51,42 @@ abstract class SyncSelectedAssets extends DefaultTask {
             project.copy {
                 from(new File(sourceDir, name))
                 into(new File(out, name))
+            }
+        }
+    }
+}
+
+/** 将 AGP 编译好的 SPIR-V 放进同一个变体已选中的壁纸素材目录。 */
+abstract class RelocateVulkanShaders extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getInputDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @Inject
+    abstract FileSystemOperations getFileSystemOperations()
+
+    @TaskAction
+    void relocate() {
+        File mergedAssets = inputDir.get().asFile
+        fileSystemOperations.sync {
+            from(mergedAssets)
+            into(outputDir.get().asFile)
+            includeEmptyDirs = false
+            eachFile { details ->
+                String[] segments = details.relativePath.segments
+                if (segments[0] != 'shaders' || !details.name.endsWith('.spv')) return
+                if (segments.length < 3) {
+                    throw new GradleException("Vulkan shader must be in a wallpaper directory: ${details.path}")
+                }
+                String owner = segments[1]
+                if (!new File(mergedAssets, owner).isDirectory()) {
+                    details.exclude()
+                    return
+                }
+                details.path = "${owner}/shaders/Vulkan/" + segments.drop(2).join('/')
             }
         }
     }
@@ -457,6 +497,11 @@ androidComponents {
             outputDir.set(layout.buildDirectory.dir("generated/assets/${variant.name}"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, { it.outputDir })
+        def relocateShaders = tasks.register(
+                "relocate${variant.name.capitalize()}VulkanShaders", RelocateVulkanShaders)
+        variant.artifacts.use(relocateShaders)
+                .wiredWithDirectories({ it.inputDir }, { it.outputDir })
+                .toTransform(SingleArtifact.ASSETS.INSTANCE)
     }
 }
 
@@ -523,6 +568,9 @@ dependencies {
 tasks.withType(Test).configureEach {
     inputs.dir("src/main/assets")
         .withPropertyName("testReadAssets")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("src/main/shaders")
+        .withPropertyName("testReadVulkanShaders")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

@@ -57,10 +57,12 @@ final class LuminousDotsVkDelegate extends VkPassRendererDelegate {
 
     private static final long BATTERY_INTERVAL_MS = 5000L;
 
-    private static final String BG_VERT = "shaders/luminousdots_vk_bg.vert.spv";
-    private static final String BG_FRAG = "shaders/luminousdots_vk_bg.frag.spv";
-    private static final String DOT_VERT = "shaders/luminousdots_vk_dot.vert.spv";
-    private static final String DOT_FRAG = "shaders/luminousdots_vk_dot.frag.spv";
+    private static final String BG_VERT = "luminousdots/shaders/Vulkan/luminousdots_vk_bg.vert.spv";
+    private static final String BG_FRAG = "luminousdots/shaders/Vulkan/luminousdots_vk_bg.frag.spv";
+    private static final String DOT_VERT =
+            "luminousdots/shaders/Vulkan/luminousdots_vk_dot.vert.spv";
+    private static final String DOT_FRAG =
+            "luminousdots/shaders/Vulkan/luminousdots_vk_dot.frag.spv";
 
     /** location 0..3：a_position(3), a_texCoord(2), a_alpha(1), a_color(4)。 */
     private static final int[] ATTRIB_SIZES = {3, 2, 1, 4};

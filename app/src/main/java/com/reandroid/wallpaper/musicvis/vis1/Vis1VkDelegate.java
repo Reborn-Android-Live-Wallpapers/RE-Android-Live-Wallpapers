@@ -182,8 +182,8 @@ final class Vis1VkDelegate extends VkPassRendererDelegate {
         scene.createBuffer(VERTEX_BUFFER, STRIDE_BYTES, MAX_VERTICES, true);
 
         mPass = scene.add(new VkPass(
-                        "shaders/vis1_vk.vert.spv",
-                        "shaders/vis1_vk.frag.spv",
+                        "vis1/shaders/Vulkan/vis1_vk.vert.spv",
+                        "vis1/shaders/Vulkan/vis1_vk.frag.spv",
                         new int[] {2, 2},
                         STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,

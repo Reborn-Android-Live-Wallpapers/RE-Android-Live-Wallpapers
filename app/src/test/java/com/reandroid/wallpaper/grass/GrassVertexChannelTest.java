@@ -26,7 +26,7 @@ public class GrassVertexChannelTest {
     }
 
     private static final String GLES_FS = "src/main/assets/grass/shaders/GLES/grass_grass_fs.glsl";
-    private static final String VK_FS = "src/main/shaders/grassvk_grass.frag";
+    private static final String VK_FS = "src/main/shaders/grass/grassvk_grass.frag";
 
     /**
      * 输出 alpha 必须是采样到的轮廓 {@code a}，不能再乘 {@code vColor.a}
