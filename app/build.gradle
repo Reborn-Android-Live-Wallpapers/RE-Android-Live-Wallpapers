@@ -3,8 +3,13 @@ plugins {
 }
 
 import com.android.build.api.artifact.SingleArtifact
+import com.android.tools.r8.D8
+import com.android.tools.r8.D8Command
+import com.android.tools.r8.DirectoryClassFileProvider
+import com.android.tools.r8.OutputMode
 import java.math.RoundingMode
 import java.util.TimeZone
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import org.apache.tools.ant.taskdefs.condition.Os
 import java.util.Properties
@@ -12,7 +17,8 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
-import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -20,7 +26,6 @@ import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.TaskAction
-import org.gradle.process.ExecOperations
 
 /**
  * 按变体挑选 assets：全量变体默认全收；来源分组只收本组的目录。
@@ -97,20 +102,23 @@ abstract class RelocateVulkanShaders extends DefaultTask {
     }
 }
 
-/** Package the experiment's Cube implementation as an asset DEX. */
-abstract class DexCubePlugin extends DefaultTask {
-    @Classpath
-    abstract RegularFileProperty getD8Jar()
-
+/** Package one wallpaper or shared implementation as an asset DEX. */
+abstract class DexWallpaperModule extends DefaultTask {
     @Classpath
     abstract ConfigurableFileCollection getAndroidLibraries()
 
     @Classpath
-    abstract DirectoryProperty getHostClasses()
+    abstract ConfigurableFileCollection getModuleClasspath()
 
     @InputDirectory
     @PathSensitive(PathSensitivity.RELATIVE)
-    abstract DirectoryProperty getPluginClasses()
+    abstract DirectoryProperty getModuleClasses()
+
+    @Input
+    abstract Property<String> getModuleId()
+
+    @Input
+    abstract ListProperty<String> getEntryClasses()
 
     @Input
     abstract Property<Integer> getMinimumApi()
@@ -118,27 +126,60 @@ abstract class DexCubePlugin extends DefaultTask {
     @OutputDirectory
     abstract DirectoryProperty getOutputDir()
 
-    @Inject
-    abstract ExecOperations getExecOperations()
-
     @TaskAction
     void dex() {
         File assets = outputDir.get().asFile
         assets.deleteDir()
-        File cube = new File(assets, 'cube')
-        cube.mkdirs()
-        def arguments = ['--min-api', minimumApi.get().toString(), '--output', cube.absolutePath,
-                         '--classpath', hostClasses.get().asFile.absolutePath]
-        androidLibraries.each { arguments.addAll(['--lib', it.absolutePath]) }
-        arguments.addAll(pluginClasses.asFileTree.matching { include '**/*.class' }.files.sort())
-        execOperations.javaexec {
-            classpath(d8Jar)
-            mainClass.set('com.android.tools.r8.D8')
-            args(arguments)
+        File output = new File(assets, moduleId.get())
+        output.mkdirs()
+        File classes = moduleClasses.get().asFile
+        entryClasses.get().each { entry ->
+            String path = entry.replace('.', '/') + '.class'
+            if (!new File(classes, path).isFile() &&
+                    !moduleClasspath.any { it.isDirectory() && new File(it, path).isFile() }) {
+                throw new GradleException("${moduleId.get()} has no compiled entry class ${entry}")
+            }
         }
-        if (cube.listFiles()*.name != ['classes.dex']) {
-            throw new GradleException('The Cube plugin must produce exactly one classes.dex')
+        // Use the same D8 version as AGP's host dex tasks.
+        def command = D8Command.builder()
+                .setMinApiLevel(minimumApi.get())
+                .setOutput(output.toPath(), OutputMode.DexIndexed)
+                .addLibraryFiles(androidLibraries.files.collect { it.toPath() })
+                .addProgramFiles(moduleClasses.asFileTree.matching { include '**/*.class' }
+                        .files.sort().collect { it.toPath() })
+        moduleClasspath.each { dependency ->
+            if (dependency.isDirectory()) {
+                command.addClasspathResourceProvider(DirectoryClassFileProvider.fromDirectory(dependency.toPath()))
+            } else {
+                command.addClasspathFiles(dependency.toPath())
+            }
         }
+        def workers = Executors.newFixedThreadPool(2)
+        try {
+            D8.run(command.build(), workers)
+        } finally {
+            workers.shutdown()
+        }
+        if (output.listFiles()*.name != ['classes.dex']) {
+            throw new GradleException("${moduleId.get()} must produce exactly one classes.dex")
+        }
+    }
+}
+
+/** Maps each generated DEX to its optional shared parent. */
+abstract class WriteWallpaperDexCatalog extends DefaultTask {
+    @Input
+    abstract MapProperty<String, String> getParents()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void writeCatalog() {
+        File output = outputDir.get().asFile
+        output.mkdirs()
+        new File(output, 'wallpaper-dex.json').setText(
+                groovy.json.JsonOutput.toJson(new TreeMap(parents.get())) + '\n', 'UTF-8')
     }
 }
 
@@ -323,7 +364,7 @@ android {
         // Keep testing hidden wallpapers without putting their classes in the release APK.
         maybeCreate('testRelease').java.srcDirs(
                 hiddenAssetDirs.collect { id -> "src/main/java/com/reandroid/wallpaper/${id}" })
-        maybeCreate('testDebugStage3').java.srcDir('src/main/java/com/reandroid/wallpaper/cube')
+        maybeCreate('testDebugStage3').java.srcDir('src/main/java/com/reandroid/wallpaper')
         // 单壁纸包沿用所属分组的权限裁剪；不在任何分组里的壁纸使用 main 的完整权限。
         visibleWallpapers.each { w ->
             if (w.group != null) {
@@ -355,6 +396,7 @@ android {
         buildConfigField "boolean", "IS_NIGHTLY", "false"
         buildConfigField "boolean", "IS_GROUP_APP", "false"
         buildConfigField "boolean", "HAS_WEATHER", "true"
+        buildConfigField "boolean", "USE_WALLPAPER_DEX", "false"
 
         // 应用名由 manifest 占位符提供：全量包走本地化字符串，分组包用各自的固定名字。
         manifestPlaceholders = [appLabel: "@string/wallpapers"]
@@ -416,6 +458,7 @@ android {
             applicationIdSuffix '.stage3'
             signingConfig signingConfigs.debug
             manifestPlaceholders = [appLabel: 'Reborn Stage 3']
+            buildConfigField 'boolean', 'USE_WALLPAPER_DEX', 'true'
         }
         /*
          * 每日构建通道：与正式版**并存**（独立包名），供测试者装当天的最新提交。
@@ -530,32 +573,78 @@ androidComponents {
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, { it.outputDir })
         if (buildType == 'debugStage3') {
+            def wallpaperCode = file('src/main/java/com/reandroid/wallpaper')
+            def modules = [:]
+            ['musicvis', 'weatherwallpapers'].each { id ->
+                modules[id] = [sources: fileTree(new File(wallpaperCode, id)) { include '*.java' },
+                               parent: '', entries: []]
+            }
+            file('src/main/assets').listFiles().sort { it.name }.each { dir ->
+                File info = new File(dir, 'info.json')
+                if (!info.isFile()) return
+                def metadata = new groovy.json.JsonSlurper().parse(info)
+                String plugin = metadata.plugin
+                if (!plugin || !plugin.startsWith('com.reandroid.wallpaper.')) {
+                    throw new GradleException("Missing wallpaper plugin class in ${info}")
+                }
+                String packageName = plugin.substring(0, plugin.lastIndexOf('.'))
+                String parent = sharedAssetsForWallpaper(dir.name).find { modules.containsKey(it) } ?: ''
+                modules[dir.name] = [
+                    sources: fileTree("src/main/java/${packageName.replace('.', '/')}") {
+                        include '**/*.java'
+                    },
+                    parent: parent,
+                    entries: [plugin, metadata.pluginVk, metadata.previewClass, metadata.fragment]
+                            .findAll { it }
+                ]
+            }
+            def assigned = modules.values().collectMany { it.sources.files }.countBy { it }
+            def misplaced = fileTree(wallpaperCode).matching { include '**/*.java' }.files.findAll {
+                assigned[it] != 1
+            }
+            if (!misplaced.isEmpty()) {
+                throw new GradleException("Wallpaper sources must belong to exactly one module: ${misplaced}")
+            }
+
             // AGP registers its compile task after onVariants callbacks.
             def hostTask = 'compileDebugStage3JavaWithJavac'
             def host = providers.provider { tasks.named(hostTask, JavaCompile).get() }
             def bootClasspath = sdkComponents.bootClasspath
-            def compileCube = tasks.register('compileDebugStage3CubePlugin', JavaCompile) {
-                dependsOn(hostTask)
-                source(fileTree('src/main/java/com/reandroid/wallpaper/cube') { include '**/*.java' })
-                classpath = files(host.map { it.classpath }, host.flatMap { it.destinationDirectory })
-                options.bootstrapClasspath = files(bootClasspath)
-                options.encoding = 'UTF-8'
-                javaCompiler.set(host.flatMap { it.javaCompiler })
-                sourceCompatibility = '1.8'
-                targetCompatibility = '1.8'
-                destinationDirectory.set(layout.buildDirectory.dir('intermediates/stage3/cube-classes'))
+            def compilations = [:]
+            modules.each { id, module ->
+                def moduleDependencies = files(host.map { it.classpath },
+                        host.flatMap { it.destinationDirectory })
+                if (module.parent) {
+                    moduleDependencies.from(compilations[module.parent].flatMap { it.destinationDirectory })
+                }
+                def compileModule = tasks.register("compileDebugStage3${id.capitalize()}Module", JavaCompile) {
+                    dependsOn(hostTask)
+                    source(module.sources)
+                    classpath = moduleDependencies
+                    options.bootstrapClasspath = files(bootClasspath)
+                    options.encoding = 'UTF-8'
+                    javaCompiler.set(host.flatMap { it.javaCompiler })
+                    sourceCompatibility = '1.8'
+                    targetCompatibility = '1.8'
+                    destinationDirectory.set(layout.buildDirectory.dir("intermediates/stage3/classes/${id}"))
+                }
+                compilations[id] = compileModule
+                def dexModule = tasks.register("dexDebugStage3${id.capitalize()}Module", DexWallpaperModule) {
+                    androidLibraries.from(bootClasspath)
+                    moduleClasspath.from(moduleDependencies)
+                    moduleClasses.set(compileModule.flatMap { it.destinationDirectory })
+                    moduleId.set(id)
+                    entryClasses.set(module.entries)
+                    minimumApi.set(variant.minSdk.apiLevel)
+                    outputDir.set(layout.buildDirectory.dir("generated/stage3/dex/${id}"))
+                }
+                variant.sources.assets?.addGeneratedSourceDirectory(dexModule, { it.outputDir })
             }
-            def d8Path = "build-tools/${android.buildToolsVersion}/lib/d8.jar"
-            def d8 = sdkComponents.sdkDirectory.map { it.file(d8Path) }
-            def dexCube = tasks.register('dexDebugStage3CubePlugin', DexCubePlugin) {
-                d8Jar.set(d8)
-                androidLibraries.from(bootClasspath)
-                hostClasses.set(host.flatMap { it.destinationDirectory })
-                pluginClasses.set(compileCube.flatMap { it.destinationDirectory })
-                minimumApi.set(variant.minSdk.apiLevel)
-                outputDir.set(layout.buildDirectory.dir('generated/stage3/plugin-assets'))
+            def catalog = tasks.register('writeDebugStage3WallpaperDexCatalog', WriteWallpaperDexCatalog) {
+                parents.set(modules.collectEntries { id, module -> [(id): module.parent] })
+                outputDir.set(layout.buildDirectory.dir('generated/stage3/catalog'))
             }
-            variant.sources.assets?.addGeneratedSourceDirectory(dexCube, { it.outputDir })
+            variant.sources.assets?.addGeneratedSourceDirectory(catalog, { it.outputDir })
         }
         def relocateShaders = tasks.register(
                 "relocate${variant.name.capitalize()}VulkanShaders", RelocateVulkanShaders)
@@ -571,7 +660,7 @@ tasks.withType(JavaCompile).configureEach {
         exclude(hiddenAssetDirs.collect { id -> "com/reandroid/wallpaper/${id}/**" })
     }
     if (name == 'compileDebugStage3JavaWithJavac') {
-        exclude('com/reandroid/wallpaper/cube/**')
+        exclude('com/reandroid/wallpaper/*/**/*.java')
     }
 }
 

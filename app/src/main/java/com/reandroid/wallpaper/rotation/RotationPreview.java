@@ -227,7 +227,7 @@ public final class RotationPreview extends GLESScene {
                             clz.getConstructor(int.class, int.class).newInstance(mWidth, mHeight);
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "Failed to create preview for " + pluginId, e);
             return null;
         }

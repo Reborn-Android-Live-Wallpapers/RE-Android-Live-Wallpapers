@@ -183,7 +183,7 @@ public class ProxyWallpaperService extends WallpaperService {
                         Log.w(TAG, "createEngine: 拿不到有效的画布尺寸，交给引擎自愈");
                     }
                 }
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 Log.e(TAG, "Plugin init failed", e);
                 destroyEngine();
             }

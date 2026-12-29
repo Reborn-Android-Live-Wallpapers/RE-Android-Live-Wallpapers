@@ -100,7 +100,7 @@ final class PluginPreviewFactory {
             }
             injectPluginPrefs(scene);
             return scene;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "Failed to create preview scene", e);
             return null;
         }
@@ -132,7 +132,7 @@ final class PluginPreviewFactory {
             if (view != null) {
                 Log.w(TAG, "VK 预览视图没有实现 WallpaperPreview，忽略");
             }
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "VK 预览建不起来，退回 OpenGL ES", e);
         }
         return null;
