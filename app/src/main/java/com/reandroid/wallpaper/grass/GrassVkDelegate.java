@@ -222,7 +222,8 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
         mSky = scene.add(pass("sky", new int[0], 0, VkPass.TOPOLOGY_TRIANGLE_LIST,
                 VkPass.BLEND_NONE)).pushConstants(32);
         for (int i = 0; i < 5; i++) {
-            scene.createTexture("sky" + i, VkPassScene.FILTER_LINEAR, VkPassScene.ADDRESS_REPEAT);
+            // Linear filtering at the top must never sample the bottom of the sky gradient.
+            scene.createTexture("sky" + i);
             mSky.texture(i, "sky" + i);
         }
         mGrass = scene.add(pass("grass", new int[] {2, 4, 2, 1}, GRASS_STRIDE,
