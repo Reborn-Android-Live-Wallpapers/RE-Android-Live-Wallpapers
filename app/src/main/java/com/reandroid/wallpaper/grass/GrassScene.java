@@ -352,7 +352,7 @@ final class GrassScene {
         updateSettingsFromPrefs();
 
         float dt = advanceClock(animNowMs);
-        updateSky();
+        updateSky(animNowMs);
         applyWeatherToSky();
         boolean bladeAnglesDirty = updateWindAndBlades(dt);
         updateParticleVisibility(dt);
@@ -389,31 +389,13 @@ final class GrassScene {
         return dt;
     }
 
-    /** 预览模式下把一整天压进这么长的真实时间。 */
-    private static final long PREVIEW_CYCLE_MS = 30000L;
-
-    /**
-     * 场景时钟（毫秒）。天文计算的唯一时间入口。
-     *
-     * <p>实际壁纸就是真实时间。预览模式把一整天压进 {@link #PREVIEW_CYCLE_MS} ——
-     * 走的是**同一套真实算法**（太阳高度角、月亮相位、日食），只是时间轴压缩了，
-     * 所以预览里能快速看到日月实际怎么走，而不是另跑一套粗糙渐变。
-     *
-     * <p>压缩本身在 {@code DayNightResolver.compressedClockMs} 里，ocean/windmill 的
-     * 预览共用同一套（它们压到 9 秒）。
-     */
-    private long sceneClockMs() {
-        long real = System.currentTimeMillis();
-        if (!mIsPreview) return real;
-        return mDayNightSystem.compressedClockMs(real, PREVIEW_CYCLE_MS);
-    }
-
     /** 算本帧的天文状态（时刻 / 亮度 / 昼夜），顺带更新日、月与日食。 */
-    private void updateSky() {
-        long nowMs = sceneClockMs();
+    private void updateSky(long animNowMs) {
+        long wallTimeMs = System.currentTimeMillis();
+        long nowMs = mIsPreview ? mDayNightSystem.previewClockMs(wallTimeMs, animNowMs) : wallTimeMs;
         // 门限按真实时间：nowMs 是模拟时间，预览下 1 小时会被压缩成 1.25 秒
         if (mDayNightSystem.getLastSunUpdateMs() == 0L
-                || (System.currentTimeMillis() - mDayNightSystem.getLastSunUpdateMs()) > 3600000L) {
+                || (wallTimeMs - mDayNightSystem.getLastSunUpdateMs()) > 3600000L) {
             mDayNightSystem.updateSunTimes(nowMs);
         }
 
