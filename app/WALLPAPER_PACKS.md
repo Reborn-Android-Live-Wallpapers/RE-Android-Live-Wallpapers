@@ -46,6 +46,8 @@ The APK is written to app/build/outputs/apk/releaseStage3 and the wallpaper pack
 
 Both release APKs use com.reandroid.wallpaper and the same APK signing configuration. Installing either edition over the other shares app data. When a bundled wallpaper and an imported copy have the same ID, the full release uses its bundled copy and retains the imported files for the external-only edition.
 
+Publish both APKs under the same version tag. The external-only release downloads app-releaseStage3.apk from that tag for in-app updates. The full release keeps its existing download options and uses app-release.apk as its default GitHub asset.
+
 Music Visualization and weather wallpapers bundle their shared code and resources in every package that uses them. On a fresh install, the external-only release starts with an empty wallpaper list. Standard Stage 3 and full release builds start with their usual bundled wallpapers. Both release editions use the standard confirmation flow for wallpaper packages signed by an unverified key.
 
 To build the Cube-only trial, run the following command. Its package is written to app/build/outputs/wallpaper-packs/cube-trial.

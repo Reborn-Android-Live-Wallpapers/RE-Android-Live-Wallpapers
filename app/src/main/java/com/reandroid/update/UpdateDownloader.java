@@ -10,7 +10,11 @@ import android.os.Build;
 import android.os.Environment;
 import android.util.Log;
 
+import com.reandroid.wallpaper.BuildConfig;
 import com.reandroid.wallpaper.R;
+
+import java.util.Collections;
+import java.util.List;
 
 /**
  * APK 下载器，使用系统 DownloadManager 下载到公共下载目录。
@@ -49,6 +53,25 @@ public class UpdateDownloader {
         return url != null && url.startsWith("https://");
     }
 
+    static boolean usesStage3ReleaseApk() {
+        return "releaseStage3".equals(BuildConfig.BUILD_TYPE);
+    }
+
+    static List<VersionInfo.Download> downloadOptions(VersionInfo info, boolean stage3) {
+        // Existing manifest links are for the full edition or nightly.
+        return stage3 ? Collections.emptyList() : info.downloadOptionsFor(info.source);
+    }
+
+    static String downloadUrl(String versionName, VersionInfo.Download option, boolean stage3) {
+        if (!stage3 && option != null && isAcceptableUrl(option.url)) return option.url;
+        String asset = stage3 ? "app-releaseStage3.apk" : "app-release.apk";
+        return URL_PREFIX + "v" + versionName + "/" + asset;
+    }
+
+    static String downloadFilename(String versionName, boolean stage3) {
+        return "REWallpapers_v" + versionName + (stage3 ? "_Stage3.apk" : ".apk");
+    }
+
     /**
      * 开始下载 APK，通过系统 DownloadManager 执行。
      *
@@ -73,15 +96,9 @@ public class UpdateDownloader {
             return;
         }
 
-        String filename = "REWallpapers_v" + info.versionName + ".apk";
-        String url;
-        if (option != null && isAcceptableUrl(option.url)) {
-            // 地址由清单提供 —— 被篡改的后果只是"下不到"，装不进假包：APK 用同一把签名密钥，
-            // 签名不同的更新 Android 会拒绝安装。
-            url = option.url;
-        } else {
-            url = URL_PREFIX + "v" + info.versionName + "/app-release.apk";
-        }
+        boolean stage3 = usesStage3ReleaseApk();
+        String filename = downloadFilename(info.versionName, stage3);
+        String url = downloadUrl(info.versionName, option, stage3);
 
         DownloadManager dm = (DownloadManager) mContext.getSystemService(Context.DOWNLOAD_SERVICE);
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
