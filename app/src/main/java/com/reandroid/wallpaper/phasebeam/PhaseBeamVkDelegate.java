@@ -110,7 +110,7 @@ final class PhaseBeamVkDelegate extends VkPassRendererDelegate {
         if (mScene == null) return;
         if (prefs != null) mScene.setPluginPrefs(prefs);
         // 主题/重上色也是 prefs 的一部分，必须整份重读 —— 与 PhaseBeamGL.setPluginPrefs 一致。
-        mScene.reloadPreferences(context.getResources());
+        mScene.reloadPreferences();
         mScene.loadBackgroundMesh(context, meshAsset());
     }
 

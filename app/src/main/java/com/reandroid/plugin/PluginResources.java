@@ -13,9 +13,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
 /**
  * Discovers wallpaper directories and reads their JSON resources.
@@ -23,8 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PluginResources {
 
     private static final String INFO_FILE = "info.json";
-    private static final ConcurrentHashMap<String, JSONObject> sJsonCache =
-            new ConcurrentHashMap<>();
+    private static final Map<String, JSONObject> sJsonCache = new HashMap<>();
 
     private PluginResources() {}
 
@@ -132,17 +132,22 @@ public final class PluginResources {
         return loadJson(context, pluginId + "/" + INFO_FILE);
     }
 
-    private static JSONObject loadJson(Context context, String path) {
+    private static synchronized JSONObject loadJson(Context context, String path) {
         JSONObject cached = sJsonCache.get(path);
         if (cached != null) return cached;
         try {
             JSONObject json = readJson(context, path);
-            JSONObject previous = sJsonCache.putIfAbsent(path, json);
-            return previous == null ? json : previous;
+            sJsonCache.put(path, json);
+            return json;
         } catch (IOException | JSONException e) {
             Log.w("PluginResources", "Failed to load JSON: " + path, e);
             return null;
         }
+    }
+
+    public static synchronized void clearWallpaperCache(String pluginId) {
+        String prefix = pluginId + "/";
+        sJsonCache.keySet().removeIf(path -> path.startsWith(prefix));
     }
 
     static JSONObject readJson(Context context, String path) throws IOException, JSONException {

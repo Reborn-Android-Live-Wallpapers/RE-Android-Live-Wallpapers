@@ -14,6 +14,7 @@ import com.reandroid.plugin.PluginPrefsInjector;
 import com.reandroid.plugin.PluginPrefsProvider;
 import com.reandroid.plugin.PluginResources;
 import com.reandroid.plugin.RotationPlaylist;
+import com.reandroid.utils.AssetLoader;
 
 import org.json.JSONObject;
 
@@ -215,13 +216,14 @@ public final class RotationPreview extends GLESScene {
         if (className == null || className.isEmpty()) return null;
         try {
             Class<?> clz = PluginClasses.load(mContext, pluginId, className);
+            Context context = AssetLoader.forWallpaper(mContext, pluginId);
             try {
                 return (GLESScene) clz.getConstructor(int.class, int.class, Context.class)
-                        .newInstance(mWidth, mHeight, mContext);
+                        .newInstance(mWidth, mHeight, context);
             } catch (NoSuchMethodException e1) {
                 try {
                     return (GLESScene) clz.getConstructor(Context.class, int.class, int.class)
-                            .newInstance(mContext, mWidth, mHeight);
+                            .newInstance(context, mWidth, mHeight);
                 } catch (NoSuchMethodException e2) {
                     return (GLESScene)
                             clz.getConstructor(int.class, int.class).newInstance(mWidth, mHeight);

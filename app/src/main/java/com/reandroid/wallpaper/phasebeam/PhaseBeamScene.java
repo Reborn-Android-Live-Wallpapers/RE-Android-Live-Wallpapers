@@ -8,7 +8,6 @@ import android.graphics.Color;
 import com.reandroid.plugin.ColorPrefs;
 import com.reandroid.utils.MathUtils;
 
-import com.reandroid.wallpaper.R;
 import com.reandroid.utils.AssetLoader;
 
 import java.nio.ByteBuffer;
@@ -102,8 +101,7 @@ final class PhaseBeamScene {
      */
     void init(Resources resources) {
         mScaleSize = resources.getDisplayMetrics().densityDpi / 240.0f;
-        mCanScroll = resources.getBoolean(R.bool.scrolling_enabled);
-        readPrefs(resources);
+        readPrefs();
     }
 
     void setOffset(float xOffset) {
@@ -126,8 +124,8 @@ final class PhaseBeamScene {
         mScrollable = xStep > 0.0f;
     }
 
-    void reloadPreferences(Resources resources) {
-        readPrefs(resources);
+    void reloadPreferences() {
+        readPrefs();
         mDirtyBackground = true;
         mDirtyParticles = true;
         mDirtyTexture = true;
@@ -159,8 +157,7 @@ final class PhaseBeamScene {
         mBeamAdjusts = new float[c * 3];
     }
 
-    private void readPrefs(Resources resources) {
-        if (resources == null) return;
+    private void readPrefs() {
         SharedPreferences p = getPrefs();
         if (p == null) return;
         int newCount = MathUtils.clamp(p.getInt("phasebeam_dot_count", 28), 10, 60);
@@ -170,7 +167,7 @@ final class PhaseBeamScene {
         }
         mTheme = p.getString(KEY_THEME, "phasebeam");
         mSpeedMultiplier = "sunbeam".equals(mTheme) ? 3.0f : 1.0f;
-        mRecolorEnabled = p.getBoolean(KEY_ENABLED, resources.getBoolean(R.bool.recolor_enabled));
+        mRecolorEnabled = p.getBoolean(KEY_ENABLED, false);
         // 取色器统一给出 色相 / 饱和度 / 亮度(取代原来的三个滑块)。
         // shader 里亮度是乘性增益(adjust.z * rgb.r),故把 HSV 的 V 映射到 0.5–1.5:
         // V = 0.5 → 1.0(中性,等于旧默认值),V = 0/1 → 0.5/1.5。

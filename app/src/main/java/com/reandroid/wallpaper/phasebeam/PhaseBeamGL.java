@@ -96,13 +96,13 @@ public class PhaseBeamGL extends GLESScene {
 
     /** Called by settings UI to reload preferences at runtime */
     public void reloadPreferences() {
-        mScene.reloadPreferences(mResources);
+        mScene.reloadPreferences();
     }
 
     public void setPluginPrefs(SharedPreferences prefs) {
         mScene.setPluginPrefs(prefs);
         // Full re-read: engine re-injection means "everything changed"
-        mScene.reloadPreferences(mResources);
+        mScene.reloadPreferences();
         mScene.loadBackgroundMesh(mContext,
                 "sunbeam".equals(mScene.mTheme)
                         ? "phasebeam/data/sunbeam_bg_mesh.csv"

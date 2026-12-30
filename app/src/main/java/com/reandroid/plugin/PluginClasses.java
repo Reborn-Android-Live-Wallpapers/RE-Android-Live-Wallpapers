@@ -6,6 +6,7 @@ import android.os.Build;
 import android.util.Log;
 
 import com.reandroid.utils.AssetLoader;
+import com.reandroid.utils.ExternalWallpaperPack;
 import com.reandroid.utils.IoUtils;
 import com.reandroid.wallpaper.BuildConfig;
 
@@ -25,7 +26,7 @@ import java.util.zip.ZipOutputStream;
 import dalvik.system.DexClassLoader;
 import dalvik.system.InMemoryDexClassLoader;
 
-/** Resolves wallpaper entry points in the host or in a DEX bundled with the wallpaper. */
+/** Resolves wallpaper entry points from the host, bundled DEX, or an installed package. */
 public final class PluginClasses {
     private static final String TAG = "PluginClasses";
     private static final String CATALOG_NAME = "wallpaper-dex.json";
@@ -38,7 +39,9 @@ public final class PluginClasses {
 
     public static Class<?> load(Context context, String pluginId, String className)
             throws ClassNotFoundException {
-        if (!BuildConfig.USE_WALLPAPER_DEX) return Class.forName(className);
+        if (!BuildConfig.USE_WALLPAPER_DEX && !ExternalWallpaperPack.isInstalled(context, pluginId)) {
+            return Class.forName(className);
+        }
 
         try {
             ClassLoader loader = loaderFor(context, pluginId);
@@ -59,17 +62,19 @@ public final class PluginClasses {
         ClassLoader loader = LOADERS.get(pluginId);
         if (loader != null) return loader;
 
-        if (catalog == null) {
-            catalog = PluginResources.readJson(context, CATALOG_NAME);
-        }
-        String parentId = catalog.getString(pluginId);
         ClassLoader parent = HOST;
-        if (!parentId.isEmpty()) {
-            // Shared packs are rooted in the host. They cannot depend on wallpaper packs.
-            if (!catalog.getString(parentId).isEmpty()) {
-                throw new JSONException("Invalid shared DEX parent for " + pluginId + ": " + parentId);
+        if (!ExternalWallpaperPack.isInstalled(context, pluginId)) {
+            if (catalog == null) {
+                catalog = PluginResources.readJson(context, CATALOG_NAME);
             }
-            parent = loaderFor(context, parentId);
+            String parentId = catalog.getString(pluginId);
+            if (!parentId.isEmpty()) {
+                // Shared packs are rooted in the host and cannot depend on wallpaper packs.
+                if (!catalog.getString(parentId).isEmpty()) {
+                    throw new JSONException("Invalid shared DEX parent for " + pluginId + ": " + parentId);
+                }
+                parent = loaderFor(context, parentId);
+            }
         }
         loader = createLoader(context, pluginId, parent);
         LOADERS.put(pluginId, loader);
@@ -83,12 +88,25 @@ public final class PluginClasses {
                 return Api26.load(dex, parent);
             }
             File cache = context.getCodeCacheDir();
-            File archive = new File(cache, "wallpaper-" + pluginId + ".jar");
+            File archive = codeArchive(context, pluginId);
             if (!archive.isFile()) {
                 cacheDex(dex, cache, archive);
             }
             return new DexClassLoader(archive.getPath(), cache.getPath(), null, parent);
         }
+    }
+
+    public static synchronized void clearExternalCache(Context context, String pluginId)
+            throws IOException {
+        File archive = codeArchive(context, pluginId);
+        if (archive.exists() && !archive.delete()) {
+            throw new IOException("Cannot remove cached wallpaper DEX");
+        }
+        LOADERS.remove(pluginId);
+    }
+
+    private static File codeArchive(Context context, String pluginId) {
+        return new File(context.getCodeCacheDir(), "wallpaper-" + pluginId + ".jar");
     }
 
     private static void cacheDex(InputStream dex, File cache, File archive) throws IOException {

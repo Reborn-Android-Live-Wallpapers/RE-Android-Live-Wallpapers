@@ -138,8 +138,8 @@
     <string name="reset_all_settings_done">Toda la configuración restaurada a los valores predeterminados</string>
     <string name="reset_all_settings_message">¿Restaurar todos los fondos de pantalla y la configuración global a sus valores predeterminados?</string>
     <string name="reset_all_settings_title">Restaurar todos los valores predeterminados</string>
-    <string name="action_export_settings">Exportar ajustes</string>
-    <string name="action_import_settings">Importar ajustes</string>
+    <string name="action_export_settings">Exportar ajustes de fondos de pantalla</string>
+    <string name="action_import_settings">Importar ajustes de fondos de pantalla</string>
     <string name="settings_export_done">Ajustes exportados.</string>
     <string name="settings_import_confirm">La importación sobrescribirá los ajustes con el mismo nombre. ¿Continuar?</string>
     <string name="settings_import_done">Ajustes importados. Vuelve a aplicar el fondo.</string>

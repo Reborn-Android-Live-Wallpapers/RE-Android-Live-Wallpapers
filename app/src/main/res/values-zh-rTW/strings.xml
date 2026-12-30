@@ -138,8 +138,8 @@
     <string name="reset_all_settings_done">已恢復全部預設設定</string>
     <string name="reset_all_settings_message">確定要將所有桌布和全域設定恢復為預設值嗎？</string>
     <string name="reset_all_settings_title">恢復全部預設設定</string>
-    <string name="action_export_settings">匯出設定</string>
-    <string name="action_import_settings">匯入設定</string>
+    <string name="action_export_settings">匯出桌布設定</string>
+    <string name="action_import_settings">匯入桌布設定</string>
     <string name="settings_export_done">設定已匯出。</string>
     <string name="settings_import_confirm">匯入會覆寫備份中的同名設定，繼續？</string>
     <string name="settings_import_done">設定已匯入，請重新套用桌布以完成。</string>

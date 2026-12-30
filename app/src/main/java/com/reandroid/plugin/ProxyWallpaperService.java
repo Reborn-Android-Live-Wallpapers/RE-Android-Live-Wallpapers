@@ -18,11 +18,14 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 
 import com.reandroid.settings.WallpaperSettings;
+import com.reandroid.utils.AssetLoader;
 import com.reandroid.vulkan.FrameRateManager;
+import com.reandroid.wallpaper.BuildConfig;
 
 import org.json.JSONObject;
 
 import java.util.ArrayDeque;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -34,6 +37,7 @@ public class ProxyWallpaperService extends WallpaperService {
     private static final String TAG = "ProxyWallpaper";
     private static final String PREFS_NAME = "proxy_wallpaper";
     private static final String KEY_PLUGIN_ID = "current_plugin_id";
+    private static final String EXTERNAL_REMOVAL_FALLBACK = "grass";
 
     /** Set the active wallpaper plugin. Call this from the app UI before applying. */
     public static void setActivePlugin(Context context, String pluginId) {
@@ -46,6 +50,23 @@ public class ProxyWallpaperService extends WallpaperService {
     public static String getActivePlugin(Context context) {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_PLUGIN_ID, null);
+    }
+
+    public static void replaceRemovedWallpaper(Context context, String id) {
+        if (id.equals(getActivePlugin(context))) {
+            String fallback = null;
+            for (String available : PluginResources.listWallpaperIds(context)) {
+                JSONObject info = PluginResources.loadInfo(context, available);
+                if (info == null || info.optBoolean("hidden", false)
+                        || info.optString("plugin").isEmpty()) continue;
+                if (EXTERNAL_REMOVAL_FALLBACK.equals(available)) {
+                    fallback = available;
+                    break;
+                }
+                if (fallback == null) fallback = available;
+            }
+            setActivePlugin(context, fallback);
+        }
     }
 
     @Override
@@ -154,8 +175,9 @@ public class ProxyWallpaperService extends WallpaperService {
                     mCurrentPluginId = null;
                     return;
                 }
-                PluginHostImpl host = new PluginHostImpl(ProxyWallpaperService.this, pluginId);
-                mEngine = mPlugin.createEngine(ProxyWallpaperService.this, host);
+                Context context = AssetLoader.forWallpaper(ProxyWallpaperService.this, pluginId);
+                PluginHostImpl host = new PluginHostImpl(context, pluginId);
+                mEngine = mPlugin.createEngine(context, host);
                 if (mEngine == null) {
                     destroyEngine();
                 } else {
@@ -273,6 +295,10 @@ public class ProxyWallpaperService extends WallpaperService {
             }
             String activeId = getActivePlugin(ProxyWallpaperService.this);
             if (activeId == null) return;
+            if (BuildConfig.USE_WALLPAPER_DEX
+                    && PluginResources.loadInfo(ProxyWallpaperService.this, activeId) == null) {
+                return;
+            }
             mConfiguredPluginId = activeId;
             createEngine(resolveEnginePluginId(activeId));
             if (mEngine != null && mVisible) mEngine.onVisibilityChanged(true);
@@ -419,7 +445,7 @@ public class ProxyWallpaperService extends WallpaperService {
                 // Detect plugin ID change (user switched to a different wallpaper
                 // via settings while this engine was running): recreate the engine.
                 String activeId = getActivePlugin(ProxyWallpaperService.this);
-                if (mEngine != null && activeId != null && !activeId.equals(mConfiguredPluginId)) {
+                if (mEngine != null && !Objects.equals(activeId, mConfiguredPluginId)) {
                     Log.i(TAG, "Plugin changed: " + mConfiguredPluginId + " -> " + activeId);
                     destroyEngine();
                 }

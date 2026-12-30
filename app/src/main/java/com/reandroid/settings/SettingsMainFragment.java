@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.reandroid.plugin.PluginResources;
 import com.reandroid.utils.AssetLoader;
+import com.reandroid.utils.ExternalWallpaperPack;
 import com.reandroid.wallpaper.BuildConfig;
 import com.reandroid.wallpaper.R;
 
@@ -51,15 +52,21 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.prefs_settings, rootKey);
-        addDynamicEntries(getPreferenceScreen());
+        int wallpaperCount = addDynamicEntries(getPreferenceScreen());
         applyHomeLayouts();
         // 顺序不能颠倒：applyHomeLayouts 会把所有网格项的布局重设成壁纸磁贴
         addFeedbackTileIfOdd(getPreferenceScreen());
 
-        Preference openChooser = findPreference("pref_open_wallpaper_chooser");
+        Preference openChooser = findPreference(KEY_OPEN_WALLPAPER_CHOOSER);
         if (openChooser != null) {
+            boolean emptyPackHost = wallpaperCount == 0 && ExternalWallpaperPack.isEnabled();
+            if (emptyPackHost) openChooser.setTitle(R.string.wallpaper_pack_import);
             openChooser.setOnPreferenceClickListener(pref -> {
-                openLiveWallpaperChooser();
+                if (emptyPackHost && getActivity() instanceof SettingsActivity) {
+                    ((SettingsActivity) requireActivity()).openWallpaperImporter();
+                } else {
+                    openLiveWallpaperChooser();
+                }
                 return true;
             });
         }
@@ -123,7 +130,7 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
         });
     }
 
-    private void addDynamicEntries(PreferenceScreen screen) {
+    private int addDynamicEntries(PreferenceScreen screen) {
         Context context = requireContext();
         int wallpaperCount = 0;
         String singlePluginDir = null;
@@ -131,9 +138,9 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
             for (String dir : PluginResources.listWallpaperIds(context)) {
                 JSONObject json = PluginResources.loadInfo(context, dir);
                 if (json == null) continue;
-                // 隐藏入口：info.json 中 "hidden": true 时不在列表显示。
-                // debug 版例外：开发时经常需要打开还没做完的壁纸来验证。
-                if (json.optBoolean("hidden", false) && !BuildConfig.DEBUG) continue;
+                // 调试包和用户主动导入的包允许显示实验壁纸。
+                if (json.optBoolean("hidden", false) && !BuildConfig.DEBUG
+                        && !ExternalWallpaperPack.isInstalled(context, dir)) continue;
 
                 String fragmentClass = json.optString("fragment", null);
                 String pluginClass = json.optString("plugin", null);
@@ -168,7 +175,8 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
              * 单壁纸包：主界面只有一个条目时直接进入它的预览/设置页。
              * debug、全量和分组包都会命中多个壁纸，不会触发。
              */
-            if (!mAutoOpenedSingle && wallpaperCount == 1 && singlePluginDir != null) {
+            if (!ExternalWallpaperPack.isEnabled() && !mAutoOpenedSingle
+                    && wallpaperCount == 1 && singlePluginDir != null) {
                 mAutoOpenedSingle = true;
                 Intent intent = new Intent(requireContext(), PluginSettingsActivity.class);
                 intent.putExtra(PluginSettingsActivity.EXTRA_PLUGIN_ID, singlePluginDir);
@@ -178,6 +186,7 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
         } catch (Exception e) {
             Log.w(TAG, "Failed to build wallpaper list", e);
         }
+        return wallpaperCount;
     }
 
     private void applyHomeLayouts() {

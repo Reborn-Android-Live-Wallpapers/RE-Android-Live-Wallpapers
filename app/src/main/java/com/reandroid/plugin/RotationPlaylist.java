@@ -7,6 +7,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -62,19 +63,29 @@ public final class RotationPlaylist {
     }
 
     static List<String> selectedWallpapers(Context context, SharedPreferences prefs) {
-        Set<String> selected;
-        try {
-            selected = prefs.getStringSet(KEY_WALLPAPERS, Collections.emptySet());
-        } catch (ClassCastException e) {
-            selected = Collections.emptySet();
-        }
+        Set<String> selected = readSelection(prefs);
         List<String> available = availableWallpapers(context);
-        if (selected == null || selected.isEmpty()) return Collections.emptyList();
+        if (selected.isEmpty()) return Collections.emptyList();
         List<String> result = new ArrayList<>();
         for (String id : available) {
             if (selected.contains(id)) result.add(id);
         }
         return result;
+    }
+
+    public static void removeWallpaper(Context context, String id) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        Set<String> remaining = new HashSet<>(readSelection(prefs));
+        if (remaining.remove(id)) prefs.edit().putStringSet(KEY_WALLPAPERS, remaining).apply();
+    }
+
+    private static Set<String> readSelection(SharedPreferences prefs) {
+        try {
+            Set<String> selected = prefs.getStringSet(KEY_WALLPAPERS, Collections.emptySet());
+            return selected == null ? Collections.emptySet() : selected;
+        } catch (ClassCastException e) {
+            return Collections.emptySet();
+        }
     }
 
     public static int intervalMinutes(SharedPreferences prefs) {

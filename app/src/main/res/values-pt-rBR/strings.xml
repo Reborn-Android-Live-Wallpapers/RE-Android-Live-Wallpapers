@@ -138,8 +138,8 @@
     <string name="reset_all_settings_done">Todas as configurações restauradas para os padrões</string>
     <string name="reset_all_settings_message">Restaurar todas as configurações de papéis de parede e globais para seus valores padrão?</string>
     <string name="reset_all_settings_title">Restaurar todos os padrões</string>
-    <string name="action_export_settings">Exportar configurações</string>
-    <string name="action_import_settings">Importar configurações</string>
+    <string name="action_export_settings">Exportar configurações dos papéis de parede</string>
+    <string name="action_import_settings">Importar configurações dos papéis de parede</string>
     <string name="settings_export_done">Configurações exportadas.</string>
     <string name="settings_import_confirm">A importação substituirá as configurações de mesmo nome. Continuar?</string>
     <string name="settings_import_done">Configurações importadas. Reaplique o papel de parede.</string>

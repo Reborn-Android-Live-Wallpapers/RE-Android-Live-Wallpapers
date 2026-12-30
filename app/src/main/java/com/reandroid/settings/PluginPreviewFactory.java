@@ -14,6 +14,7 @@ import com.reandroid.plugin.PluginPrefsInjector;
 import com.reandroid.plugin.PluginResources;
 import com.reandroid.plugin.WallpaperPlugin;
 import com.reandroid.plugin.WallpaperPreview;
+import com.reandroid.utils.AssetLoader;
 
 import org.json.JSONObject;
 
@@ -85,14 +86,15 @@ final class PluginPreviewFactory {
         }
         try {
             Class<?> clz = PluginClasses.load(mActivity, mPluginId, mPreviewClass);
+            Context context = AssetLoader.forWallpaper(mActivity, mPluginId);
             GLESScene scene;
             try {
                 scene = (GLESScene) clz.getConstructor(int.class, int.class, Context.class)
-                        .newInstance(width, height, mActivity);
+                        .newInstance(width, height, context);
             } catch (NoSuchMethodException e1) {
                 try {
                     scene = (GLESScene) clz.getConstructor(Context.class, int.class, int.class)
-                            .newInstance(mActivity, width, height);
+                            .newInstance(context, width, height);
                 } catch (NoSuchMethodException e2) {
                     scene = (GLESScene)
                             clz.getConstructor(int.class, int.class).newInstance(width, height);
@@ -125,7 +127,7 @@ final class PluginPreviewFactory {
         try {
             WallpaperPlugin plugin = PluginClasses.load(mActivity, mPluginId, mPluginVkClass)
                     .asSubclass(WallpaperPlugin.class).getDeclaredConstructor().newInstance();
-            View view = plugin.createVulkanPreview(mActivity, prefs);
+            View view = plugin.createVulkanPreview(AssetLoader.forWallpaper(mActivity, mPluginId), prefs);
             if (view instanceof WallpaperPreview) {
                 return (WallpaperPreview) view;
             }
