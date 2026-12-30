@@ -540,6 +540,7 @@ public class WindmillGL extends GLESScene {
                 mScene.mOffset,
                 mScene.mLandscape,
                 mScene.mFillScaleY,
+                mScene.mProjectionMatrix[5],
                 mSky01,
                 mSky02,
                 mSky03,

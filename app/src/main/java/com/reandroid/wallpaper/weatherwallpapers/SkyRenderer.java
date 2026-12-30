@@ -77,6 +77,7 @@ public class SkyRenderer {
             float offset,
             float landscape,
             float fillScaleY,
+            float verticalProjectionScale,
             int skyA,
             int skyB,
             int skyC,
@@ -98,6 +99,7 @@ public class SkyRenderer {
                 offset,
                 landscape,
                 fillScaleY,
+                verticalProjectionScale,
                 skyA,
                 skyB,
                 skyC,
@@ -122,6 +124,7 @@ public class SkyRenderer {
             float offset,
             float landscape,
             float fillScaleY,
+            float verticalProjectionScale,
             int skyA,
             int skyB,
             int skyC,
@@ -167,6 +170,7 @@ public class SkyRenderer {
                 offset,
                 landscape,
                 fillScaleY,
+                verticalProjectionScale,
                 skyA,
                 skyB,
                 skyC,
@@ -190,6 +194,7 @@ public class SkyRenderer {
             float offset,
             float landscape,
             float fillScaleY,
+            float verticalProjectionScale,
             int skyA,
             int skyB,
             int skyC,
@@ -204,24 +209,32 @@ public class SkyRenderer {
             int meteor,
             boolean clearOn) {
         float dayWeight = 1.0f - nightWeight;
+        float skyY = 4.7f;
+        float skyDepth = 30.0f;
+        float skyScaleY = 3.5f * fillScaleY;
+        // The 1:2 quad spans [-2, 2] vertically. Extend its top to the viewport edge.
+        float topExtension = Math.max(0.0f,
+                skyDepth / verticalProjectionScale - (skyY + 2.0f * skyScaleY));
+        skyY += 0.5f * topExtension;
+        skyScaleY += 0.25f * topExtension;
         // 两张天空都不透明：白天那张整块铺上，夜里那张按权重盖上，叠出来是精确的交叉淡入
         drawer.drawSpriteRectOneToTwo(
                 selectSkyTexture(condition, false, skyA, skyB, skyC, skyD, skyG),
                 (-2.0f) + ((1.5f - offset) * 5.0f),
-                4.7f,
-                -30.0f,
+                skyY,
+                -skyDepth,
                 3.8f * landscape,
-                3.5f * fillScaleY,
+                skyScaleY,
                 0.0f,
                 1.0f);
         if (nightWeight > 0.0f) {
             drawer.drawSpriteRectOneToTwo(
                     selectSkyTexture(condition, true, skyA, skyB, skyC, skyD, skyG),
                     (-2.0f) + ((1.5f - offset) * 5.0f),
-                    4.7f,
-                    -30.0f,
+                    skyY,
+                    -skyDepth,
                     3.8f * landscape,
-                    3.5f * fillScaleY,
+                    skyScaleY,
                     0.0f,
                     nightWeight);
         }

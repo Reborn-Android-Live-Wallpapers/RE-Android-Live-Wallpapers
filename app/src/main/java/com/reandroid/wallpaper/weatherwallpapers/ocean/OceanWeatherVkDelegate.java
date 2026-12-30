@@ -325,6 +325,7 @@ final class OceanWeatherVkDelegate extends VkPassRendererDelegate {
                 offset,
                 landscape,
                 fillScaleY,
+                mScene.mProjectionMatrix[5],
                 mSkyA,
                 mSkyB,
                 mSkyC,

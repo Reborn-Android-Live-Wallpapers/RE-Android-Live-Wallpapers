@@ -687,6 +687,7 @@ final class WindmillVkDelegate extends VkPassRendererDelegate
                 mScene.mOffset,
                 mScene.mLandscape,
                 mScene.mFillScaleY,
+                mScene.mProjectionMatrix[5],
                 TEX_SKY_01,
                 TEX_SKY_02,
                 TEX_SKY_03,
