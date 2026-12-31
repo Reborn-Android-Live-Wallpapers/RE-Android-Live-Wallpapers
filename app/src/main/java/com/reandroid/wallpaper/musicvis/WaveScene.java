@@ -1,12 +1,8 @@
 package com.reandroid.wallpaper.musicvis;
-
 import android.content.Context;
 import android.content.SharedPreferences;
-
 import com.reandroid.utils.Mat4;
-
 import java.util.Random;
-
 /**
  * Pure-logic waveform scene for vis2 (PCM) and vis3 (FFT).
  * Contains ALL data processing, idle/fade, buffer building, and MVP computation.
@@ -17,31 +13,24 @@ public final class WaveScene extends AudioVisBase {
         PCM,
         FFT
     }
-
     static final int LINE_COUNT = 1024;
     private static final int FADEOUT_LENGTH = 100;
     private static final float FADEOUT_FACTOR = 0.95f;
     private static final int FADEIN_LENGTH = 15;
-
     /** 原版按 30fps 写；所有按帧的速率都按这个参考帧归一。 */
     static final float REFERENCE_FPS = 30f;
-
     /** 原版每帧最多掉多少个分析值（30fps 一帧）。 */
     static final int FALL_STEP = 800;
-
     /**
      * 「更缓慢的下落」开关打开后，每个参考帧（30fps）保留的比例。
      * 默认关着，保持原版每帧 800 的回落。
      */
     static final float FALL_DECAY = 0.95f;
-
     private static final String PREF_SPECTRUM_BAR_HEIGHT = "musicvis_spectrum_bar_height";
     private static final int DEFAULT_BAR_HEIGHT = 100;
     private volatile float mSpectrumBarScale = 1f;
-
     private static final String PREF_SYMMETRY = "vis3_symmetry";
     private static final String LEGACY_PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
-
     // Multicolor settings (safe defaults; shader/renderer reads mAdjustData)
     private static final String PREF_MULTICOLOR = "musicvis_multicolor";
     private static final String PREF_MULTICOLOR_SPEED = "musicvis_multicolor_speed";
@@ -848,13 +837,11 @@ public final class WaveScene extends AudioVisBase {
             buildSymmetryMvps(symmetry, rotation);
             return;
         }
-
         float scale =
                 baseScale() * (1.0f + 2f * Math.abs((float) Math.sin(Math.toRadians(rotation))));
         Mat4.setIdentityM(mModel);
         Mat4.rotateM(mModel, rotation, 0f, 0f, 1f);
         Mat4.scaleM(mModel, scale, scale, scale);
-
         Mat4.multiplyMM(mMvp, mProj, mModel);
     }
     private void buildSymmetryMvps(Symmetry symmetry) {
@@ -889,7 +876,6 @@ public final class WaveScene extends AudioVisBase {
         float diagonal = 2f * (float) Math.sqrt(1f + aspect * aspect);
         float geoScale = mFitScreen ? baseScale() : diagonal * 1.1f / LINE_COUNT;
         float angleStep = 360f / symmetry.copies;
-
         for (int i = 0; i < symmetry.copies; i++) {
             float[] model = mSymmetryModel;
             Mat4.setIdentityM(model)
