@@ -36,5 +36,9 @@
   "pref_grass_light": "Gegenlicht-Gras",
   "pref_grass_glow": "Glühen",
   "pref_grass_firefly_light": "Glühwürmchenlicht",
-  "pref_grass_moon_glow": "Mondhof"
+  "pref_grass_moon_glow": "Mondhof",
+  "pref_grass_touch_mode": "Berührungsinteraktion",
+  "pref_grass_touch_mode_label_off": "Aus (nur Tippen)",
+  "pref_grass_touch_mode_label_part": "Gras teilen",
+  "pref_grass_touch_mode_label_brush": "Windbürste"
 }

@@ -36,5 +36,9 @@
   "pref_grass_light": "Hierba a contraluz",
   "pref_grass_glow": "Brillo",
   "pref_grass_firefly_light": "Luz de luciérnagas",
-  "pref_grass_moon_glow": "Halo lunar"
+  "pref_grass_moon_glow": "Halo lunar",
+  "pref_grass_touch_mode": "Interacción táctil",
+  "pref_grass_touch_mode_label_off": "Desactivado (solo toque)",
+  "pref_grass_touch_mode_label_part": "Separar el césped",
+  "pref_grass_touch_mode_label_brush": "Cepillo de viento"
 }

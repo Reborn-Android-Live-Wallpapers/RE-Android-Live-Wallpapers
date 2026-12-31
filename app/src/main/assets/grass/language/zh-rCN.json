@@ -42,5 +42,9 @@
   "pref_grass_glow": "辉光",
   "pref_grass_firefly_light": "萤火虫照亮",
   "pref_grass_moon_glow": "月亮光晕",
+  "pref_grass_touch_mode": "触摸交互",
+  "pref_grass_touch_mode_label_off": "关闭（仅点击）",
+  "pref_grass_touch_mode_label_part": "拨开草",
+  "pref_grass_touch_mode_label_brush": "风刷",
   "desc": "一片片草叶在白天或夜晚的天空下轻轻摇曳。"
 }

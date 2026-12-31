@@ -70,6 +70,22 @@
             "pref_grass_color_label_#2f2e34",
             "pref_grass_color_label_#ffffff"
           ]
+        },
+        {
+          "type": "list",
+          "key": "pref_grass_touch_mode",
+          "title": "pref_grass_touch_mode",
+          "default": "off",
+          "values": [
+            "off",
+            "part",
+            "brush"
+          ],
+          "labels": [
+            "pref_grass_touch_mode_label_off",
+            "pref_grass_touch_mode_label_part",
+            "pref_grass_touch_mode_label_brush"
+          ]
         }
       ]
     },

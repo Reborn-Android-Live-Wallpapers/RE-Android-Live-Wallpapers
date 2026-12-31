@@ -2,6 +2,8 @@ package com.reandroid.wallpaper.grass;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 
 import com.reandroid.plugin.VkBloom;
 import com.reandroid.plugin.VkPass;
@@ -526,7 +528,33 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
 
     @Override
     public void onSceneTouch(float x, float y) {
-        // 点击放出一颗粒子（移植自原版 MTK grass addTap）
-        if (mScene != null) mScene.addTap(x, y);
+        // 点击放出一颗粒子（移植自原版 MTK grass addTap）；完整手势走 onTouchEvent。
+        if (mScene != null) mScene.onTouchDown(x, y, SystemClock.uptimeMillis());
+    }
+
+    /**
+     * 完整触摸事件：点击撒粒子与滑动交互都在场景里排队处理。
+     *
+     * 覆盖默认实现（默认只把按下转成 onSceneTouch）—— 否则一次按下会重复入队。
+     */
+    @Override
+    public void onTouchEvent(MotionEvent event) {
+        if (event == null || mScene == null) {
+            return;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mScene.onTouchDown(event.getX(), event.getY(), event.getEventTime());
+                break;
+            case MotionEvent.ACTION_MOVE:
+                mScene.onTouchMove(event.getX(), event.getY(), event.getEventTime());
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                mScene.onTouchUp();
+                break;
+            default:
+                break;
+        }
     }
 }

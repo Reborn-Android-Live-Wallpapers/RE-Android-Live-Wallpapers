@@ -36,5 +36,9 @@
   "pref_grass_light": "পিছনালো ঘাস",
   "pref_grass_glow": "আভা",
   "pref_grass_firefly_light": "জোনাকি আলো",
-  "pref_grass_moon_glow": "চাঁদের আভা"
+  "pref_grass_moon_glow": "চাঁদের আভা",
+  "pref_grass_touch_mode": "স্পর্শ ইন্টারঅ্যাকশন",
+  "pref_grass_touch_mode_label_off": "বন্ধ (শুধু ট্যাপ)",
+  "pref_grass_touch_mode_label_part": "ঘাস সরান",
+  "pref_grass_touch_mode_label_brush": "বাতাস ব্রাশ"
 }

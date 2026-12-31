@@ -326,7 +326,8 @@ final class GrassWaterDroplets {
             scratchXY = new float[need * 2];
             scratchHW = new float[need];
         }
-        GrassBladeGeometry.trace(blade, GrassBladeGeometry.originX(blade, sd),
+        GrassBladeGeometry.trace(blade, GrassBladeGeometry.effectiveAngle(blade),
+                GrassBladeGeometry.originX(blade, sd),
                 GrassBladeGeometry.effectiveScale(blade, sd),
                 sd.grassHardnessScale, sd.grassHeightScale, scratchXY, scratchHW);
         GrassBladeGeometry.pointAt(scratchXY, scratchHW, b.k, b.u, pos);

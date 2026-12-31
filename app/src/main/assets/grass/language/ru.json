@@ -36,5 +36,9 @@
   "pref_grass_light": "Трава на просвет",
   "pref_grass_glow": "Свечение",
   "pref_grass_firefly_light": "Свет светлячков",
-  "pref_grass_moon_glow": "Лунное гало"
+  "pref_grass_moon_glow": "Лунное гало",
+  "pref_grass_touch_mode": "Сенсорное взаимодействие",
+  "pref_grass_touch_mode_label_off": "Выкл. (только нажатие)",
+  "pref_grass_touch_mode_label_part": "Раздвигать траву",
+  "pref_grass_touch_mode_label_brush": "Ветряная кисть"
 }

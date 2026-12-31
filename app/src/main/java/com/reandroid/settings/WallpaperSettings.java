@@ -64,6 +64,7 @@ public class WallpaperSettings {
     public static final String KEY_GRASS_DANDELION_SPEED = "pref_grass_dandelion_speed";
     public static final String KEY_GRASS_LEGACY_DANDELION = "pref_grass_legacy_dandelion";
     public static final String KEY_GRASS_LEGACY_FIREFLY = "pref_grass_legacy_firefly";
+    public static final String KEY_GRASS_TOUCH_MODE = "pref_grass_touch_mode";
 
     private static Context getContext() {
         return GLESWallpaper.getAppContext();
@@ -379,6 +380,12 @@ public class WallpaperSettings {
         SharedPreferences p = prefs();
         if (p == null) return defValue;
         return p.getBoolean(KEY_GRASS_LEGACY_FIREFLY, defValue);
+    }
+
+    public static String getGrassTouchMode(String defValue) {
+        SharedPreferences p = prefs();
+        if (p == null) return defValue;
+        return p.getString(KEY_GRASS_TOUCH_MODE, defValue);
     }
 
     public static GrassTint getGrassTint() {

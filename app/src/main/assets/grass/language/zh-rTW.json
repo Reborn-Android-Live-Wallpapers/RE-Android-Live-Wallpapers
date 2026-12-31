@@ -37,5 +37,9 @@
   "pref_grass_glow": "輝光",
   "pref_grass_firefly_light": "螢火蟲照亮",
   "pref_grass_moon_glow": "月亮光暈",
+  "pref_grass_touch_mode": "觸摸互動",
+  "pref_grass_touch_mode_label_off": "關閉（僅點擊）",
+  "pref_grass_touch_mode_label_part": "撥開草",
+  "pref_grass_touch_mode_label_brush": "風刷",
   "desc": "晴空或夜空下隨風輕舞的草原。"
 }

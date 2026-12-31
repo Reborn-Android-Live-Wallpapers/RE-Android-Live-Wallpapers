@@ -216,4 +216,43 @@ public class GrassBladeGeometryTest {
         Blade b = makeBlade(6, 0.2f);
         GrassBladeGeometry.trace(b, b.xPos, 1.0f, 1.0f, 1.0f, new float[4], new float[2]);
     }
+
+    /** 生效叶角把风角与触摸偏移相加，并夹在总上限内。 */
+    @Test
+    public void effectiveAngleAddsTouchOffsetAndClamps() {
+        Blade b = makeBlade(4, 0.05f);
+        b.touchOffset = 0.03f;
+        assertEquals(0.08f, GrassBladeGeometry.effectiveAngle(b), 1.0e-6f);
+
+        b.touchOffset = 0.5f;
+        assertEquals(GrassConstants.TOUCH_TOTAL_BEND_LIMIT,
+                GrassBladeGeometry.effectiveAngle(b), 0.0f);
+
+        b.touchOffset = -0.5f;
+        assertEquals(-GrassConstants.TOUCH_TOTAL_BEND_LIMIT,
+                GrassBladeGeometry.effectiveAngle(b), 0.0f);
+    }
+
+    /** 显式传角度的 trace 重载按传入角度走，旧重载仍只看 blade.angle。 */
+    @Test
+    public void traceOverloadUsesExplicitAngle() {
+        Blade b = makeBlade(5, 0.1f);
+        float[] xyDefault = new float[12];
+        float[] hwDefault = new float[6];
+        GrassBladeGeometry.trace(b, b.xPos, 2.0f, 1.0f, 1.0f, xyDefault, hwDefault);
+
+        float[] xyExplicit = new float[12];
+        float[] hwExplicit = new float[6];
+        GrassBladeGeometry.trace(b, 0.4f, b.xPos, 2.0f, 1.0f, 1.0f, xyExplicit, hwExplicit);
+
+        boolean anyDifferent = false;
+        for (int i = 0; i < xyExplicit.length; i++) {
+            if (xyExplicit[i] != xyDefault[i]) {
+                anyDifferent = true;
+                break;
+            }
+        }
+        assertTrue("显式角度应改变叶片走向", anyDifferent);
+        assertEquals("半宽不受角度影响", hwDefault[5], hwExplicit[5], 0.0f);
+    }
 }
