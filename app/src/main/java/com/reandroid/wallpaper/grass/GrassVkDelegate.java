@@ -42,11 +42,14 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
 
     private final SharedPreferences mPrefs;
     private final boolean mPreview;
-    private final ByteBuffer mGrassVertices = directBuffer(MAX_GRASS_VERTICES * GRASS_STRIDE * Float.BYTES);
+    private final ByteBuffer mGrassVertices =
+            directBuffer(MAX_GRASS_VERTICES * GRASS_STRIDE * Float.BYTES);
     private final ByteBuffer mGrassIndices = directBuffer(MAX_GRASS_INDICES * Short.BYTES);
-    private final ByteBuffer mSpriteBytes = directBuffer(MAX_SPRITE_VERTICES * SPRITE_STRIDE * Float.BYTES);
+    private final ByteBuffer mSpriteBytes =
+            directBuffer(MAX_SPRITE_VERTICES * SPRITE_STRIDE * Float.BYTES);
     private final FloatBuffer mSpriteVertices = mSpriteBytes.asFloatBuffer();
-    private final ByteBuffer mLightUniforms = directBuffer((GrassConstants.FIREFLY_LIGHT_MAX + 7) * 16);
+    private final ByteBuffer mLightUniforms =
+            directBuffer((GrassConstants.FIREFLY_LIGHT_MAX + 7) * 16);
     private final ByteBuffer mSunUniforms = directBuffer(20 * Float.BYTES);
     private final VkPass[] mSpritePasses = new VkPass[GrassVkTextures.SPRITE_COUNT];
     private final float[] mSkyPush = new float[8];
@@ -221,28 +224,49 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
         scene.createUniformBuffer(LIGHT, mLightUniforms.capacity());
         scene.createUniformBuffer(SUN, mSunUniforms.capacity());
         scene.createTexture("aa", VkPassScene.FILTER_NEAREST, VkPassScene.ADDRESS_REPEAT);
-        mSky = scene.add(pass("sky", new int[0], 0, VkPass.TOPOLOGY_TRIANGLE_LIST,
-                VkPass.BLEND_NONE)).pushConstants(32);
+        mSky = scene.add(pass(
+                        "sky", new int[0], 0, VkPass.TOPOLOGY_TRIANGLE_LIST, VkPass.BLEND_NONE))
+                .pushConstants(32);
         for (int i = 0; i < 5; i++) {
             // Linear filtering at the top must never sample the bottom of the sky gradient.
             scene.createTexture("sky" + i);
             mSky.texture(i, "sky" + i);
         }
-        mGrass = scene.add(pass("grass", new int[] {2, 4, 2, 1}, GRASS_STRIDE,
-                VkPass.TOPOLOGY_TRIANGLE_LIST, VkPass.BLEND_ALPHA)).buffer(GRASS, 0)
-                .indexed(INDICES, 0).uniforms(LIGHT).pushConstants(80).texture(0, "aa");
-        mSun = scene.add(pass("sun", new int[0], 0, VkPass.TOPOLOGY_TRIANGLE_STRIP,
-                VkPass.BLEND_ADDITIVE)).pushConstants(96).uniforms(SUN)
-                .blendFactors(VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE,
-                        VkPass.FACTOR_ONE, VkPass.FACTOR_ZERO)
-                .texture(0, "sunLut0").texture(1, "sunLut1").texture(2, "sunLut2");
+        mGrass = scene.add(pass(
+                        "grass",
+                        new int[] {2, 4, 2, 1},
+                        GRASS_STRIDE,
+                        VkPass.TOPOLOGY_TRIANGLE_LIST,
+                        VkPass.BLEND_ALPHA))
+                .buffer(GRASS, 0)
+                .indexed(INDICES, 0)
+                .uniforms(LIGHT)
+                .pushConstants(80)
+                .texture(0, "aa");
+        mSun = scene.add(pass(
+                        "sun",
+                        new int[0],
+                        0,
+                        VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                        VkPass.BLEND_ADDITIVE))
+                .pushConstants(96)
+                .uniforms(SUN)
+                .blendFactors(
+                        VkPass.FACTOR_SRC_ALPHA,
+                        VkPass.FACTOR_ONE,
+                        VkPass.FACTOR_ONE,
+                        VkPass.FACTOR_ZERO)
+                .texture(0, "sunLut0")
+                .texture(1, "sunLut1")
+                .texture(2, "sunLut2");
         for (int i = 0; i < mSpritePasses.length; i++) {
             mSpritePasses[i] = scene.add(spritePass("sprite", i, 80));
         }
         mMoon = scene.add(spritePass("moon", 3, 128));
-        mDayMoon = scene.add(spritePass("moon", 3, 128)).blendFactors(
-                VkPass.FACTOR_ONE, VkPass.FACTOR_ONE_MINUS_SRC_COLOR,
-                VkPass.FACTOR_ONE, VkPass.FACTOR_ONE_MINUS_SRC_COLOR);
+        mDayMoon = scene.add(spritePass("moon", 3, 128))
+                .blendFactors(
+                        VkPass.FACTOR_ONE, VkPass.FACTOR_ONE_MINUS_SRC_COLOR,
+                        VkPass.FACTOR_ONE, VkPass.FACTOR_ONE_MINUS_SRC_COLOR);
         mBloom = new VkBloom(scene, SHADERS + "glow", true);
 
         GrassVkTextures.uploadSkyTextures(context, scene);
@@ -251,15 +275,27 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
         GrassVkTextures.uploadSunTextures(context, scene);
     }
 
-    private static VkPass pass(String shader, int[] attributes, int floats, int topology, int blend) {
-        return new VkPass(SHADERS + shader + ".vert.spv", SHADERS + shader + ".frag.spv",
-                attributes, floats * Float.BYTES, topology, blend);
+    private static VkPass pass(
+            String shader, int[] attributes, int floats, int topology, int blend) {
+        return new VkPass(
+                SHADERS + shader + ".vert.spv",
+                SHADERS + shader + ".frag.spv",
+                attributes,
+                floats * Float.BYTES,
+                topology,
+                blend);
     }
 
     private static VkPass spritePass(String shader, int slot, int pushBytes) {
-        return pass(shader, new int[] {2, 2, 1}, SPRITE_STRIDE,
-                VkPass.TOPOLOGY_TRIANGLE_LIST, VkPass.BLEND_ALPHA)
-                .buffer(SPRITES, 0).pushConstants(pushBytes).texture(0, GrassVkTextures.sprite(slot));
+        return pass(
+                        shader,
+                        new int[] {2, 2, 1},
+                        SPRITE_STRIDE,
+                        VkPass.TOPOLOGY_TRIANGLE_LIST,
+                        VkPass.BLEND_ALPHA)
+                .buffer(SPRITES, 0)
+                .pushConstants(pushBytes)
+                .texture(0, GrassVkTextures.sprite(slot));
     }
 
     @Override
@@ -326,8 +362,18 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
         mWeatherRenderer.drawWeatherOverlays(sd, true, weatherOn, null, mWeatherFront);
 
         float[] glow = buildGlowParams(sd);
-        mBloom.update(frame, sd.glowEnabled, mWidth, mHeight, glow[0], glow[1], glow[2], glow[3],
-                BLUR_SIGMA_STEPS, glow[4], glow[5]);
+        mBloom.update(
+                frame,
+                sd.glowEnabled,
+                mWidth,
+                mHeight,
+                glow[0],
+                glow[1],
+                glow[2],
+                glow[3],
+                BLUR_SIGMA_STEPS,
+                glow[4],
+                glow[5]);
         System.arraycopy(sky, 0, mSkyPush, 0, 4);
         mSkyPush[4] = sky[5];
         mSkyPush[5] = sky[4];
@@ -336,8 +382,10 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
         mSpriteVertices.clear();
         System.arraycopy(sd.projectionMatrix, 0, mSpritePush, 0, 16);
         drawWeather(frame, mWeatherTone);
-        if (sd.proceduralSunEnabled && frame.hasTexture("sunLut0")
-                && frame.hasTexture("sunLut1") && frame.hasTexture("sunLut2")) {
+        if (sd.proceduralSunEnabled
+                && frame.hasTexture("sunLut0")
+                && frame.hasTexture("sunLut1")
+                && frame.hasTexture("sunLut2")) {
             drawProceduralSun(frame, sd);
         } else {
             drawSprite(frame, 0, builder.buildSunSpriteVertices(sd), builder.getSunVertexCount());
@@ -356,7 +404,11 @@ final class GrassVkDelegate extends VkPassRendererDelegate {
             frame.draw(mGrass, 0, mCachedIndices.length, mSpritePush);
         }
 
-        drawSprite(frame, 1, builder.buildDandelionSpriteVertices(sd), builder.getDandelionVertexCount());
+        drawSprite(
+                frame,
+                1,
+                builder.buildDandelionSpriteVertices(sd),
+                builder.getDandelionVertexCount());
         drawSprite(frame, 2, fireflyBody, fireflyBodyCount);
         drawSprite(frame, 4, fireflyFlare, fireflyFlareCount);
         drawWeather(frame, mWeatherFront);

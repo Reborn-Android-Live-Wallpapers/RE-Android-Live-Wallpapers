@@ -39,10 +39,16 @@ final class GrassWeatherWind {
         /** 较长停歇的概率（间隔拉长到基础值的 1.6~2.6 倍）。 */
         final float lullChance;
 
-        Profile(float initialDelayMin, float initialDelayMax,
-                float intervalMin, float intervalMax,
-                float durationMin, float durationMax, float strength,
-                float burstChance, float lullChance) {
+        Profile(
+                float initialDelayMin,
+                float initialDelayMax,
+                float intervalMin,
+                float intervalMax,
+                float durationMin,
+                float durationMax,
+                float strength,
+                float burstChance,
+                float lullChance) {
             this.initialDelayMin = initialDelayMin;
             this.initialDelayMax = initialDelayMax;
             this.intervalMin = intervalMin;
@@ -203,7 +209,8 @@ final class GrassWeatherWind {
         front.speed = (width + 2.0f * radius) / duration;
         front.x = dir > 0.0f ? -radius : width + radius;
         front.endX = dir > 0.0f ? width + radius : -radius;
-        front.accel = WEATHER_WIND_ACCEL * profile.strength
+        front.accel = WEATHER_WIND_ACCEL
+                * profile.strength
                 * randomRange(WEATHER_WIND_JITTER_MIN, WEATHER_WIND_JITTER_MAX);
 
         mTotalSpawned++;

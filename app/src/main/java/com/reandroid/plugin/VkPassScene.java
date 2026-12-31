@@ -131,8 +131,8 @@ public final class VkPassScene {
                 VkPassNative.nBindTexture(handle, pass.index, texture.binding, texture.name);
             }
             if (pass.indexBufferName != null || pass.uniformBufferName != null) {
-                VkPassNative.nBindBuffers(handle, pass.index, pass.indexBufferName,
-                        pass.uniformBufferName);
+                VkPassNative.nBindBuffers(
+                        handle, pass.index, pass.indexBufferName, pass.uniformBufferName);
             }
             if (pass.postProcessTarget != null) {
                 VkPassNative.nConfigurePostProcess(handle, pass.index, pass.postProcessTarget);

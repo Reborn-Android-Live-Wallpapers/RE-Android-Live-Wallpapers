@@ -57,7 +57,8 @@ public class ProxyWallpaperService extends WallpaperService {
             String fallback = null;
             for (String available : PluginResources.listWallpaperIds(context)) {
                 JSONObject info = PluginResources.loadInfo(context, available);
-                if (info == null || info.optBoolean("hidden", false)
+                if (info == null
+                        || info.optBoolean("hidden", false)
                         || info.optString("plugin").isEmpty()) continue;
                 if (EXTERNAL_REMOVAL_FALLBACK.equals(available)) {
                     fallback = available;

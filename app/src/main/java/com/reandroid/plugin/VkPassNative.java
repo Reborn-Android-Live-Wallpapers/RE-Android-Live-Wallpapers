@@ -75,8 +75,8 @@ public final class VkPassNative {
     /** 像素为 Android 的 ARGB int[]；native 侧转成 RGBA 后上传。 */
     static native void nSetTexture(long handle, String name, int[] argb, int width, int height);
 
-    static native void nSetTextureBytes(long handle, String name, byte[] bytes, int width,
-            int height, boolean astc);
+    static native void nSetTextureBytes(
+            long handle, String name, byte[] bytes, int width, int height, boolean astc);
 
     static native boolean nHasTexture(long handle, String name);
 

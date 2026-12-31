@@ -1,10 +1,11 @@
 package com.reandroid.wallpaper.grass;
 
-import org.junit.Test;
-
 import static com.reandroid.wallpaper.grass.GrassConstants.HALF_TESSELATION;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
 
 /**
  * 叶片中心线行走的回归。
@@ -38,8 +39,8 @@ public class GrassBladeGeometryTest {
      * <p>输出是 {@code [x0L,y0L, x0R,y0R, x1L,y1L, ...]}，与当时的 {@code putVertex}
      * 调用顺序一致。
      */
-    private static float[] verticesBeforeRefactor(Blade blade, float originX, float scale,
-                                                  float hardnessScale, float heightScale) {
+    private static float[] verticesBeforeRefactor(
+            Blade blade, float originX, float scale, float hardnessScale, float heightScale) {
         int size = blade.size;
         float[] out = new float[(size + 1) * 4];
         int cursor = 0;
@@ -80,8 +81,8 @@ public class GrassBladeGeometryTest {
     }
 
     /** 用 trace 的输出重建同一串顶点。 */
-    private static float[] verticesFromTrace(Blade blade, float originX, float scale,
-                                             float hardnessScale, float heightScale) {
+    private static float[] verticesFromTrace(
+            Blade blade, float originX, float scale, float hardnessScale, float heightScale) {
         float[] xy = new float[GrassBladeGeometry.pointCount(blade) * 2];
         float[] hw = new float[GrassBladeGeometry.pointCount(blade)];
         GrassBladeGeometry.trace(blade, originX, scale, hardnessScale, heightScale, xy, hw);
@@ -118,19 +119,22 @@ public class GrassBladeGeometryTest {
                 for (float scale : scales) {
                     for (float hardnessScale : hardnesses) {
                         Blade b = makeBlade(size, angle);
-                        float originX = b.xPos + 42.5f;   // sd.xDraw 的效果
+                        float originX = b.xPos + 42.5f; // sd.xDraw 的效果
                         float heightScale = 0.9f;
 
                         float[] before = verticesBeforeRefactor(
                                 b, originX, scale, hardnessScale, heightScale);
-                        float[] after = verticesFromTrace(
-                                b, originX, scale, hardnessScale, heightScale);
+                        float[] after =
+                                verticesFromTrace(b, originX, scale, hardnessScale, heightScale);
 
                         assertEquals("顶点数", before.length, after.length);
                         for (int i = 0; i < before.length; i++) {
-                            assertEquals("size=" + size + " angle=" + angle + " scale=" + scale
+                            assertEquals(
+                                    "size=" + size + " angle=" + angle + " scale=" + scale
                                             + " hardness=" + hardnessScale + " 第 " + i + " 个浮点数",
-                                    before[i], after[i], 0.0f);
+                                    before[i],
+                                    after[i],
+                                    0.0f);
                         }
                     }
                 }
@@ -150,8 +154,7 @@ public class GrassBladeGeometryTest {
         assertEquals("叶根半宽", 6 * scale, hw[0], 0.0f);
         assertEquals("叶尖半宽", 0.0f, hw[6], 0.0f);
         for (int k = 1; k < hw.length; k++) {
-            assertTrue("第 " + k + " 点半宽没有变窄：" + hw[k - 1] + " -> " + hw[k],
-                    hw[k] < hw[k - 1]);
+            assertTrue("第 " + k + " 点半宽没有变窄：" + hw[k - 1] + " -> " + hw[k], hw[k] < hw[k - 1]);
         }
     }
 
@@ -200,8 +203,7 @@ public class GrassBladeGeometryTest {
         float[] out = new float[2];
         GrassBladeGeometry.pointAt(xy, hw, 1.5f, 0.0f, out);
         // 注意 y 在奇数下标上：第 1 点的 y 是 xy[3]，第 2 点是 xy[5]
-        assertEquals("中点 y 应当是两点平均",
-                (xy[3] + xy[5]) / 2.0f, out[1], 1.0E-4f);
+        assertEquals("中点 y 应当是两点平均", (xy[3] + xy[5]) / 2.0f, out[1], 1.0E-4f);
 
         GrassBladeGeometry.pointAt(xy, hw, -5.0f, 0.0f, out);
         assertEquals("k<0 夹到叶根", xy[1], out[1], 1.0E-4f);
@@ -225,12 +227,12 @@ public class GrassBladeGeometryTest {
         assertEquals(0.08f, GrassBladeGeometry.effectiveAngle(b), 1.0e-6f);
 
         b.touchOffset = 0.5f;
-        assertEquals(GrassConstants.TOUCH_TOTAL_BEND_LIMIT,
-                GrassBladeGeometry.effectiveAngle(b), 0.0f);
+        assertEquals(
+                GrassConstants.TOUCH_TOTAL_BEND_LIMIT, GrassBladeGeometry.effectiveAngle(b), 0.0f);
 
         b.touchOffset = -0.5f;
-        assertEquals(-GrassConstants.TOUCH_TOTAL_BEND_LIMIT,
-                GrassBladeGeometry.effectiveAngle(b), 0.0f);
+        assertEquals(
+                -GrassConstants.TOUCH_TOTAL_BEND_LIMIT, GrassBladeGeometry.effectiveAngle(b), 0.0f);
     }
 
     /** 显式传角度的 trace 重载按传入角度走，旧重载仍只看 blade.angle。 */

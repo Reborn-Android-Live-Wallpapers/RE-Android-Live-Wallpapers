@@ -33,7 +33,8 @@ public final class AssetLoader {
             context = scoped.getBaseContext();
         }
         return ExternalWallpaperPack.hasSharedAssets(context, pluginId)
-                ? new WallpaperContext(context, pluginId) : context;
+                ? new WallpaperContext(context, pluginId)
+                : context;
     }
 
     public static InputStream open(Context context, String assetPath) throws IOException {
@@ -100,7 +101,9 @@ public final class AssetLoader {
         @Override
         public Context getApplicationContext() {
             Context app = getBaseContext().getApplicationContext();
-            return app == null || app == getBaseContext() ? this : new WallpaperContext(app, pluginId);
+            return app == null || app == getBaseContext()
+                    ? this
+                    : new WallpaperContext(app, pluginId);
         }
     }
 
@@ -125,8 +128,8 @@ public final class AssetLoader {
         return decodeBitmapWithOptions(context, assetPath, opts);
     }
 
-    public static Bitmap decodeBitmapWithOptions(Context context, String assetPath,
-                                                  BitmapFactory.Options opts) {
+    public static Bitmap decodeBitmapWithOptions(
+            Context context, String assetPath, BitmapFactory.Options opts) {
         try (InputStream input = open(context, assetPath)) {
             return BitmapFactory.decodeStream(input, null, opts);
         } catch (IOException e) {

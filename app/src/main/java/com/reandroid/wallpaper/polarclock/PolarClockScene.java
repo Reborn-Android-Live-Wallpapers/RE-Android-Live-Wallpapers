@@ -34,6 +34,7 @@ final class PolarClockScene {
      * 则原样保留那个"随屏幕变"的行为（默认）。
      */
     static final String RING_THICKNESS_SCREEN = "screen";
+
     static final String RING_THICKNESS_REF480 = "ref480";
     static final String RING_THICKNESS_REF640 = "ref640";
     static final String RING_THICKNESS_REF720 = "ref720";

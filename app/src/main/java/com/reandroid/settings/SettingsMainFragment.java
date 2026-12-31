@@ -139,7 +139,8 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
                 JSONObject json = PluginResources.loadInfo(context, dir);
                 if (json == null) continue;
                 // 调试包和用户主动导入的包允许显示实验壁纸。
-                if (json.optBoolean("hidden", false) && !BuildConfig.DEBUG
+                if (json.optBoolean("hidden", false)
+                        && !BuildConfig.DEBUG
                         && !ExternalWallpaperPack.isInstalled(context, dir)) continue;
 
                 String fragmentClass = json.optString("fragment", null);
@@ -175,8 +176,10 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
              * 单壁纸包：主界面只有一个条目时直接进入它的预览/设置页。
              * debug、全量和分组包都会命中多个壁纸，不会触发。
              */
-            if (!ExternalWallpaperPack.isEnabled() && !mAutoOpenedSingle
-                    && wallpaperCount == 1 && singlePluginDir != null) {
+            if (!ExternalWallpaperPack.isEnabled()
+                    && !mAutoOpenedSingle
+                    && wallpaperCount == 1
+                    && singlePluginDir != null) {
                 mAutoOpenedSingle = true;
                 Intent intent = new Intent(requireContext(), PluginSettingsActivity.class);
                 intent.putExtra(PluginSettingsActivity.EXTRA_PLUGIN_ID, singlePluginDir);

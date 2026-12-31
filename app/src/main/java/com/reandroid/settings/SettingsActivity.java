@@ -134,7 +134,8 @@ public class SettingsActivity extends AppCompatActivity
     private void chooseWallpaperToDelete() {
         String[] ids = ExternalWallpaperPack.installedIds(this);
         if (ids.length == 0) {
-            Toast.makeText(this, R.string.wallpaper_pack_delete_empty, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.wallpaper_pack_delete_empty, Toast.LENGTH_SHORT)
+                    .show();
             return;
         }
         Arrays.sort(ids);
@@ -142,13 +143,17 @@ public class SettingsActivity extends AppCompatActivity
         String[] labels = new String[ids.length];
         for (int i = 0; i < ids.length; i++) {
             String id = ids[i];
-            String title = PluginResources.resolveLabel(this, id, PluginResources.loadInfo(this, id));
+            String title =
+                    PluginResources.resolveLabel(this, id, PluginResources.loadInfo(this, id));
             titles[i] = title;
-            labels[i] = title.equals(id) ? title : getString(R.string.wallpaper_pack_choice, title, id);
+            labels[i] =
+                    title.equals(id) ? title : getString(R.string.wallpaper_pack_choice, title, id);
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.wallpaper_pack_delete)
-                .setItems(labels, (dialog, which) -> confirmWallpaperDeletion(ids[which], titles[which]))
+                .setItems(
+                        labels,
+                        (dialog, which) -> confirmWallpaperDeletion(ids[which], titles[which]))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
@@ -159,11 +164,13 @@ public class SettingsActivity extends AppCompatActivity
                 .setTitle(getString(R.string.wallpaper_pack_delete_confirm, title))
                 .setMultiChoiceItems(
                         new CharSequence[] {getString(R.string.wallpaper_pack_delete_config)},
-                        deleteSettings, (dialog, which, checked) -> deleteSettings[0] = checked)
+                        deleteSettings,
+                        (dialog, which, checked) -> deleteSettings[0] = checked)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.wallpaper_pack_delete, (dialog, which) -> {
                     boolean removeSettings = deleteSettings[0];
-                    new Thread(() -> deleteWallpaper(id, removeSettings), "WallpaperPackDelete").start();
+                    new Thread(() -> deleteWallpaper(id, removeSettings), "WallpaperPackDelete")
+                            .start();
                 })
                 .show();
     }
@@ -173,14 +180,20 @@ public class SettingsActivity extends AppCompatActivity
         try {
             boolean removedSettings = ExternalWallpaperPack.uninstall(context, id, deleteSettings);
             runOnUiThread(() -> {
-                Toast.makeText(context, removedSettings ? R.string.wallpaper_pack_delete_done
-                        : R.string.wallpaper_pack_delete_config_failed, Toast.LENGTH_SHORT).show();
+                Toast.makeText(
+                                context,
+                                removedSettings
+                                        ? R.string.wallpaper_pack_delete_done
+                                        : R.string.wallpaper_pack_delete_config_failed,
+                                Toast.LENGTH_SHORT)
+                        .show();
                 if (!isFinishing() && !isDestroyed()) recreate();
             });
         } catch (IOException | SecurityException e) {
             Log.w("WallpaperPack", "Wallpaper package removal failed", e);
             runOnUiThread(() -> Toast.makeText(
-                    context, R.string.wallpaper_pack_delete_failed, Toast.LENGTH_LONG).show());
+                            context, R.string.wallpaper_pack_delete_failed, Toast.LENGTH_LONG)
+                    .show());
         }
     }
 

@@ -85,11 +85,15 @@ final class WallpaperPackImport {
                 sourceMessage = R.string.wallpaper_pack_unsigned;
                 break;
         }
-        showConfirmation(new AlertDialog.Builder(activity)
-                .setTitle(R.string.wallpaper_pack_confirmation_title)
-                .setMessage(activity.getString(R.string.wallpaper_pack_confirmation,
-                        pending.id, activity.getString(sourceMessage))),
-                document, () -> runInBackground(() -> installSingle(pending, true)));
+        showConfirmation(
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.wallpaper_pack_confirmation_title)
+                        .setMessage(activity.getString(
+                                R.string.wallpaper_pack_confirmation,
+                                pending.id,
+                                activity.getString(sourceMessage))),
+                document,
+                () -> runInBackground(() -> installSingle(pending, true)));
     }
 
     private void chooseEntries(WallpaperPackDocument document) {
@@ -98,13 +102,20 @@ final class WallpaperPackImport {
         boolean[] checked = new boolean[entries.size()];
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
-            String name = entry.title.equals(entry.id) ? entry.id
+            String name = entry.title.equals(entry.id)
+                    ? entry.id
                     : activity.getString(R.string.wallpaper_pack_choice, entry.title, entry.id);
-            int source = entry.source == Source.UNSIGNED ? R.string.wallpaper_pack_status_unsigned
-                    : entry.source == Source.INVALID_SIGNATURE ? R.string.wallpaper_pack_status_invalid
-                    : entry.source == Source.THIRD_PARTY_SIGNED ? R.string.wallpaper_pack_status_third_party : 0;
-            labels[i] = source == 0 ? name : activity.getString(
-                    R.string.wallpaper_pack_batch_row, name, activity.getString(source));
+            int source = entry.source == Source.UNSIGNED
+                    ? R.string.wallpaper_pack_status_unsigned
+                    : entry.source == Source.INVALID_SIGNATURE
+                            ? R.string.wallpaper_pack_status_invalid
+                            : entry.source == Source.THIRD_PARTY_SIGNED
+                                    ? R.string.wallpaper_pack_status_third_party
+                                    : 0;
+            labels[i] = source == 0
+                    ? name
+                    : activity.getString(
+                            R.string.wallpaper_pack_batch_row, name, activity.getString(source));
         }
         if (document.skipped > 0) {
             toast(activity.getString(R.string.wallpaper_pack_batch_skipped, document.skipped));
@@ -114,7 +125,8 @@ final class WallpaperPackImport {
                 .setTitle(R.string.wallpaper_pack_batch_title)
                 .setMultiChoiceItems(labels, checked, (window, which, selected) -> {
                     checked[which] = selected;
-                    ((AlertDialog) window).getButton(DialogInterface.BUTTON_POSITIVE)
+                    ((AlertDialog) window)
+                            .getButton(DialogInterface.BUTTON_POSITIVE)
                             .setEnabled(anyChecked(checked));
                 })
                 .setNegativeButton(android.R.string.cancel, null)
@@ -149,14 +161,17 @@ final class WallpaperPackImport {
             runInBackground(() -> installBatch(document, selected, false));
             return;
         }
-        showConfirmation(new AlertDialog.Builder(activity)
-                .setTitle(R.string.wallpaper_pack_batch_confirm_title)
-                .setMessage(activity.getString(R.string.wallpaper_pack_batch_confirmation, untrusted)),
-                document, () -> runInBackground(() -> installBatch(document, selected, true)));
+        showConfirmation(
+                new AlertDialog.Builder(activity)
+                        .setTitle(R.string.wallpaper_pack_batch_confirm_title)
+                        .setMessage(activity.getString(
+                                R.string.wallpaper_pack_batch_confirmation, untrusted)),
+                document,
+                () -> runInBackground(() -> installBatch(document, selected, true)));
     }
 
-    private void showConfirmation(AlertDialog.Builder builder, WallpaperPackDocument document,
-                                  Runnable install) {
+    private void showConfirmation(
+            AlertDialog.Builder builder, WallpaperPackDocument document, Runnable install) {
         boolean[] approved = {false};
         AlertDialog confirmation = builder.setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.wallpaper_pack_confirm_install, (window, which) -> {
@@ -187,7 +202,8 @@ final class WallpaperPackImport {
         }
     }
 
-    private void installBatch(WallpaperPackDocument document, List<Entry> entries, boolean approved) {
+    private void installBatch(
+            WallpaperPackDocument document, List<Entry> entries, boolean approved) {
         int installed = 0;
         try (WallpaperPackDocument snapshot = document) {
             for (Entry entry : entries) {
@@ -199,8 +215,12 @@ final class WallpaperPackImport {
                 }
             }
         }
-        finish(context.getString(R.string.wallpaper_pack_batch_result,
-                installed, entries.size() - installed), installed > 0);
+        finish(
+                context.getString(
+                        R.string.wallpaper_pack_batch_result,
+                        installed,
+                        entries.size() - installed),
+                installed > 0);
     }
 
     private void failed(Exception error) {

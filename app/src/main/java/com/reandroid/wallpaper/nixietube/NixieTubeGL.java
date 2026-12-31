@@ -9,8 +9,8 @@ import android.opengl.Matrix;
 import android.util.Log;
 import android.view.MotionEvent;
 
-import com.reandroid.utils.AssetLoader;
 import com.reandroid.gles.GLESScene;
+import com.reandroid.utils.AssetLoader;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -33,14 +33,14 @@ public class NixieTubeGL extends GLESScene {
     // Frame index constants (must match atlas layout)
     static final int FRAME_EMPTY = 13;
     static final int FRAME_COLON = 10;
-    static final int FRAME_RD     = 11;
-    static final int FRAME_LD     = 12;
+    static final int FRAME_RD = 11;
+    static final int FRAME_LD = 12;
 
     // ---- Layout ----
     private static final int TUBE_COUNT = 8;
     private static final float TUBE_W = 0.11f;
     private static final float TUBE_H = 0.28f;
-    private static final float GAP     = 0.0f;
+    private static final float GAP = 0.0f;
     private static final float TOTAL_W = TUBE_COUNT * (TUBE_W + GAP) - GAP;
 
     private final Context mContext;
@@ -57,6 +57,7 @@ public class NixieTubeGL extends GLESScene {
     private final float[] mMvpMatrix = new float[16];
     /** buildTubeBuffer 每帧每根管子调一次，顶点数组复用。 */
     private final float[] mTubeVerts = new float[20];
+
     private boolean mGlReady;
     private float mScale = 1.0f;
 
@@ -73,13 +74,19 @@ public class NixieTubeGL extends GLESScene {
     }
 
     /** Start audio capture (called on visibility / GL ready). */
-    void startAudio() { mScene.startAudio(); }
+    void startAudio() {
+        mScene.startAudio();
+    }
 
     /** Stop audio capture (called on invisibility / release). */
-    void stopAudio() { mScene.stopAudio(); }
+    void stopAudio() {
+        mScene.stopAudio();
+    }
 
     /** Force display back to clock mode (called when wallpaper goes invisible). */
-    void resetModeToTime() { mScene.stop(); }
+    void resetModeToTime() {
+        mScene.stop();
+    }
 
     @Override
     protected void onCreate() {}
@@ -95,10 +102,10 @@ public class NixieTubeGL extends GLESScene {
         // fraction of the wide screen. Scale the row to fill ~70% of the screen
         // width — same as it already does in portrait — without shrinking portrait
         // and without letting tube height overflow the screen.
-        float fillWidth = 1.4f * aspect;                  // 70% of the 2*aspect width
+        float fillWidth = 1.4f * aspect; // 70% of the 2*aspect width
         float scale = fillWidth / TOTAL_W;
-        scale = Math.max(1.0f, scale);                    // never shrink (portrait stays as-is)
-        scale = Math.min(scale, 1.6f / TUBE_H);           // cap: keep tube height ≤ 80% of screen
+        scale = Math.max(1.0f, scale); // never shrink (portrait stays as-is)
+        scale = Math.min(scale, 1.6f / TUBE_H); // cap: keep tube height ≤ 80% of screen
         mScale = scale;
     }
 
@@ -167,16 +174,17 @@ public class NixieTubeGL extends GLESScene {
         mProgram = createProgram(vs, fs);
         if (mProgram == 0) return;
 
-        mPosHandle      = GLES30.glGetAttribLocation(mProgram, "aPosition");
-        mTexHandle      = GLES30.glGetAttribLocation(mProgram, "aTexCoord");
-        mMvpHandle      = GLES30.glGetUniformLocation(mProgram, "uMVPMatrix");
+        mPosHandle = GLES30.glGetAttribLocation(mProgram, "aPosition");
+        mTexHandle = GLES30.glGetAttribLocation(mProgram, "aTexCoord");
+        mMvpHandle = GLES30.glGetUniformLocation(mProgram, "uMVPMatrix");
         mTexSamplerHandle = GLES30.glGetUniformLocation(mProgram, "uTexture");
 
         mAtlasTexture = loadAtlas();
         mTubeBuffers = new FloatBuffer[TUBE_COUNT];
         for (int i = 0; i < TUBE_COUNT; i++) {
             mTubeBuffers[i] = ByteBuffer.allocateDirect(4 * 5 * 4)
-                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                    .order(ByteOrder.nativeOrder())
+                    .asFloatBuffer();
         }
 
         GLES30.glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -195,10 +203,14 @@ public class NixieTubeGL extends GLESScene {
             int[] tex = new int[1];
             GLES30.glGenTextures(1, tex, 0);
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+            GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+            GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+            GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
+            GLES30.glTexParameteri(
+                    GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
             GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0);
             bmp.recycle();
             return tex[0];
@@ -210,27 +222,43 @@ public class NixieTubeGL extends GLESScene {
 
     /** Populate the vertex buffer for tube i with UVs for the given frame. */
     private void buildTubeBuffer(int i, int frame) {
-        float tubeW  = TUBE_W * mScale;
-        float tubeH  = TUBE_H * mScale;
-        float gap    = GAP * mScale;
+        float tubeW = TUBE_W * mScale;
+        float tubeH = TUBE_H * mScale;
+        float gap = GAP * mScale;
         float totalW = TOTAL_W * mScale;
         float x0 = -totalW / 2.0f + i * (tubeW + gap);
-        float y0 = -tubeH / 2.0f;  // bottom
+        float y0 = -tubeH / 2.0f; // bottom
         float x1 = x0 + tubeW;
-        float y1 =  tubeH / 2.0f;  // top
+        float y1 = tubeH / 2.0f; // top
 
         int col = frame % ATLAS_COLS;
         int row = frame / ATLAS_COLS;
         float u0 = col * UV_CELL_W;
-        float v0 = row * UV_CELL_H;        // top of quad → top of atlas cell
+        float v0 = row * UV_CELL_H; // top of quad → top of atlas cell
         float u1 = u0 + UV_CELL_W;
-        float v1 = v0 + UV_CELL_H;         // bottom of quad → bottom of atlas cell
+        float v1 = v0 + UV_CELL_H; // bottom of quad → bottom of atlas cell
 
         float[] verts = mTubeVerts;
-        verts[0] = x0;  verts[1] = y0;  verts[2] = 0;  verts[3] = u0;  verts[4] = v0;   // top-left
-        verts[5] = x1;  verts[6] = y0;  verts[7] = 0;  verts[8] = u1;  verts[9] = v0;   // top-right
-        verts[10] = x1; verts[11] = y1; verts[12] = 0; verts[13] = u1; verts[14] = v1;  // bottom-right
-        verts[15] = x0; verts[16] = y1; verts[17] = 0; verts[18] = u0; verts[19] = v1;  // bottom-left
+        verts[0] = x0;
+        verts[1] = y0;
+        verts[2] = 0;
+        verts[3] = u0;
+        verts[4] = v0; // top-left
+        verts[5] = x1;
+        verts[6] = y0;
+        verts[7] = 0;
+        verts[8] = u1;
+        verts[9] = v0; // top-right
+        verts[10] = x1;
+        verts[11] = y1;
+        verts[12] = 0;
+        verts[13] = u1;
+        verts[14] = v1; // bottom-right
+        verts[15] = x0;
+        verts[16] = y1;
+        verts[17] = 0;
+        verts[18] = u0;
+        verts[19] = v1; // bottom-left
 
         FloatBuffer buf = mTubeBuffers[i];
         buf.clear();

@@ -126,8 +126,11 @@ final class PluginPreviewFactory {
         }
         try {
             WallpaperPlugin plugin = PluginClasses.load(mActivity, mPluginId, mPluginVkClass)
-                    .asSubclass(WallpaperPlugin.class).getDeclaredConstructor().newInstance();
-            View view = plugin.createVulkanPreview(AssetLoader.forWallpaper(mActivity, mPluginId), prefs);
+                    .asSubclass(WallpaperPlugin.class)
+                    .getDeclaredConstructor()
+                    .newInstance();
+            View view = plugin.createVulkanPreview(
+                    AssetLoader.forWallpaper(mActivity, mPluginId), prefs);
             if (view instanceof WallpaperPreview) {
                 return (WallpaperPreview) view;
             }

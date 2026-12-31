@@ -47,6 +47,7 @@ final class GrassConstants {
 
     /** 风刷留在路径上的移动风区。 */
     static final int TOUCH_WAKE_MAX = 16;
+
     static final float TOUCH_WAKE_RADIUS_FRACTION = 0.15f;
     static final float TOUCH_WAKE_SPACING_FRACTION = 0.055f;
     static final float TOUCH_WAKE_LIFE_SEC = 0.55f;
@@ -70,12 +71,14 @@ final class GrassConstants {
     static final int WEATHER_WIND_MAX_FRONTS = 4;
     /** 风锋强度的随机浮动范围，避免每一阵完全一样。 */
     static final float WEATHER_WIND_JITTER_MIN = 0.85f;
+
     static final float WEATHER_WIND_JITTER_MAX = 1.15f;
     /**
      * 风向切换间隔（秒），类似传统蒲公英每隔一段时间才换一次吹风方向。
      * 同一方向会连续刮很多阵风，不是每阵交替。
      */
     static final float WEATHER_WIND_DIRECTION_MIN_SEC = 120.0f;
+
     static final float WEATHER_WIND_DIRECTION_MAX_SEC = 240.0f;
 
     static final float SECONDS_IN_DAY = 86400.0f;

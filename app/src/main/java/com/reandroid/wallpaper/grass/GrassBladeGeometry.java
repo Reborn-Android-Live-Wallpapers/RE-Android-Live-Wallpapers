@@ -23,8 +23,7 @@ import static com.reandroid.wallpaper.grass.GrassConstants.HALF_TESSELATION;
  */
 final class GrassBladeGeometry {
 
-    private GrassBladeGeometry() {
-    }
+    private GrassBladeGeometry() {}
 
     /** 一条叶片走完有多少个点（含叶根那一个）。 */
     static int pointCount(Blade blade) {
@@ -90,11 +89,15 @@ final class GrassBladeGeometry {
      *                      {@code [2k], [2k+1]}
      * @param outHalfWidth  输出半宽，长度至少 {@code pointCount}
      */
-    static void trace(Blade blade, float originX, float scale,
-                      float hardnessScale, float heightScale,
-                      float[] outXY, float[] outHalfWidth) {
-        trace(blade, blade.angle, originX, scale, hardnessScale, heightScale,
-                outXY, outHalfWidth);
+    static void trace(
+            Blade blade,
+            float originX,
+            float scale,
+            float hardnessScale,
+            float heightScale,
+            float[] outXY,
+            float[] outHalfWidth) {
+        trace(blade, blade.angle, originX, scale, hardnessScale, heightScale, outXY, outHalfWidth);
     }
 
     /**
@@ -103,14 +106,20 @@ final class GrassBladeGeometry {
      * 调用方要体现触摸弯曲时传 {@link #effectiveAngle(Blade)}；旧调用方式走上面的重载，
      * 保持只看 {@code blade.angle}。
      */
-    static void trace(Blade blade, float angle, float originX, float scale,
-                      float hardnessScale, float heightScale,
-                      float[] outXY, float[] outHalfWidth) {
+    static void trace(
+            Blade blade,
+            float angle,
+            float originX,
+            float scale,
+            float hardnessScale,
+            float heightScale,
+            float[] outXY,
+            float[] outHalfWidth) {
         int size = blade.size;
         int total = size + 1;
         if (outXY.length < total * 2 || outHalfWidth.length < total) {
-            throw new IllegalArgumentException("数组太小：需要 " + (total * 2)
-                    + " / " + total + "，实得 " + outXY.length + " / " + outHalfWidth.length);
+            throw new IllegalArgumentException("数组太小：需要 " + (total * 2) + " / " + total + "，实得 "
+                    + outXY.length + " / " + outHalfWidth.length);
         }
 
         float bottomX = originX;

@@ -473,7 +473,8 @@ final class GrassScene {
     /** 算本帧的天文状态（时刻 / 亮度 / 昼夜），顺带更新日、月与日食。 */
     private void updateSky(long animNowMs) {
         long wallTimeMs = System.currentTimeMillis();
-        long nowMs = mIsPreview ? mDayNightSystem.previewClockMs(wallTimeMs, animNowMs) : wallTimeMs;
+        long nowMs =
+                mIsPreview ? mDayNightSystem.previewClockMs(wallTimeMs, animNowMs) : wallTimeMs;
         // 门限按真实时间：nowMs 是模拟时间，预览下 1 小时会被压缩成 1.25 秒
         if (mDayNightSystem.getLastSunUpdateMs() == 0L
                 || (wallTimeMs - mDayNightSystem.getLastSunUpdateMs()) > 3600000L) {
@@ -561,12 +562,7 @@ final class GrassScene {
         float xDraw = mix(mWidth, 0.0f, mXOffset);
         mWeatherWind.update(dt, mWeatherCondition, mWidth, mHeight);
         mTouchInteraction.update(
-                dt,
-                mBladeSystem.getBlades(),
-                xDraw,
-                mWidth,
-                mHeight,
-                mWeatherWind);
+                dt, mBladeSystem.getBlades(), xDraw, mWidth, mHeight, mWeatherWind);
         boolean bladeAnglesDirty = mBladeSystem.checkBendDirty();
         if (bladeAnglesDirty || mGrassGeometryDirty) {
             // 本帧几何会按当前生效角度重建（风/触摸变化或设置触发的强制重建），

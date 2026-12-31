@@ -15,11 +15,12 @@
  */
 package com.reandroid.wallpaper.grass;
 
-import java.util.Random;
-
 import static com.reandroid.wallpaper.grass.GrassConstants.MAX_BEND;
 import static com.reandroid.wallpaper.grass.GrassConstants.TESSELATION;
+
 import com.reandroid.utils.MathUtils;
+
+import java.util.Random;
 
 final class GrassBladeSystem {
     // 脏判定基准：上次几何重建时各草叶的角度。
@@ -43,7 +44,8 @@ final class GrassBladeSystem {
     private int indexCount;
     private final float[] windSamples = new float[WIND_SAMPLE_COUNT];
 
-    GrassBladeSystem(Random random, GrassWindField windField, int width, int height, int bladeCount) {
+    GrassBladeSystem(
+            Random random, GrassWindField windField, int width, int height, int bladeCount) {
         this.random = random;
         this.windField = windField;
         this.width = width;
@@ -137,8 +139,10 @@ final class GrassBladeSystem {
             }
 
             float newAngle = (noiseValue - 0.5f) * 0.5f * windAmplitudeScale;
-            blade.angle = MathUtils.clamp(blade.angle + (newAngle + blade.offset - blade.angle) * 0.15f,
-                    -MAX_BEND, MAX_BEND);
+            blade.angle = MathUtils.clamp(
+                    blade.angle + (newAngle + blade.offset - blade.angle) * 0.15f,
+                    -MAX_BEND,
+                    MAX_BEND);
         }
     }
 
@@ -151,11 +155,11 @@ final class GrassBladeSystem {
     boolean checkBendDirty() {
         if (blades == null || blades.length == 0) return false;
         boolean dirty = false;
-        boolean noRenderBaseline = mRenderedAngles == null || mRenderedAngles.length != blades.length;
+        boolean noRenderBaseline =
+                mRenderedAngles == null || mRenderedAngles.length != blades.length;
         for (int i = 0; i < blades.length; i++) {
             float angle = GrassBladeGeometry.effectiveAngle(blades[i]);
-            if (noRenderBaseline
-                    || Math.abs(angle - mRenderedAngles[i]) >= ANGLE_DIRTY_EPSILON) {
+            if (noRenderBaseline || Math.abs(angle - mRenderedAngles[i]) >= ANGLE_DIRTY_EPSILON) {
                 dirty = true;
                 break;
             }

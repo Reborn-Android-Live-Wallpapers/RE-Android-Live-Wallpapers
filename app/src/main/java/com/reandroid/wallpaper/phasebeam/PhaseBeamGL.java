@@ -7,8 +7,8 @@ import android.opengl.GLES30;
 import android.opengl.GLUtils;
 import android.util.Log;
 
-import com.reandroid.utils.AssetLoader;
 import com.reandroid.gles.GLESScene;
+import com.reandroid.utils.AssetLoader;
 
 /**
  * Phase Beam - 从RenderScript完整移植到OpenGL ES 2.0
@@ -60,7 +60,7 @@ public class PhaseBeamGL extends GLESScene {
 
     @Override
     public void release() {
-        int[] tex = new int[] { mTexDot, mTexBeam };
+        int[] tex = new int[] {mTexDot, mTexBeam};
         GLES30.glDeleteTextures(tex.length, tex, 0);
         mTexDot = 0;
         mTexBeam = 0;
@@ -103,12 +103,13 @@ public class PhaseBeamGL extends GLESScene {
         mScene.setPluginPrefs(prefs);
         // Full re-read: engine re-injection means "everything changed"
         mScene.reloadPreferences();
-        mScene.loadBackgroundMesh(mContext,
+        mScene.loadBackgroundMesh(
+                mContext,
                 "sunbeam".equals(mScene.mTheme)
                         ? "phasebeam/data/sunbeam_bg_mesh.csv"
                         : "waterbeam".equals(mScene.mTheme)
-                            ? "phasebeam/data/water_bg_mesh.csv"
-                            : "phasebeam/data/phasebeam_bg_mesh.csv");
+                                ? "phasebeam/data/water_bg_mesh.csv"
+                                : "phasebeam/data/phasebeam_bg_mesh.csv");
     }
 
     @Override
@@ -193,12 +194,13 @@ public class PhaseBeamGL extends GLESScene {
         mDotTexLoc = GLES30.glGetUniformLocation(mDotProgram, "UNI_Tex0");
         mDotScaleLoc = GLES30.glGetUniformLocation(mDotProgram, "UNI_scaleSize");
 
-        mScene.loadBackgroundMesh(mContext,
+        mScene.loadBackgroundMesh(
+                mContext,
                 "sunbeam".equals(mScene.mTheme)
                         ? "phasebeam/data/sunbeam_bg_mesh.csv"
                         : "waterbeam".equals(mScene.mTheme)
-                            ? "phasebeam/data/water_bg_mesh.csv"
-                            : "phasebeam/data/phasebeam_bg_mesh.csv");
+                                ? "phasebeam/data/water_bg_mesh.csv"
+                                : "phasebeam/data/phasebeam_bg_mesh.csv");
         if (mScene.consumeParamsDirty()) {
             mScene.allocateArrays();
         }
@@ -211,15 +213,16 @@ public class PhaseBeamGL extends GLESScene {
     }
 
     private void reloadTextures() {
-        int[] tex = new int[] { mTexDot, mTexBeam };
+        int[] tex = new int[] {mTexDot, mTexBeam};
         GLES30.glDeleteTextures(tex.length, tex, 0);
 
         final String texPath = "phasebeam/drawable/";
-        // Sunbeam and waterbeam use their original colored textures; phasebeam uses grey in recolor mode
+        // Sunbeam and waterbeam use their original colored textures; phasebeam uses grey in recolor
+        // mode
         boolean useGrey = mScene.mRecolorEnabled && "phasebeam".equals(mScene.mTheme);
-        String prefix = "sunbeam".equals(mScene.mTheme) ? "sunbeam"
-                : "waterbeam".equals(mScene.mTheme) ? "water"
-                : "phasebeam";
+        String prefix = "sunbeam".equals(mScene.mTheme)
+                ? "sunbeam"
+                : "waterbeam".equals(mScene.mTheme) ? "water" : "phasebeam";
         String suffix = useGrey ? "_grey" : "";
         mTexDot = loadTexture(texPath + prefix + "_dot" + suffix + ".png");
         mTexBeam = loadTexture(texPath + prefix + "_beam" + suffix + ".png");
@@ -234,10 +237,14 @@ public class PhaseBeamGL extends GLESScene {
         GLES30.glEnableVertexAttribArray(mBgRealColorLoc);
         GLES30.glEnableVertexAttribArray(mBgAdjustLoc);
 
-        GLES30.glVertexAttribPointer(mBgPositionLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBgPositionBuffer);
-        GLES30.glVertexAttribPointer(mBgOffsetLoc, 1, GLES30.GL_FLOAT, false, 0, mScene.mBgOffsetBuffer);
-        GLES30.glVertexAttribPointer(mBgRealColorLoc, 4, GLES30.GL_FLOAT, false, 0, mScene.mBgRealColorBuffer);
-        GLES30.glVertexAttribPointer(mBgAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBgAdjustBuffer);
+        GLES30.glVertexAttribPointer(
+                mBgPositionLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBgPositionBuffer);
+        GLES30.glVertexAttribPointer(
+                mBgOffsetLoc, 1, GLES30.GL_FLOAT, false, 0, mScene.mBgOffsetBuffer);
+        GLES30.glVertexAttribPointer(
+                mBgRealColorLoc, 4, GLES30.GL_FLOAT, false, 0, mScene.mBgRealColorBuffer);
+        GLES30.glVertexAttribPointer(
+                mBgAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBgAdjustBuffer);
 
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, mScene.mBgVertexCount);
 
@@ -260,16 +267,22 @@ public class PhaseBeamGL extends GLESScene {
         // Draw beams
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mTexBeam);
-        GLES30.glVertexAttribPointer(mDotPositionLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBeamPositionBuffer);
-        GLES30.glVertexAttribPointer(mDotOffsetLoc, 1, GLES30.GL_FLOAT, false, 0, mScene.mBeamOffsetBuffer);
-        GLES30.glVertexAttribPointer(mDotAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBeamAdjustBuffer);
+        GLES30.glVertexAttribPointer(
+                mDotPositionLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBeamPositionBuffer);
+        GLES30.glVertexAttribPointer(
+                mDotOffsetLoc, 1, GLES30.GL_FLOAT, false, 0, mScene.mBeamOffsetBuffer);
+        GLES30.glVertexAttribPointer(
+                mDotAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mBeamAdjustBuffer);
         GLES30.glDrawArrays(GLES30.GL_POINTS, 0, mScene.getDotCount());
 
         // Draw dots
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mTexDot);
-        GLES30.glVertexAttribPointer(mDotPositionLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mDotPositionBuffer);
-        GLES30.glVertexAttribPointer(mDotOffsetLoc, 1, GLES30.GL_FLOAT, false, 0, mScene.mDotOffsetBuffer);
-        GLES30.glVertexAttribPointer(mDotAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mDotAdjustBuffer);
+        GLES30.glVertexAttribPointer(
+                mDotPositionLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mDotPositionBuffer);
+        GLES30.glVertexAttribPointer(
+                mDotOffsetLoc, 1, GLES30.GL_FLOAT, false, 0, mScene.mDotOffsetBuffer);
+        GLES30.glVertexAttribPointer(
+                mDotAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mScene.mDotAdjustBuffer);
         GLES30.glDrawArrays(GLES30.GL_POINTS, 0, mScene.getDotCount());
 
         GLES30.glDisableVertexAttribArray(mDotPositionLoc);
@@ -287,13 +300,16 @@ public class PhaseBeamGL extends GLESScene {
         GLES30.glGenTextures(1, tex, 0);
         int textureId = tex[0];
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0);
         bitmap.recycle();
         return textureId;
     }
-
 }

@@ -56,13 +56,40 @@ class CyclingClockPalette extends ClockPalette {
         return (pal.mId == null) ? null : pal;
     }
 
-    @Override public int getBackgroundColor() { return mBackgroundColor; }
-    @Override public int getSecondColor(float a) { return getCyclingColor(a); }
-    @Override public int getMinuteColor(float a) { return getCyclingColor(a); }
-    @Override public int getHourColor(float a) { return getCyclingColor(a); }
-    @Override public int getDayColor(float a) { return getCyclingColor(a); }
-    @Override public int getMonthColor(float a) { return getCyclingColor(a); }
-    @Override public String getId() { return mId; }
+    @Override
+    public int getBackgroundColor() {
+        return mBackgroundColor;
+    }
+
+    @Override
+    public int getSecondColor(float a) {
+        return getCyclingColor(a);
+    }
+
+    @Override
+    public int getMinuteColor(float a) {
+        return getCyclingColor(a);
+    }
+
+    @Override
+    public int getHourColor(float a) {
+        return getCyclingColor(a);
+    }
+
+    @Override
+    public int getDayColor(float a) {
+        return getCyclingColor(a);
+    }
+
+    @Override
+    public int getMonthColor(float a) {
+        return getCyclingColor(a);
+    }
+
+    @Override
+    public String getId() {
+        return mId;
+    }
 
     private int getCyclingColor(float angle) {
         if (angle >= 1.0f || angle < 0.0f) angle = 0.0f;

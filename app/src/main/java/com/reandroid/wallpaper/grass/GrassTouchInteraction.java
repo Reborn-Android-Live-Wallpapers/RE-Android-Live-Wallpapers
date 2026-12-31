@@ -4,7 +4,6 @@ import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_BEND_LIMIT;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_BRUSH_ACCEL;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MAX_SPEED_FRACTION;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MODE_BRUSH;
-import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MODE_OFF;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MODE_PART;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_PUSH_ACCEL;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_RADIUS_FRACTION;
@@ -67,6 +66,7 @@ final class GrassTouchInteraction {
 
     /** 风刷方向。横向位移不足以判断时沿用上一次的方向，默认向右。 */
     private float mLastDragDir = 1.0f;
+
     private float mWakeTravel;
 
     GrassTouchInteraction() {
@@ -246,8 +246,13 @@ final class GrassTouchInteraction {
      * @param xDraw 当前页面偏移，只在叶片尚无几何采样点时用来估一个屏幕位置
      * @param weatherWind 天气自动风刷；没有或未激活时传 null
      */
-    void update(float dt, Blade[] blades, float xDraw, float width, float height,
-                GrassWeatherWind weatherWind) {
+    void update(
+            float dt,
+            Blade[] blades,
+            float xDraw,
+            float width,
+            float height,
+            GrassWeatherWind weatherWind) {
         if (blades == null || blades.length == 0 || dt <= 0.0f) {
             mMovedThisFrame = false;
             return;
@@ -288,9 +293,8 @@ final class GrassTouchInteraction {
         float radiusSq = radius * radius;
         float velocityRef = Math.max(1.0f, shortSide * TOUCH_VELOCITY_REF_FRACTION);
         float vxNorm = clamp(mPointerVx / velocityRef, -1.0f, 1.0f);
-        float brushDir = Math.abs(vxNorm) > 0.05f
-                ? (mPointerVx >= 0.0f ? 1.0f : -1.0f)
-                : mLastDragDir;
+        float brushDir =
+                Math.abs(vxNorm) > 0.05f ? (mPointerVx >= 0.0f ? 1.0f : -1.0f) : mLastDragDir;
         float brushBoost = 0.45f + 0.55f * Math.min(1.0f, Math.abs(vxNorm));
 
         float omega = TOUCH_SPRING_OMEGA;

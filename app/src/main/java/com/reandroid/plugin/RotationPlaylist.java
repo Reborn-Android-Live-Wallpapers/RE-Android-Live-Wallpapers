@@ -76,7 +76,8 @@ public final class RotationPlaylist {
     public static void removeWallpaper(Context context, String id) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         Set<String> remaining = new HashSet<>(readSelection(prefs));
-        if (remaining.remove(id)) prefs.edit().putStringSet(KEY_WALLPAPERS, remaining).apply();
+        if (remaining.remove(id))
+            prefs.edit().putStringSet(KEY_WALLPAPERS, remaining).apply();
     }
 
     private static Set<String> readSelection(SharedPreferences prefs) {

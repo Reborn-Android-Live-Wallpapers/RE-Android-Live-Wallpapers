@@ -4,13 +4,14 @@ import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_BEND_LIMIT;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MODE_BRUSH;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MODE_OFF;
 import static com.reandroid.wallpaper.grass.GrassConstants.TOUCH_MODE_PART;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.util.Random;
-
 import org.junit.Test;
+
+import java.util.Random;
 
 public class GrassTouchInteractionTest {
 
@@ -160,8 +161,8 @@ public class GrassTouchInteractionTest {
     public void bendDirtyCheckIncludesTouchOffset() {
         GrassWindField wind = new GrassWindField();
         wind.init(new Random(7L));
-        GrassBladeSystem system = new GrassBladeSystem(
-                new Random(11L), wind, (int) WIDTH, (int) HEIGHT, 4);
+        GrassBladeSystem system =
+                new GrassBladeSystem(new Random(11L), wind, (int) WIDTH, (int) HEIGHT, 4);
         system.initBlades();
         assertTrue("第一次没有基准时应判脏", system.checkBendDirty());
         system.markAnglesRendered();

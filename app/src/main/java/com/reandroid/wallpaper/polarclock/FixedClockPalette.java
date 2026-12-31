@@ -16,9 +16,9 @@ class FixedClockPalette extends ClockPalette {
             sFallbackPalette = new FixedClockPalette();
             sFallbackPalette.mId = "default";
             sFallbackPalette.mBackgroundColor = Color.WHITE;
-            sFallbackPalette.mSecondColor = sFallbackPalette.mMinuteColor =
-                sFallbackPalette.mHourColor = sFallbackPalette.mDayColor =
-                sFallbackPalette.mMonthColor = Color.BLACK;
+            sFallbackPalette.mSecondColor = sFallbackPalette.mMinuteColor = sFallbackPalette
+                            .mHourColor =
+                    sFallbackPalette.mDayColor = sFallbackPalette.mMonthColor = Color.BLACK;
         }
         return sFallbackPalette;
     }
@@ -44,11 +44,38 @@ class FixedClockPalette extends ClockPalette {
         return (pal.mId == null) ? null : pal;
     }
 
-    @Override public int getBackgroundColor() { return mBackgroundColor; }
-    @Override public int getSecondColor(float a) { return mSecondColor; }
-    @Override public int getMinuteColor(float a) { return mMinuteColor; }
-    @Override public int getHourColor(float a) { return mHourColor; }
-    @Override public int getDayColor(float a) { return mDayColor; }
-    @Override public int getMonthColor(float a) { return mMonthColor; }
-    @Override public String getId() { return mId; }
+    @Override
+    public int getBackgroundColor() {
+        return mBackgroundColor;
+    }
+
+    @Override
+    public int getSecondColor(float a) {
+        return mSecondColor;
+    }
+
+    @Override
+    public int getMinuteColor(float a) {
+        return mMinuteColor;
+    }
+
+    @Override
+    public int getHourColor(float a) {
+        return mHourColor;
+    }
+
+    @Override
+    public int getDayColor(float a) {
+        return mDayColor;
+    }
+
+    @Override
+    public int getMonthColor(float a) {
+        return mMonthColor;
+    }
+
+    @Override
+    public String getId() {
+        return mId;
+    }
 }

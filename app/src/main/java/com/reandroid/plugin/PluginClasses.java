@@ -5,6 +5,9 @@ import android.content.Context;
 import android.os.Build;
 import android.util.Log;
 
+import dalvik.system.DexClassLoader;
+import dalvik.system.InMemoryDexClassLoader;
+
 import com.reandroid.utils.AssetLoader;
 import com.reandroid.utils.ExternalWallpaperPack;
 import com.reandroid.utils.IoUtils;
@@ -23,9 +26,6 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import dalvik.system.DexClassLoader;
-import dalvik.system.InMemoryDexClassLoader;
-
 /** Resolves wallpaper entry points from the host, bundled DEX, or an installed package. */
 public final class PluginClasses {
     private static final String TAG = "PluginClasses";
@@ -39,7 +39,8 @@ public final class PluginClasses {
 
     public static Class<?> load(Context context, String pluginId, String className)
             throws ClassNotFoundException {
-        if (!BuildConfig.USE_WALLPAPER_DEX && !ExternalWallpaperPack.isInstalled(context, pluginId)) {
+        if (!BuildConfig.USE_WALLPAPER_DEX
+                && !ExternalWallpaperPack.isInstalled(context, pluginId)) {
             return Class.forName(className);
         }
 
@@ -48,7 +49,8 @@ public final class PluginClasses {
             Class<?> type = Class.forName(className, true, loader);
             ClassLoader definition = type.getClassLoader();
             if (definition == null || definition == HOST) {
-                throw new ClassNotFoundException("Entry class is defined outside the wallpaper DEX");
+                throw new ClassNotFoundException(
+                        "Entry class is defined outside the wallpaper DEX");
             }
             Log.d(TAG, "Loaded " + className + " with " + definition.getClass().getSimpleName());
             return type;
@@ -71,7 +73,8 @@ public final class PluginClasses {
             if (!parentId.isEmpty()) {
                 // Shared packs are rooted in the host and cannot depend on wallpaper packs.
                 if (!catalog.getString(parentId).isEmpty()) {
-                    throw new JSONException("Invalid shared DEX parent for " + pluginId + ": " + parentId);
+                    throw new JSONException(
+                            "Invalid shared DEX parent for " + pluginId + ": " + parentId);
                 }
                 parent = loaderFor(context, parentId);
             }

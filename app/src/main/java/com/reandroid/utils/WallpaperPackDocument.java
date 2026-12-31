@@ -51,14 +51,16 @@ public final class WallpaperPackDocument implements AutoCloseable {
     public final int skipped;
     private final File snapshot;
 
-    private WallpaperPackDocument(PendingImport single, File snapshot, List<Entry> entries, int skipped) {
+    private WallpaperPackDocument(
+            PendingImport single, File snapshot, List<Entry> entries, int skipped) {
         this.single = single;
         this.snapshot = snapshot;
         this.entries = Collections.unmodifiableList(entries);
         this.skipped = skipped;
     }
 
-    public static WallpaperPackDocument open(Context context, Uri uri) throws IOException, JSONException {
+    public static WallpaperPackDocument open(Context context, Uri uri)
+            throws IOException, JSONException {
         File snapshot = null;
         try (InputStream source = context.getContentResolver().openInputStream(uri)) {
             if (source == null) throw new IOException("Cannot open wallpaper package");
@@ -89,8 +91,8 @@ public final class WallpaperPackDocument implements AutoCloseable {
 
     private static WallpaperPackDocument single(Context context, InputStream input)
             throws IOException, JSONException {
-        return new WallpaperPackDocument(ExternalWallpaperPack.inspect(context, input),
-                null, Collections.emptyList(), 0);
+        return new WallpaperPackDocument(
+                ExternalWallpaperPack.inspect(context, input), null, Collections.emptyList(), 0);
     }
 
     private static WallpaperPackDocument scan(Context context, File snapshot, ZipFile zip)
@@ -114,7 +116,8 @@ public final class WallpaperPackDocument implements AutoCloseable {
                 continue;
             }
             remaining -= size;
-            if (remaining < 0) throw new IOException("Wallpaper collection expands beyond its size limit");
+            if (remaining < 0)
+                throw new IOException("Wallpaper collection expands beyond its size limit");
             try (InputStream input = zip.getInputStream(item)) {
                 PendingImport pending = ExternalWallpaperPack.inspect(context, input);
                 String title = ExternalWallpaperPack.title(pending);
@@ -135,9 +138,10 @@ public final class WallpaperPackDocument implements AutoCloseable {
         return new WallpaperPackDocument(null, snapshot, entries, skipped);
     }
 
-    public void install(Context context, Entry entry, boolean approved) throws IOException, JSONException {
+    public void install(Context context, Entry entry, boolean approved)
+            throws IOException, JSONException {
         try (ZipFile zip = new ZipFile(snapshot);
-             InputStream input = zip.getInputStream(zip.getEntry(entry.name))) {
+                InputStream input = zip.getInputStream(zip.getEntry(entry.name))) {
             PendingImport pending = ExternalWallpaperPack.inspect(context, input);
             if (!entry.id.equals(pending.id) || entry.source != pending.source) {
                 throw new IOException("Wallpaper package changed after review");

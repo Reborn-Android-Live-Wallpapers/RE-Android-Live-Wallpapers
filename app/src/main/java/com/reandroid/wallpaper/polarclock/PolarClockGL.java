@@ -22,9 +22,8 @@ import android.opengl.GLES30;
 import android.opengl.Matrix;
 import android.text.format.Time;
 
-import com.reandroid.utils.AssetLoader;
 import com.reandroid.gles.GLESScene;
-import com.reandroid.gles.GLESWallpaper;
+import com.reandroid.utils.AssetLoader;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -32,13 +31,11 @@ import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.TimeZone;
 
-
 /**
  * 极坐标时钟的OpenGL ES 2.0渲染核心类
  * 负责时钟的GL初始化、绘制逻辑、偏好设置读取、调色板加载等
  */
 public class PolarClockGL extends GLESScene {
-
 
     private final Context mContext;
 
@@ -67,11 +64,11 @@ public class PolarClockGL extends GLESScene {
     private float mOffsetX = 0.5f;
 
     // OpenGL程序和句柄
-    private int mProgram;               // GL着色器程序ID
-    private int mPositionHandle;        // 顶点位置句柄
-    private int mMatrixHandle;          // 矩阵变换句柄
-    private int mColorHandle;           // 颜色句柄
-    private boolean mGlInitialized;     // GL是否初始化完成
+    private int mProgram; // GL着色器程序ID
+    private int mPositionHandle; // 顶点位置句柄
+    private int mMatrixHandle; // 矩阵变换句柄
+    private int mColorHandle; // 颜色句柄
+    private boolean mGlInitialized; // GL是否初始化完成
 
     // 矩阵数组（投影矩阵、模型矩阵、MVP组合矩阵）
     private final float[] mProjectionMatrix = new float[16];
@@ -147,8 +144,7 @@ public class PolarClockGL extends GLESScene {
      * （偏好设置监听已由引擎统一管理，无需在此注销）
      */
     @Override
-    public void stop() {
-    }
+    public void stop() {}
 
     @Override
     public void release() {
@@ -210,9 +206,9 @@ public class PolarClockGL extends GLESScene {
 
         // 使用当前GL程序，配置渲染状态
         GLES30.glUseProgram(mProgram);
-        GLES30.glDisable(GLES30.GL_DEPTH_TEST);   // 禁用深度测试
-        GLES30.glDisable(GLES30.GL_CULL_FACE);    // 禁用面剔除
-        GLES30.glEnable(GLES30.GL_BLEND);         // 启用混合（支持透明）
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST); // 禁用深度测试
+        GLES30.glDisable(GLES30.GL_CULL_FACE); // 禁用面剔除
+        GLES30.glEnable(GLES30.GL_BLEND); // 启用混合（支持透明）
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA); // 混合模式
 
         // 初始化投影矩阵（正交投影）
@@ -262,11 +258,16 @@ public class PolarClockGL extends GLESScene {
      */
     private int colorForRing(PolarClockScene.Ring ring) {
         switch (ring.id) {
-            case PolarClockScene.RING_MINUTES: return mPalette.getMinuteColor(ring.angle);
-            case PolarClockScene.RING_HOURS:   return mPalette.getHourColor(ring.angle);
-            case PolarClockScene.RING_DAYS:    return mPalette.getDayColor(ring.angle);
-            case PolarClockScene.RING_MONTHS:  return mPalette.getMonthColor(ring.angle);
-            default:                           return mPalette.getSecondColor(ring.angle);
+            case PolarClockScene.RING_MINUTES:
+                return mPalette.getMinuteColor(ring.angle);
+            case PolarClockScene.RING_HOURS:
+                return mPalette.getHourColor(ring.angle);
+            case PolarClockScene.RING_DAYS:
+                return mPalette.getDayColor(ring.angle);
+            case PolarClockScene.RING_MONTHS:
+                return mPalette.getMonthColor(ring.angle);
+            default:
+                return mPalette.getSecondColor(ring.angle);
         }
     }
 
@@ -297,9 +298,11 @@ public class PolarClockGL extends GLESScene {
      */
     private void setupProgram() {
         // 顶点着色器代码：处理顶点位置和矩阵变换
-        String vertex = AssetLoader.readText(mContext, "polarclock/shaders/GLES/polarclock_vs.glsl");
+        String vertex =
+                AssetLoader.readText(mContext, "polarclock/shaders/GLES/polarclock_vs.glsl");
         // 片元着色器代码：处理像素颜色
-        String fragment = AssetLoader.readText(mContext, "polarclock/shaders/GLES/polarclock_fs.glsl");
+        String fragment =
+                AssetLoader.readText(mContext, "polarclock/shaders/GLES/polarclock_fs.glsl");
 
         // 加载并编译着色器
         int vShader = loadShader(GLES30.GL_VERTEX_SHADER, vertex);
@@ -355,10 +358,10 @@ public class PolarClockGL extends GLESScene {
      * @return 传入的 out，便于链式取值
      */
     private float[] colorToRgba(int color, float[] out) {
-        out[0] = ((color >> 16) & 0xFF) / 255.0f;  // 红色通道
-        out[1] = ((color >> 8) & 0xFF) / 255.0f;   // 绿色通道
-        out[2] = (color & 0xFF) / 255.0f;          // 蓝色通道
-        out[3] = ((color >> 24) & 0xFF) / 255.0f;  // Alpha通道
+        out[0] = ((color >> 16) & 0xFF) / 255.0f; // 红色通道
+        out[1] = ((color >> 8) & 0xFF) / 255.0f; // 绿色通道
+        out[2] = (color & 0xFF) / 255.0f; // 蓝色通道
+        out[3] = ((color >> 24) & 0xFF) / 255.0f; // Alpha通道
         return out;
     }
 
@@ -408,8 +411,8 @@ public class PolarClockGL extends GLESScene {
 
         // 如果圆弧未闭合（角度<360度），绘制端点的圆弧封帽
         if (sweep < 0.999f) {
-            drawCap(radius, thickness, 0.0f);          // 起始端点
-            drawCap(radius, thickness, maxAngle);      // 结束端点
+            drawCap(radius, thickness, 0.0f); // 起始端点
+            drawCap(radius, thickness, maxAngle); // 结束端点
         }
     }
 

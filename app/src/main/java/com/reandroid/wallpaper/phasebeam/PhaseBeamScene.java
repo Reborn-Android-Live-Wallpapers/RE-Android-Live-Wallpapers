@@ -6,9 +6,8 @@ import android.content.res.Resources;
 import android.graphics.Color;
 
 import com.reandroid.plugin.ColorPrefs;
-import com.reandroid.utils.MathUtils;
-
 import com.reandroid.utils.AssetLoader;
+import com.reandroid.utils.MathUtils;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -48,11 +47,12 @@ final class PhaseBeamScene {
     boolean mCanScroll = true;
     /** 桌面能不能随屏滚动；见 {@link #setScrollStep(float)}。 */
     boolean mScrollable = true;
+
     String mTheme = "phasebeam";
     float mSpeedMultiplier = 1.0f;
 
-    final float[] mAdjust = new float[] { -1.0f, 1.0f, 1.0f };
-    final float[] mOldAdjust = new float[] { -1.0f, 1.0f, 1.0f };
+    final float[] mAdjust = new float[] {-1.0f, 1.0f, 1.0f};
+    final float[] mOldAdjust = new float[] {-1.0f, 1.0f, 1.0f};
 
     boolean mDirtyBackground = true;
     boolean mDirtyParticles = true;
@@ -144,8 +144,15 @@ final class PhaseBeamScene {
         }
     }
 
-    boolean consumeParamsDirty() { boolean v = mParamsDirty; mParamsDirty = false; return v; }
-    int getDotCount() { return mDotCount; }
+    boolean consumeParamsDirty() {
+        boolean v = mParamsDirty;
+        mParamsDirty = false;
+        return v;
+    }
+
+    int getDotCount() {
+        return mDotCount;
+    }
 
     void allocateArrays() {
         int c = mDotCount;

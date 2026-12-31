@@ -51,8 +51,7 @@ public final class SettingsBackup {
     private static final String PREFS_PROXY = "proxy_wallpaper";
     private static final String PREFIX_PLUGIN = "plugin_";
 
-    private SettingsBackup() {
-    }
+    private SettingsBackup() {}
 
     public static String suggestedFileName() {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
@@ -63,8 +62,8 @@ public final class SettingsBackup {
         JSONObject root = new JSONObject();
         root.put(KEY_FORMAT, FORMAT_VERSION);
         try {
-            PackageInfo info = context.getPackageManager()
-                    .getPackageInfo(context.getPackageName(), 0);
+            PackageInfo info =
+                    context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
             root.put(KEY_APP_VERSION_CODE, info.versionCode);
             root.put(KEY_APP_VERSION_NAME, info.versionName);
         } catch (Exception ignored) {
@@ -74,8 +73,8 @@ public final class SettingsBackup {
 
         JSONObject prefs = new JSONObject();
         prefs.put(PREFS_DEFAULT, dump(PreferenceManager.getDefaultSharedPreferences(context)));
-        prefs.put(PREFS_PROXY, dump(
-                context.getSharedPreferences(PREFS_PROXY, Context.MODE_PRIVATE)));
+        prefs.put(
+                PREFS_PROXY, dump(context.getSharedPreferences(PREFS_PROXY, Context.MODE_PRIVATE)));
         for (String id : pluginIds(context)) {
             String name = PREFIX_PLUGIN + id;
             prefs.put(name, dump(context.getSharedPreferences(name, Context.MODE_PRIVATE)));

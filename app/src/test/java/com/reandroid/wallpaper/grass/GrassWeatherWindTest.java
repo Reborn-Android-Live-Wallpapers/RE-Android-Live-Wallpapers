@@ -5,11 +5,11 @@ import static org.junit.Assert.assertTrue;
 
 import com.reandroid.weather.WeatherCondition;
 
+import org.junit.Test;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-
-import org.junit.Test;
 
 public class GrassWeatherWindTest {
 

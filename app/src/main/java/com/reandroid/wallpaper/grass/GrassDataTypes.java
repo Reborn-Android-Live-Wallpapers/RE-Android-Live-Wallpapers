@@ -19,6 +19,7 @@ final class Blade {
      * 足够做局部交互的手感判断，也省掉了每帧逐叶再走一遍折线。
      */
     float touchSampleX, touchSampleY;
+
     boolean touchSampleValid;
 }
 

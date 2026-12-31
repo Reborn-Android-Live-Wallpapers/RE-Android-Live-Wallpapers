@@ -49,6 +49,7 @@ final class GrassWaterDroplets {
         float k;
         /** 半径（像素）。 */
         float size;
+
         float growRate;
         boolean sliding;
         boolean active;
@@ -93,17 +94,29 @@ final class GrassWaterDroplets {
         }
     }
 
-    int beadCapacity() { return beads.length; }
+    int beadCapacity() {
+        return beads.length;
+    }
 
-    int splashCapacity() { return splashes.length; }
+    int splashCapacity() {
+        return splashes.length;
+    }
 
-    int activeBeadCount() { return activeBeads; }
+    int activeBeadCount() {
+        return activeBeads;
+    }
 
-    int activeSplashCount() { return activeSplashes; }
+    int activeSplashCount() {
+        return activeSplashes;
+    }
 
-    Bead beadAt(int i) { return beads[i]; }
+    Bead beadAt(int i) {
+        return beads[i];
+    }
 
-    Splash splashAt(int i) { return splashes[i]; }
+    Splash splashAt(int i) {
+        return splashes[i];
+    }
 
     /** 渲染用的水珠不透明度：越大的珠越实。 */
     static float beadAlpha(float size) {
@@ -185,7 +198,7 @@ final class GrassWaterDroplets {
         int bladeIndex = random.nextInt(blades.length);
         Blade blade = blades[bladeIndex];
         if (blade.size < 2) {
-            return;   // 太短的叶片挂不住珠
+            return; // 太短的叶片挂不住珠
         }
         b.bladeIndex = bladeIndex;
         // 别贴着边缘：贴着叶缘的珠子看起来像浮在叶外
@@ -310,7 +323,7 @@ final class GrassWaterDroplets {
             float a = random.nextFloat() * (float) Math.PI * 2.0f;
             float sp = 60.0f + random.nextFloat() * 90.0f;
             s.vx = (float) Math.cos(a) * sp;
-            s.vy = (float) Math.sin(a) * sp - 40.0f;   // 略微向上溅
+            s.vy = (float) Math.sin(a) * sp - 40.0f; // 略微向上溅
             s.maxLife = SPLASH_LIFE;
             s.size = 1.5f + random.nextFloat() * 2.0f;
         }
@@ -326,10 +339,15 @@ final class GrassWaterDroplets {
             scratchXY = new float[need * 2];
             scratchHW = new float[need];
         }
-        GrassBladeGeometry.trace(blade, GrassBladeGeometry.effectiveAngle(blade),
+        GrassBladeGeometry.trace(
+                blade,
+                GrassBladeGeometry.effectiveAngle(blade),
                 GrassBladeGeometry.originX(blade, sd),
                 GrassBladeGeometry.effectiveScale(blade, sd),
-                sd.grassHardnessScale, sd.grassHeightScale, scratchXY, scratchHW);
+                sd.grassHardnessScale,
+                sd.grassHeightScale,
+                scratchXY,
+                scratchHW);
         GrassBladeGeometry.pointAt(scratchXY, scratchHW, b.k, b.u, pos);
         b.x = pos[0];
         b.y = pos[1];

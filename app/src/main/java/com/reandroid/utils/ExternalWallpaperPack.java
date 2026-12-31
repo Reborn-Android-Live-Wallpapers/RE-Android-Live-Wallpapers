@@ -52,7 +52,10 @@ public final class ExternalWallpaperPack {
     private static final Pattern PATH_SEGMENT = Pattern.compile("[A-Za-z0-9_.-]+");
 
     public enum Source {
-        TRUSTED, THIRD_PARTY_SIGNED, UNSIGNED, INVALID_SIGNATURE
+        TRUSTED,
+        THIRD_PARTY_SIGNED,
+        UNSIGNED,
+        INVALID_SIGNATURE
     }
 
     /** Holds the bytes reviewed by the user, independently of future changes to the source URI. */
@@ -89,7 +92,8 @@ public final class ExternalWallpaperPack {
     }
 
     static boolean hasSharedAssets(Context context, String id) {
-        return isInstalled(context, id) && new File(installRoot(context), id + "/shared").isDirectory();
+        return isInstalled(context, id)
+                && new File(installRoot(context), id + "/shared").isDirectory();
     }
 
     static File assetFile(Context context, String path) throws IOException {
@@ -107,14 +111,16 @@ public final class ExternalWallpaperPack {
         return ids == null ? new String[0] : ids;
     }
 
-    public static PendingImport inspect(Context context, Uri uri) throws IOException, JSONException {
+    public static PendingImport inspect(Context context, Uri uri)
+            throws IOException, JSONException {
         try (InputStream input = context.getContentResolver().openInputStream(uri)) {
             if (input == null) throw new IOException("Cannot open wallpaper package");
             return inspect(context, input);
         }
     }
 
-    static PendingImport inspect(Context context, InputStream input) throws IOException, JSONException {
+    static PendingImport inspect(Context context, InputStream input)
+            throws IOException, JSONException {
         if (!isEnabled()) throw new IOException("External wallpaper packages are disabled");
         byte[] bytes = read(input, MAX_PACK_BYTES);
         if (bytes.length < Integer.BYTES) throw new IOException("Incomplete wallpaper package");
@@ -125,7 +131,8 @@ public final class ExternalWallpaperPack {
         Source source;
         byte[] trustedKey = Base64.decode(BuildConfig.TRUSTED_WALLPAPER_PACK_KEY, Base64.DEFAULT);
         if (magic == SIGNED_MAGIC) {
-            if (header.remaining() < 2 * Short.BYTES) throw new IOException("Incomplete package header");
+            if (header.remaining() < 2 * Short.BYTES)
+                throw new IOException("Incomplete package header");
             int keySize = header.getShort() & 0xFFFF;
             int signatureSize = header.getShort() & 0xFFFF;
             if (keySize + signatureSize > header.remaining() - Integer.BYTES) {
@@ -173,7 +180,8 @@ public final class ExternalWallpaperPack {
         try (ZipInputStream zip = openZip(pending.bytes, pending.zipOffset)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                if (++entries > MAX_ENTRIES) throw new IOException("Too many wallpaper package entries");
+                if (++entries > MAX_ENTRIES)
+                    throw new IOException("Too many wallpaper package entries");
                 int match = Arrays.asList(paths).indexOf(entry.getName());
                 if (match < 0 || match >= best) {
                     remaining -= copy(zip, null, remaining);
@@ -183,10 +191,17 @@ public final class ExternalWallpaperPack {
                 remaining -= data.length;
                 try {
                     String candidate = new JSONObject(new String(data, StandardCharsets.UTF_8))
-                            .optString("title").replaceAll("[\\p{Cc}\\p{Cf}]", "").trim();
+                            .optString("title")
+                            .replaceAll("[\\p{Cc}\\p{Cf}]", "")
+                            .trim();
                     if (!candidate.isEmpty()) {
-                        title = candidate.substring(0, candidate.offsetByCodePoints(0,
-                                Math.min(96, candidate.codePointCount(0, candidate.length()))));
+                        title = candidate.substring(
+                                0,
+                                candidate.offsetByCodePoints(
+                                        0,
+                                        Math.min(
+                                                96,
+                                                candidate.codePointCount(0, candidate.length()))));
                         best = match;
                         if (best == 0 || (best == 1 && paths[0] == null)) break;
                     }
@@ -198,7 +213,8 @@ public final class ExternalWallpaperPack {
         return title;
     }
 
-    public static synchronized void install(Context context, PendingImport pending, boolean approved)
+    public static synchronized void install(
+            Context context, PendingImport pending, boolean approved)
             throws IOException, JSONException {
         if (!isEnabled() || (pending.source != Source.TRUSTED && !approved)) {
             throw new IOException("Wallpaper package import requires confirmation");
@@ -210,7 +226,8 @@ public final class ExternalWallpaperPack {
         }
         File staging = File.createTempFile(".import-", ".tmp", root);
         try {
-            if (!staging.delete() || !staging.mkdir()) throw new IOException("Cannot stage wallpaper");
+            if (!staging.delete() || !staging.mkdir())
+                throw new IOException("Cannot stage wallpaper");
             unpack(pending, staging);
             JSONObject info;
             try (InputStream input = new FileInputStream(new File(staging, "info.json"))) {
@@ -261,16 +278,18 @@ public final class ExternalWallpaperPack {
         return new File(context.getFilesDir(), "external-wallpapers");
     }
 
-    private static Source signatureSource(byte[] bytes, int zipOffset, int signatureOffset,
-                                          byte[] signer, byte[] trustedKey) {
+    private static Source signatureSource(
+            byte[] bytes, int zipOffset, int signatureOffset, byte[] signer, byte[] trustedKey) {
         if (zipOffset >= bytes.length || signer.length == 0) return Source.INVALID_SIGNATURE;
         try {
             Signature verifier = Signature.getInstance("SHA256withRSA");
-            verifier.initVerify(KeyFactory.getInstance("RSA")
-                    .generatePublic(new X509EncodedKeySpec(signer)));
+            verifier.initVerify(
+                    KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(signer)));
             verifier.update(bytes, zipOffset, bytes.length - zipOffset);
             if (verifier.verify(bytes, signatureOffset, zipOffset - signatureOffset)) {
-                return Arrays.equals(signer, trustedKey) ? Source.TRUSTED : Source.THIRD_PARTY_SIGNED;
+                return Arrays.equals(signer, trustedKey)
+                        ? Source.TRUSTED
+                        : Source.THIRD_PARTY_SIGNED;
             }
         } catch (GeneralSecurityException e) {
             return Source.INVALID_SIGNATURE;
@@ -278,13 +297,15 @@ public final class ExternalWallpaperPack {
         return Source.INVALID_SIGNATURE;
     }
 
-    private static JSONObject readManifest(byte[] bytes, int zipOffset) throws IOException, JSONException {
+    private static JSONObject readManifest(byte[] bytes, int zipOffset)
+            throws IOException, JSONException {
         int remaining = MAX_EXPANDED_BYTES;
         int entries = 0;
         try (ZipInputStream zip = openZip(bytes, zipOffset)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                if (++entries > MAX_ENTRIES) throw new IOException("Too many wallpaper package entries");
+                if (++entries > MAX_ENTRIES)
+                    throw new IOException("Too many wallpaper package entries");
                 if ("pack.json".equals(entry.getName())) return parseObject(zip);
                 remaining -= copy(zip, null, remaining);
             }
@@ -307,7 +328,8 @@ public final class ExternalWallpaperPack {
                     remaining -= copy(archive, null, remaining);
                     continue;
                 }
-                if (!path.startsWith(prefix)) throw new IOException("Resource outside wallpaper directory");
+                if (!path.startsWith(prefix))
+                    throw new IOException("Resource outside wallpaper directory");
                 String relative = path.substring(prefix.length());
                 if (entry.isDirectory()) relative = relative.substring(0, relative.length() - 1);
                 if (!validPath(relative)) throw new IOException("Invalid wallpaper package entry");
@@ -342,7 +364,9 @@ public final class ExternalWallpaperPack {
     private static boolean validPath(String path) {
         if (path.length() > 256) return false;
         for (String segment : path.split("/", -1)) {
-            if (segment.equals(".") || segment.equals("..") || !PATH_SEGMENT.matcher(segment).matches()) {
+            if (segment.equals(".")
+                    || segment.equals("..")
+                    || !PATH_SEGMENT.matcher(segment).matches()) {
                 return false;
             }
         }

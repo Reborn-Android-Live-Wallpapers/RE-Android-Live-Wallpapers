@@ -16,11 +16,14 @@ abstract class ClockPalette {
         try (InputStream input = AssetLoader.open(context, "polarclock/data/palettes.xml")) {
             XmlPullParser parser = Xml.newPullParser();
             parser.setInput(input, null);
-            for (int event = parser.getEventType(); event != XmlPullParser.END_DOCUMENT;
+            for (int event = parser.getEventType();
+                    event != XmlPullParser.END_DOCUMENT;
                     event = parser.next()) {
-                if (event != XmlPullParser.START_TAG || !"palette".equals(parser.getName())) continue;
+                if (event != XmlPullParser.START_TAG || !"palette".equals(parser.getName()))
+                    continue;
                 ClockPalette palette = parseXmlPaletteTag(parser);
-                if (palette != null && palette.getId() != null) palettes.put(palette.getId(), palette);
+                if (palette != null && palette.getId() != null)
+                    palettes.put(palette.getId(), palette);
             }
         } catch (Exception e) {
             Log.e("PolarClock", "Failed to load palettes", e);
@@ -37,10 +40,16 @@ abstract class ClockPalette {
     }
 
     public abstract int getBackgroundColor();
+
     public abstract int getSecondColor(float forAngle);
+
     public abstract int getMinuteColor(float forAngle);
+
     public abstract int getHourColor(float forAngle);
+
     public abstract int getDayColor(float forAngle);
+
     public abstract int getMonthColor(float forAngle);
+
     public abstract String getId();
 }
