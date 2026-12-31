@@ -51,8 +51,8 @@ final class OceanWavesVkDelegate extends VkPassRendererDelegate {
     /** 海床贴图铺满一次要多少设计单位（参考实现的 imagewidth），再除以缩放设置。 */
     private static final float IMAGE_WIDTH = 1440f;
 
-    private static final String VERT_SHADER = "shaders/oceanwaves_vk.vert.spv";
-    private static final String FRAG_SHADER = "shaders/oceanwaves_vk.frag.spv";
+    private static final String VERT_SHADER = "oceanwaves/shaders/Vulkan/oceanwaves_vk.vert.spv";
+    private static final String FRAG_SHADER = "oceanwaves/shaders/Vulkan/oceanwaves_vk.frag.spv";
 
     private static final String TEX_SEABED = "oceanwaves/drawable/seabed.webp";
     private static final String TEX_ENVMAP = "oceanwaves/drawable/envmap.png";

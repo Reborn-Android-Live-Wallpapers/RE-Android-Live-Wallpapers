@@ -65,6 +65,22 @@ final class GrassScene {
     private final GrassBladeSystem mBladeSystem;
     private final GrassDayNightSystem mDayNightSystem = new GrassDayNightSystem();
     final GrassRenderDataBuilder mRenderDataBuilder;
+    private final GrassTouchInteraction mTouchInteraction = new GrassTouchInteraction();
+    private final GrassWeatherWind mWeatherWind = new GrassWeatherWind();
+
+    // 触摸事件从 UI 线程进来，物理在渲染线程推进。用一个小的环形队列把事件串起来，
+    // 渲染线程每帧开头消费；这样两条渲染路径（GLES/VK）和预览/桌面都走同一条状态机。
+    private static final int TOUCH_QUEUE_CAPACITY = 64;
+    private static final int TOUCH_ACTION_DOWN = 0;
+    private static final int TOUCH_ACTION_MOVE = 1;
+    private static final int TOUCH_ACTION_UP = 2;
+    private final Object mTouchQueueLock = new Object();
+    private final int[] mTouchActions = new int[TOUCH_QUEUE_CAPACITY];
+    private final float[] mTouchXs = new float[TOUCH_QUEUE_CAPACITY];
+    private final float[] mTouchYs = new float[TOUCH_QUEUE_CAPACITY];
+    private final long[] mTouchTimes = new long[TOUCH_QUEUE_CAPACITY];
+    private int mTouchQueueHead;
+    private int mTouchQueueCount;
 
     // Sun state
     private float mXOffset = 0.0f;
@@ -237,6 +253,8 @@ final class GrassScene {
         mWindField.init(mRandom);
         updateSettingsFromPrefs();
         mBladeSystem.initBlades();
+        mTouchInteraction.reset(mBladeSystem.getBlades());
+        mWeatherWind.reset();
         syncBladeBuffersFromSystem(true);
         initDandelions();
         initFireflies();
@@ -253,6 +271,8 @@ final class GrassScene {
         mBladeSystem.setViewport(width, height);
         Matrix.orthoM(mSceneData.projectionMatrix, 0, 0, width, height, 0, -1.0f, 1.0f);
         mBladeSystem.updateBladePositionsForViewport();
+        mTouchInteraction.reset(mBladeSystem.getBlades());
+        mWeatherWind.reset();
         syncBladeBuffersFromSystem(false);
         mGrassGeometryDirty = true;
         initDandelions();
@@ -261,6 +281,66 @@ final class GrassScene {
 
     void setOffset(float xOffset) {
         mXOffset = xOffset;
+    }
+
+    // ---- Touch input queue ----
+
+    void onTouchDown(float x, float y, long eventTimeMs) {
+        enqueueTouch(TOUCH_ACTION_DOWN, x, y, eventTimeMs);
+    }
+
+    void onTouchMove(float x, float y, long eventTimeMs) {
+        enqueueTouch(TOUCH_ACTION_MOVE, x, y, eventTimeMs);
+    }
+
+    void onTouchUp() {
+        enqueueTouch(TOUCH_ACTION_UP, 0.0f, 0.0f, 0L);
+    }
+
+    private void enqueueTouch(int action, float x, float y, long timeMs) {
+        synchronized (mTouchQueueLock) {
+            if (mTouchQueueCount == TOUCH_QUEUE_CAPACITY) {
+                // 队列满时丢最旧的一条，保留最近的手指轨迹。
+                mTouchQueueHead = (mTouchQueueHead + 1) % TOUCH_QUEUE_CAPACITY;
+                mTouchQueueCount--;
+            }
+            int tail = (mTouchQueueHead + mTouchQueueCount) % TOUCH_QUEUE_CAPACITY;
+            mTouchActions[tail] = action;
+            mTouchXs[tail] = x;
+            mTouchYs[tail] = y;
+            mTouchTimes[tail] = timeMs;
+            mTouchQueueCount++;
+        }
+    }
+
+    /** 渲染线程每帧开头消费触摸事件：按下仍先放粒子，滑动才进入弹簧物理。 */
+    private void processTouchEvents() {
+        synchronized (mTouchQueueLock) {
+            while (mTouchQueueCount > 0) {
+                int head = mTouchQueueHead;
+                int action = mTouchActions[head];
+                float x = mTouchXs[head];
+                float y = mTouchYs[head];
+                long timeMs = mTouchTimes[head];
+                mTouchQueueHead = (head + 1) % TOUCH_QUEUE_CAPACITY;
+                mTouchQueueCount--;
+
+                switch (action) {
+                    case TOUCH_ACTION_DOWN:
+                        addTap(x, y);
+                        mTouchInteraction.onDown(x, y, timeMs);
+                        break;
+                    case TOUCH_ACTION_MOVE:
+                        mTouchInteraction.onMove(x, y, timeMs, mWidth, mHeight);
+                        break;
+                    case TOUCH_ACTION_UP:
+                        mTouchInteraction.onUp();
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
     }
 
     // ---- Tap interaction（移植自原版 MTK grass.rs addTap）----
@@ -350,9 +430,10 @@ final class GrassScene {
         if (!mInitialized) return;
 
         updateSettingsFromPrefs();
+        processTouchEvents();
 
         float dt = advanceClock(animNowMs);
-        updateSky();
+        updateSky(animNowMs);
         applyWeatherToSky();
         boolean bladeAnglesDirty = updateWindAndBlades(dt);
         updateParticleVisibility(dt);
@@ -389,31 +470,14 @@ final class GrassScene {
         return dt;
     }
 
-    /** 预览模式下把一整天压进这么长的真实时间。 */
-    private static final long PREVIEW_CYCLE_MS = 30000L;
-
-    /**
-     * 场景时钟（毫秒）。天文计算的唯一时间入口。
-     *
-     * <p>实际壁纸就是真实时间。预览模式把一整天压进 {@link #PREVIEW_CYCLE_MS} ——
-     * 走的是**同一套真实算法**（太阳高度角、月亮相位、日食），只是时间轴压缩了，
-     * 所以预览里能快速看到日月实际怎么走，而不是另跑一套粗糙渐变。
-     *
-     * <p>压缩本身在 {@code DayNightResolver.compressedClockMs} 里，ocean/windmill 的
-     * 预览共用同一套（它们压到 9 秒）。
-     */
-    private long sceneClockMs() {
-        long real = System.currentTimeMillis();
-        if (!mIsPreview) return real;
-        return mDayNightSystem.compressedClockMs(real, PREVIEW_CYCLE_MS);
-    }
-
     /** 算本帧的天文状态（时刻 / 亮度 / 昼夜），顺带更新日、月与日食。 */
-    private void updateSky() {
-        long nowMs = sceneClockMs();
+    private void updateSky(long animNowMs) {
+        long wallTimeMs = System.currentTimeMillis();
+        long nowMs =
+                mIsPreview ? mDayNightSystem.previewClockMs(wallTimeMs, animNowMs) : wallTimeMs;
         // 门限按真实时间：nowMs 是模拟时间，预览下 1 小时会被压缩成 1.25 秒
         if (mDayNightSystem.getLastSunUpdateMs() == 0L
-                || (System.currentTimeMillis() - mDayNightSystem.getLastSunUpdateMs()) > 3600000L) {
+                || (wallTimeMs - mDayNightSystem.getLastSunUpdateMs()) > 3600000L) {
             mDayNightSystem.updateSunTimes(nowMs);
         }
 
@@ -492,12 +556,17 @@ final class GrassScene {
          * 积分式在切换时只有"转速"变化，相位连续，草是平滑地加快/减慢而不是跳。
          */
         mWindPhase = (mWindPhase + dt * WIND_PHASE_PER_SEC * windTimeScale) % WIND_PHASE_PERIOD;
-        boolean bladeAnglesDirty = mBladeSystem.updateBladeAngles(
+        mBladeSystem.updateWindAngles(
                 mWindPhase,
                 GrassWeatherSystem.windAmplitudeScale(mWeatherCondition) * dayNightWind);
-        // 上一帧的脏标记已被渲染器消费（几何已重建）：记录当前角度作为
-        // 新一轮脏判定基准。避免高 FPS 下每帧增量跌破阈值导致草停止摆动。
-        if (mSceneData.grassGeometryDirty) {
+        float xDraw = mix(mWidth, 0.0f, mXOffset);
+        mWeatherWind.update(dt, mWeatherCondition, mWidth, mHeight);
+        mTouchInteraction.update(
+                dt, mBladeSystem.getBlades(), xDraw, mWidth, mHeight, mWeatherWind);
+        boolean bladeAnglesDirty = mBladeSystem.checkBendDirty();
+        if (bladeAnglesDirty || mGrassGeometryDirty) {
+            // 本帧几何会按当前生效角度重建（风/触摸变化或设置触发的强制重建），
+            // 记录基准供下一帧比较。风摆与触摸回弹共享同一份基准。
             mBladeSystem.markAnglesRendered();
         }
         return bladeAnglesDirty;
@@ -958,6 +1027,9 @@ final class GrassScene {
                         1.0f,
                         10.0f)
                 : WallpaperSettings.getDandelionSpeedScale(2.0f);
+        String newTouchMode = p != null
+                ? p.getString(WallpaperSettings.KEY_GRASS_TOUCH_MODE, TOUCH_MODE_OFF)
+                : WallpaperSettings.getGrassTouchMode(TOUCH_MODE_OFF);
 
         int hash = 17;
         hash = 31 * hash + newBladeCount;
@@ -981,6 +1053,7 @@ final class GrassScene {
         hash = 31 * hash + Float.floatToIntBits(newDandelionSpeedScale);
         hash = 31 * hash + (tint.enabled ? 1 : 0);
         hash = 31 * hash + tint.color;
+        hash = 31 * hash + (newTouchMode != null ? newTouchMode.hashCode() : 0);
 
         if (hash == mSettingsHash) return;
         mSettingsHash = hash;
@@ -1012,10 +1085,16 @@ final class GrassScene {
         mGrassTintS = hsv[1];
         mGrassTintV = hsv[2];
 
+        if (mTouchInteraction.setMode(newTouchMode, mBladeSystem.getBlades())) {
+            // 切换模式会清掉偏移；即使风没动也要让渲染器重建一次几何。
+            mGrassGeometryDirty = true;
+        }
+
         if (newBladeCount > 0 && newBladeCount != mBladeCount) {
             mBladeCount = newBladeCount;
             mBladeSystem.setBladeCount(mBladeCount);
             mBladeSystem.initBlades();
+            mTouchInteraction.reset(mBladeSystem.getBlades());
             syncBladeBuffersFromSystem(true);
         }
         if (!mLegacyDandelionEnabled) {

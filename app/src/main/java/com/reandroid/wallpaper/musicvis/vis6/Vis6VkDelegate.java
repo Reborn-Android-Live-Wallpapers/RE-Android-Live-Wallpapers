@@ -221,8 +221,8 @@ final class Vis6VkDelegate extends VkPassRendererDelegate {
         // 与 GLES 逐环绘制的顺序一致；另一族每帧顶点数为 0，不会参与绘制。
         for (int i = 0; i < MAX_RINGS; i++) {
             mPlainPasses[i] = scene.add(new VkPass(
-                            "shaders/vis6_vk.vert.spv",
-                            "shaders/vis6_vk.frag.spv",
+                            "vis6/shaders/Vulkan/vis6_vk.vert.spv",
+                            "vis6/shaders/Vulkan/vis6_vk.frag.spv",
                             new int[] {2},
                             STRIDE_BYTES,
                             VkPass.TOPOLOGY_TRIANGLE_STRIP,
@@ -232,8 +232,8 @@ final class Vis6VkDelegate extends VkPassRendererDelegate {
         }
         for (int i = 0; i < MAX_RINGS; i++) {
             mColorPasses[i] = scene.add(new VkPass(
-                            "shaders/vis6_vk_color.vert.spv",
-                            "shaders/vis6_vk_color.frag.spv",
+                            "vis6/shaders/Vulkan/vis6_vk_color.vert.spv",
+                            "vis6/shaders/Vulkan/vis6_vk_color.frag.spv",
                             new int[] {2, 3},
                             STRIDE_BYTES,
                             VkPass.TOPOLOGY_TRIANGLE_STRIP,

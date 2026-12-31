@@ -696,12 +696,21 @@ final class GrassRenderDataBuilder {
         // 日后一改叶片形状，水珠就会飘到叶外（而且不会报错）。
         GrassBladeGeometry.trace(
                 blade,
+                GrassBladeGeometry.effectiveAngle(blade),
                 xpos,
                 scale,
                 sd.grassHardnessScale,
                 sd.grassHeightScale,
                 mBladeXY,
                 mBladeHalfWidth);
+
+        // 记下叶片中段中心线的屏幕位置，触摸场下一帧用这个点判断离指针/风区多远。
+        // 直接取中段顶点（u=0 的中心线），不走 pointAt 的数组长度约定，避免共享缓冲
+        // 按最长叶片分配时把短叶片算到越界之外。
+        int sampleIndex = size / 2;
+        blade.touchSampleX = mBladeXY[sampleIndex * 2];
+        blade.touchSampleY = mBladeXY[sampleIndex * 2 + 1];
+        blade.touchSampleValid = true;
 
         // 本片叶的受光，带符号。光源位置来自 SceneData（由 GrassBacklight.lightPosition 选好），
         // 遮挡由场景限频算好（GrassBladeLighting.OCCLUSION_INTERVAL_MS）。
@@ -834,10 +843,7 @@ final class GrassRenderDataBuilder {
     /**
      * 草叶顶点格式：x, y, r, g, b, 叶尖位置, u, 逐叶受光, 萤火虫阴影。
      *
-     * <p>GLES 与 Vulkan **共用同一份几何**，所以这个数改了另一侧也要跟着改：
-     * Vulkan 那边是 {@code GrassVertex} 与它的 {@code static_assert}
-     * （{@code grassvk_jni.cpp}）。Vulkan 的着色器不读第 9 个分量，那条管线只声明前
-     * 三个属性 —— 顶点属性多出来是合法的，只要 stride 盖得住。
+     * <p>GLES 与 {@link GrassVkDelegate} 共用这份几何与顶点步长。
      */
     static final int FLOATS_PER_GRASS_VERTEX = 9;
 

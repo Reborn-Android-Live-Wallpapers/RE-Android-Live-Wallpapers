@@ -7,6 +7,80 @@ final class GrassConstants {
     static final float TESSELATION = 0.5f;
     static final float HALF_TESSELATION = 0.25f;
     static final float MAX_BEND = 0.09f;
+
+    // ---- 触摸交互 ----
+    // 列表 pref_grass_touch_mode 的三个取值。off 是默认，行为与没有触摸物理时一致。
+    static final String TOUCH_MODE_OFF = "off";
+    static final String TOUCH_MODE_PART = "part";
+    static final String TOUCH_MODE_BRUSH = "brush";
+
+    /** 弹簧自然角频率（rad/s）。阻尼比单独给，改刚度时响应形状不变。 */
+    static final float TOUCH_SPRING_OMEGA = 5.2f;
+    /** 阻尼比 ζ：小于 1 有少量回弹，约 0.62 时一次过冲后很快收住。 */
+    static final float TOUCH_SPRING_DAMPING_RATIO = 0.62f;
+
+    /** 触摸偏移的上限（rad）。风的角度已有 MAX_BEND，触摸可以弯得再大一点。 */
+    static final float TOUCH_BEND_LIMIT = 0.12f;
+    /** 风角与触摸偏移相加后的总角度上限（rad），防止极端叠加上叶片折反。 */
+    static final float TOUCH_TOTAL_BEND_LIMIT = 0.17f;
+
+    /** 触摸影响半径，按屏幕短边比例算，避免依赖 density/像素密度。 */
+    static final float TOUCH_RADIUS_FRACTION = 0.22f;
+    /** 按下后移动超过这个比例才算滑动，纯点击不会触发拨草。 */
+    static final float TOUCH_SLOP_FRACTION = 0.016f;
+
+    /** 拨开草在指针中心的角加速度（rad/s²），乘以平滑衰减。 */
+    static final float TOUCH_PUSH_ACCEL = 5.0f;
+    /** 拨开草时叠加的滑动甩动加速度（rad/s²）。 */
+    static final float TOUCH_SWIPE_ACCEL = 2.6f;
+    /** 风刷在指针附近的基准角加速度（rad/s²）。 */
+    static final float TOUCH_BRUSH_ACCEL = 4.8f;
+
+    /** 指针速度归一化参考值：短边每秒移动这个比例算满速。 */
+    static final float TOUCH_VELOCITY_REF_FRACTION = 2.2f;
+    /** 指针速度的低通平滑时间常数（秒）。 */
+    static final float TOUCH_VELOCITY_SMOOTH_TAU_SEC = 0.045f;
+    /** 指针停住后速度的衰减时间常数（秒）。 */
+    static final float TOUCH_VELOCITY_DECAY_TAU_SEC = 0.20f;
+    /** 指针速度上限：短边每秒的倍数。 */
+    static final float TOUCH_MAX_SPEED_FRACTION = 6.0f;
+
+    /** 风刷留在路径上的移动风区。 */
+    static final int TOUCH_WAKE_MAX = 16;
+
+    static final float TOUCH_WAKE_RADIUS_FRACTION = 0.15f;
+    static final float TOUCH_WAKE_SPACING_FRACTION = 0.055f;
+    static final float TOUCH_WAKE_LIFE_SEC = 0.55f;
+    static final float TOUCH_WAKE_ACCEL = 2.8f;
+    /** 生成风区需要的最小拖动速度（短边/秒）。 */
+    static final float TOUCH_WAKE_MIN_SPEED_FRACTION = 0.30f;
+    /** 风区移动速度取指针速度的比例。 */
+    static final float TOUCH_WAKE_VELOCITY_RATIO = 0.35f;
+    /** 风区纵向速度取指针纵向速度的比例（草地只关心横向弯曲，压制纵向移动）。 */
+    static final float TOUCH_WAKE_VERTICAL_RATIO = 0.25f;
+
+    // ---- 天气自动风刷 ----
+    // 天气开关打开时按当前天气自动生成横向扫过的风锋，复用逐叶弹簧物理。
+    // 风力在风锋中心处最大，沿 x 用平滑衰减；整列草同时被推，不区分高度。
+
+    /** 强度 1.0 的风锋中心处角加速度（rad/s²）。 */
+    static final float WEATHER_WIND_ACCEL = 3.6f;
+    /** 风锋影响半径，按屏幕短边比例算。 */
+    static final float WEATHER_WIND_RADIUS_FRACTION = 0.24f;
+    /** 同屏最多同时存在的风锋数量。 */
+    static final int WEATHER_WIND_MAX_FRONTS = 4;
+    /** 风锋强度的随机浮动范围，避免每一阵完全一样。 */
+    static final float WEATHER_WIND_JITTER_MIN = 0.85f;
+
+    static final float WEATHER_WIND_JITTER_MAX = 1.15f;
+    /**
+     * 风向切换间隔（秒），类似传统蒲公英每隔一段时间才换一次吹风方向。
+     * 同一方向会连续刮很多阵风，不是每阵交替。
+     */
+    static final float WEATHER_WIND_DIRECTION_MIN_SEC = 120.0f;
+
+    static final float WEATHER_WIND_DIRECTION_MAX_SEC = 240.0f;
+
     static final float SECONDS_IN_DAY = 86400.0f;
     static final float SOLAR_MEAN_ANGULAR_RADIUS_DEG = 0.2665f;
     static final float LUNAR_MEAN_ANGULAR_RADIUS_DEG = 0.2727f;

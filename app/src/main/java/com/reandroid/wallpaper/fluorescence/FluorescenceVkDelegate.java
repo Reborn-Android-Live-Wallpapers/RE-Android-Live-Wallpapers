@@ -20,8 +20,8 @@ final class FluorescenceVkDelegate extends VkPassRendererDelegate {
             FluorescenceScene.MAX_DOTS * FluorescenceScene.VERTICES_PER_QUAD;
     private static final int[] ATTRIBS = {2, 2, 4, 1, 1};
 
-    private static final String VS_ASSET = "shaders/fluorescence_vk.vert.spv";
-    private static final String FS_ASSET = "shaders/fluorescence_vk.frag.spv";
+    private static final String VS_ASSET = "fluorescence/shaders/Vulkan/fluorescence_vk.vert.spv";
+    private static final String FS_ASSET = "fluorescence/shaders/Vulkan/fluorescence_vk.frag.spv";
     private static final String BUF_VERTICES = "fluorescence_buf";
     private static final String[] TEXTURE_NAMES = {
         "fluorescence_tex_0", "fluorescence_tex_1", "fluorescence_tex_2", "fluorescence_tex_3",

@@ -1,6 +1,5 @@
 package com.reandroid.plugin;
 
-import android.content.res.AssetManager;
 import android.view.Surface;
 
 import java.nio.ByteBuffer;
@@ -14,9 +13,11 @@ public final class VkPassNative {
 
     private VkPassNative() {}
 
-    static native long nCreate(AssetManager assets);
+    static native long nCreate();
 
     static native void nDestroy(long handle);
+
+    static native void nRegisterShader(long handle, String path, byte[] code);
 
     /**
      * 追加一个 pass。
@@ -47,6 +48,22 @@ public final class VkPassNative {
     static native void nCreateBuffer(
             long handle, String name, int strideBytes, int capacityVertices, boolean dynamic);
 
+    static native void nCreateDataBuffer(
+            long handle, String name, int strideBytes, int capacity, boolean indices);
+
+    static native void nBindBuffers(
+            long handle, int passIndex, String indexBuffer, String uniformBuffer);
+
+    static native void nCreateRenderTarget(long handle, String name, float scale);
+
+    static native void nConfigurePostProcess(long handle, int passIndex, String target);
+
+    static native boolean nSetPostProcessing(long handle, String sceneTarget, boolean enabled);
+
+    static native void nBeginDraws(long handle);
+
+    static native void nQueueDraw(long handle, int passIndex, int first, int count, float[] values);
+
     static native void nCreateTexture(long handle, String name);
 
     /** 采样器配置；数值是 Vulkan 的 VkFilter / VkSamplerAddressMode。 */
@@ -57,6 +74,11 @@ public final class VkPassNative {
 
     /** 像素为 Android 的 ARGB int[]；native 侧转成 RGBA 后上传。 */
     static native void nSetTexture(long handle, String name, int[] argb, int width, int height);
+
+    static native void nSetTextureBytes(
+            long handle, String name, byte[] bytes, int width, int height, boolean astc);
+
+    static native boolean nHasTexture(long handle, String name);
 
     /** 上传顶点数据的前 {@code bytes} 字节；capacity 由 {@link #nCreateBuffer} 决定。 */
     static native void nUploadBuffer(long handle, String name, ByteBuffer vertices, int bytes);

@@ -42,5 +42,9 @@
   "pref_grass_glow": "Glow",
   "pref_grass_firefly_light": "Firefly lighting",
   "pref_grass_moon_glow": "Moon halo",
+  "pref_grass_touch_mode": "Touch interaction",
+  "pref_grass_touch_mode_label_off": "Off (tap only)",
+  "pref_grass_touch_mode_label_part": "Part grass",
+  "pref_grass_touch_mode_label_brush": "Wind brush",
   "desc": "A field of grass sways in the wind beneath a sky that changes with the day."
 }

@@ -55,5 +55,6 @@
   "vis3_symmetry": "Symmetrie",
   "vis3_symmetry_label_none": "Aus",
   "vis3_symmetry_label_kaleidoscope": "Kaleidoskop",
-  "vis3_symmetry_label_cross": "Kreuzsymmetrie"
+  "vis3_symmetry_label_cross": "Kreuzsymmetrie",
+  "vis3_symmetry_label_x": "X-Symmetrie"
 }

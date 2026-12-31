@@ -8,6 +8,19 @@ final class Blade {
     float xPos, yPos, offset, scale, lengthX, lengthY, hardness;
     float h, s, b;
     float turbulencex;
+
+    /** 触摸弹簧的角偏移与角速度（rad、rad/s）。关闭触摸模式时恒为 0。 */
+    float touchOffset, touchVel;
+
+    /**
+     * 上一帧几何构建时记录下来的叶片代表点（屏幕坐标，含 xDraw）。
+     *
+     * 触摸场用它判断一片叶离手指/风区有多远。几何没重建时它还是上一帧的位置，
+     * 足够做局部交互的手感判断，也省掉了每帧逐叶再走一遍折线。
+     */
+    float touchSampleX, touchSampleY;
+
+    boolean touchSampleValid;
 }
 
 final class Dandelion {

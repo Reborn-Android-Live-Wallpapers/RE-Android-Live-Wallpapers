@@ -3,24 +3,54 @@ package com.reandroid.plugin;
 import android.content.Context;
 import android.util.Log;
 
+import com.reandroid.utils.AssetLoader;
 import com.reandroid.utils.IoUtils;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Loads plugin-localized resources from assets/{pluginId}/language/{locale}.json.
- * Falls back to "default" if the requested locale is not found.
+ * Discovers wallpaper directories and reads their JSON resources.
  */
 public final class PluginResources {
 
+    private static final String INFO_FILE = "info.json";
     private static final Map<String, JSONObject> sJsonCache = new HashMap<>();
 
     private PluginResources() {}
+
+    /** List wallpaper directories, including hidden and legacy wallpapers. */
+    public static List<String> listWallpaperIds(Context context) {
+        List<String> ids = new ArrayList<>();
+        try {
+            for (String entry : AssetLoader.list(context, "")) {
+                if (containsInfoFile(context, entry)) ids.add(entry);
+            }
+        } catch (IOException e) {
+            Log.w("PluginResources", "Failed to list wallpapers", e);
+        }
+        return ids;
+    }
+
+    private static boolean containsInfoFile(Context context, String entry) {
+        try {
+            for (String child : AssetLoader.list(context, entry)) {
+                if (INFO_FILE.equals(child)) return true;
+            }
+        } catch (IOException ignored) {
+            // The root listing can include files such as wallpaper-dex.json.
+        }
+        return false;
+    }
 
     /**
      * Read a localized string from the plugin's language bundle.
@@ -39,17 +69,7 @@ public final class PluginResources {
      * Load the full language JSON for a plugin.
      */
     public static JSONObject loadLanguage(Context context, String pluginId, String lang) {
-        String path = pluginId + "/language/" + lang + ".json";
-        JSONObject cached = sJsonCache.get(path);
-        if (cached != null) return cached;
-        try (InputStream is = context.getAssets().open(path)) {
-            JSONObject json = new JSONObject(new String(IoUtils.readAllBytes(is), "UTF-8"));
-            sJsonCache.put(path, json);
-            return json;
-        } catch (Exception e) {
-            Log.w("PluginResources", "Failed to load language JSON: " + path, e);
-            return null;
-        }
+        return loadJson(context, pluginId + "/language/" + lang + ".json");
     }
 
     /**
@@ -102,33 +122,37 @@ public final class PluginResources {
      * Load the layout definition for a plugin's settings UI.
      */
     public static JSONObject loadLayout(Context context, String pluginId) {
-        String path = pluginId + "/layout.json";
-        JSONObject cached = sJsonCache.get(path);
-        if (cached != null) return cached;
-        try (InputStream is = context.getAssets().open(path)) {
-            JSONObject json = new JSONObject(new String(IoUtils.readAllBytes(is), "UTF-8"));
-            sJsonCache.put(path, json);
-            return json;
-        } catch (Exception e) {
-            Log.w("PluginResources", "Failed to load layout JSON: " + path, e);
-            return null;
-        }
+        return loadJson(context, pluginId + "/layout.json");
     }
 
     /**
      * Load the plugin's info.json (label, previewClass, pluginVk, permissions).
      */
     public static JSONObject loadInfo(Context context, String pluginId) {
-        String path = pluginId + "/info.json";
+        return loadJson(context, pluginId + "/" + INFO_FILE);
+    }
+
+    private static synchronized JSONObject loadJson(Context context, String path) {
         JSONObject cached = sJsonCache.get(path);
         if (cached != null) return cached;
-        try (InputStream is = context.getAssets().open(path)) {
-            JSONObject json = new JSONObject(new String(IoUtils.readAllBytes(is), "UTF-8"));
+        try {
+            JSONObject json = readJson(context, path);
             sJsonCache.put(path, json);
             return json;
-        } catch (Exception e) {
-            Log.w("PluginResources", "Failed to load info JSON: " + path, e);
+        } catch (IOException | JSONException e) {
+            Log.w("PluginResources", "Failed to load JSON: " + path, e);
             return null;
+        }
+    }
+
+    public static synchronized void clearWallpaperCache(String pluginId) {
+        String prefix = pluginId + "/";
+        sJsonCache.keySet().removeIf(path -> path.startsWith(prefix));
+    }
+
+    static JSONObject readJson(Context context, String path) throws IOException, JSONException {
+        try (InputStream is = AssetLoader.open(context, path)) {
+            return new JSONObject(new String(IoUtils.readAllBytes(is), StandardCharsets.UTF_8));
         }
     }
 

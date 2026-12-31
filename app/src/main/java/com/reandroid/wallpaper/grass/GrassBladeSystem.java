@@ -15,11 +15,12 @@
  */
 package com.reandroid.wallpaper.grass;
 
-import java.util.Random;
-
 import static com.reandroid.wallpaper.grass.GrassConstants.MAX_BEND;
 import static com.reandroid.wallpaper.grass.GrassConstants.TESSELATION;
+
 import com.reandroid.utils.MathUtils;
+
+import java.util.Random;
 
 final class GrassBladeSystem {
     // 脏判定基准：上次几何重建时各草叶的角度。
@@ -43,7 +44,8 @@ final class GrassBladeSystem {
     private int indexCount;
     private final float[] windSamples = new float[WIND_SAMPLE_COUNT];
 
-    GrassBladeSystem(Random random, GrassWindField windField, int width, int height, int bladeCount) {
+    GrassBladeSystem(
+            Random random, GrassWindField windField, int width, int height, int bladeCount) {
         this.random = random;
         this.windField = windField;
         this.width = width;
@@ -60,6 +62,7 @@ final class GrassBladeSystem {
             blades[i] = blade;
             bladeSizes[i] = blade.size;
         }
+        mRenderedAngles = null;
         computeBladeBufferCounts();
     }
 
@@ -79,11 +82,13 @@ final class GrassBladeSystem {
             blade.xPos = xpos;
             blade.turbulencex = xpos * 0.006f;
             blade.yPos = height;
+            blade.touchSampleValid = false;
         }
     }
 
-    boolean updateBladeAngles(float noiseNow, float windAmplitudeScale) {
-        if (blades == null || blades.length == 0) return false;
+    /** 只推进风角。触摸偏移由 {@link GrassTouchInteraction} 单独更新。 */
+    void updateWindAngles(float noiseNow, float windAmplitudeScale) {
+        if (blades == null || blades.length == 0) return;
 
         float minTx = Float.MAX_VALUE;
         float maxTx = -Float.MAX_VALUE;
@@ -112,8 +117,6 @@ final class GrassBladeSystem {
             }
         }
 
-        boolean dirty = false;
-        boolean noRenderBaseline = mRenderedAngles == null || mRenderedAngles.length != blades.length;
         for (int i = 0; i < blades.length; i++) {
             Blade blade = blades[i];
 
@@ -136,24 +139,42 @@ final class GrassBladeSystem {
             }
 
             float newAngle = (noiseValue - 0.5f) * 0.5f * windAmplitudeScale;
-            blade.angle = MathUtils.clamp(blade.angle + (newAngle + blade.offset - blade.angle) * 0.15f,
-                    -MAX_BEND, MAX_BEND);
-            if (!dirty && (noRenderBaseline
-                    || Math.abs(blade.angle - mRenderedAngles[i]) >= ANGLE_DIRTY_EPSILON)) {
+            blade.angle = MathUtils.clamp(
+                    blade.angle + (newAngle + blade.offset - blade.angle) * 0.15f,
+                    -MAX_BEND,
+                    MAX_BEND);
+        }
+    }
+
+    /**
+     * 风角与触摸偏移都更新完后检查：最终生效角度是否和上次渲染的基准差够了。
+     *
+     * 触摸偏移也纳入基准，所以弹簧回弹的每一帧都会触发几何重建；风停、触摸也停之后
+     * 差值跌破阈值，几何才停在上一次的位置，不会每帧空转上传顶点。
+     */
+    boolean checkBendDirty() {
+        if (blades == null || blades.length == 0) return false;
+        boolean dirty = false;
+        boolean noRenderBaseline =
+                mRenderedAngles == null || mRenderedAngles.length != blades.length;
+        for (int i = 0; i < blades.length; i++) {
+            float angle = GrassBladeGeometry.effectiveAngle(blades[i]);
+            if (noRenderBaseline || Math.abs(angle - mRenderedAngles[i]) >= ANGLE_DIRTY_EPSILON) {
                 dirty = true;
+                break;
             }
         }
         return dirty;
     }
 
-    /** 几何重建后调用：记录当前角度作为下一轮脏判定基准。 */
+    /** 本帧脏标记为真时调用：记录将交给渲染器的生效角度作为下一轮基准。 */
     void markAnglesRendered() {
         if (blades == null) return;
         if (mRenderedAngles == null || mRenderedAngles.length != blades.length) {
             mRenderedAngles = new float[blades.length];
         }
         for (int i = 0; i < blades.length; i++) {
-            mRenderedAngles[i] = blades[i].angle;
+            mRenderedAngles[i] = GrassBladeGeometry.effectiveAngle(blades[i]);
         }
     }
 

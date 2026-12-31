@@ -54,11 +54,13 @@ public final class WaveScene extends AudioVisBase {
         KALEIDOSCOPE(8),
         CROSS(4),
         DUAL_CROSS(2);
-
         final int copies;
-
         Symmetry(int copies) {
             this.copies = copies;
+        }
+
+        boolean usesAdditiveBlending() {
+            return this == KALEIDOSCOPE || this == CROSS;
         }
     }
 
@@ -82,11 +84,12 @@ public final class WaveScene extends AudioVisBase {
     // Idle / fade state
     int mIdle = 0;
     int mWaveCounter = 0;
-    float mYRotation = 0f;
+    private float mBeatAngle;
+    private volatile float mPageOffset;
     /** 桌面每页的偏移步长；{@code <= 0} 表示还没收到，或桌面不随屏滚动。 */
-    float mScrollStep = -1f;
+    private volatile float mScrollStep = -1f;
     /** 翻页旋转模式；默认原版整圈，见 {@link PageRotation}。 */
-    String mRotationMode = PageRotation.MODE_LEGACY;
+    volatile String mRotationMode = PageRotation.MODE_LEGACY;
 
     /** 「更缓慢的下落」开关；默认关，保持原版每帧 800 的回落。 */
     boolean mSlowFall;
@@ -241,9 +244,11 @@ public final class WaveScene extends AudioVisBase {
             case "kaleidoscope":
                 return Symmetry.KALEIDOSCOPE;
             case "cross":
-                return Symmetry.CROSS;
+                return Symmetry.CROS
             case "dual_cross":
-                return Symmetry.DUAL_CROSS;
+                return Symmetry.DUAL_CROS
+            case "x":
+                return Symmetry.X;
             default:
                 return Symmetry.NONE;
         }
@@ -264,10 +269,7 @@ public final class WaveScene extends AudioVisBase {
 
     @Override
     public void setOffset(float xOffset, float yOffset, int xPixels, int yPixels) {
-        // 节拍模式不响应桌面偏移，角度交给 BeatRotation
-        if (PageRotation.MODE_BEAT.equals(mRotationMode)) return;
-        mYRotation = PageRotation.degrees(
-                xOffset, mScrollStep, mMode == Mode.FFT ? 360f : 180f, mRotationMode);
+        mPageOffset = xOffset;
     }
 
     // ---- point data init ----
@@ -422,7 +424,7 @@ public final class WaveScene extends AudioVisBase {
     }
 
     private void updateBeatAngle(long nowMs) {
-        if (isBeatMode()) mYRotation = mBeatRotation.update(nowMs);
+        if (isBeatMode()) mBeatAngle = mBeatRotation.update(nowMs);
     }
 
     private float lowFrequencyFlux(int bins) {
@@ -832,30 +834,65 @@ public final class WaveScene extends AudioVisBase {
         }
         Mat4.orthoM(mProj, left, right, bottom, top, -1f, 1f);
 
+        String rotationMode = mRotationMode;
+        float rotation = PageRotation.MODE_BEAT.equals(rotationMode)
+                ? mBeatAngle
+                : PageRotation.degrees(
+                        mPageOffset, mScrollStep, mMode == Mode.FFT ? 360f : 180f, rotationMode);
+        if (symmetry == Symmetry.X) {
+            buildXMvps(rotation);
+            return;
+        }
+
         if (symmetry != Symmetry.NONE) {
-            buildSymmetryMvps(symmetry);
+            buildSymmetryMvps(symmetry, rotation);
             return;
         }
 
         float scale =
-                baseScale() * (1.0f + 2f * Math.abs((float) Math.sin(Math.toRadians(mYRotation))));
+                baseScale() * (1.0f + 2f * Math.abs((float) Math.sin(Math.toRadians(rotation))));
         Mat4.setIdentityM(mModel);
-        Mat4.rotateM(mModel, mYRotation, 0f, 0f, 1f);
+        Mat4.rotateM(mModel, rotation, 0f, 0f, 1f);
         Mat4.scaleM(mModel, scale, scale, scale);
 
         Mat4.multiplyMM(mMvp, mProj, mModel);
     }
-
     private void buildSymmetryMvps(Symmetry symmetry) {
-        float aspect = (float) Math.max(mWidth, mHeight) / Math.min(mWidth, mHeight);
+        float aspect = (float) Math.max(mWidth, mHeight) / Math.min(mWidth, mHeigh
+    private void buildXMvps(float rotation) {
+        float sweep = 45f + rotation;
+        float base = baseScale();
+        // The populated FFT bars are centred and may occupy fewer than LINE_COUNT samples.
+        int lastSampleX = Math.max(1, Math.min(mWidth, LINE_COUNT) / 2 - 1);
+        for (int i = 0; i < Symmetry.X.copies; i++) {
+            float[] model = mSymmetryModel;
+            Mat4.setIdentityM(model);
+            float angle = i == 0 ? sweep : -sweep;
+            Mat4.rotateM(model, angle, 0f, 0f, 1f);
+            float clipX = Math.abs(mProj[0] * model[0]);
+            float clipY = Math.abs(mProj[5] * model[1]);
+            // Fit the band along its axis while keeping the spectrum amplitude independent.
+            float edgeScale = 1f / (Math.max(clipX, clipY) * lastSampleX);
+            Mat4.scaleM(model, Math.max(base, edgeScale), base, 1f);
+            Mat4.multiplyMM(mSymmetryMvps[i], mProj, model);
+        }
+    }
+
+    /**
+     * 围绕翻页或节拍角度布置频谱带，每条带叠加自身和左右镜像。
+     *
+     * <p>频谱数据本身关于水平轴对称（每根柱子同时画 +v 与 -v），因此再加左右镜像
+     * 就得到对称图案。默认按对角线铺满；「显示更多采样」使用短边采样比例。
+     */
+    private void buildSymmetryMvps(Symmetry symmetry, float rotation) {
+        float aspect = (float) Math.max(mWidth, mHeight) / (float) Math.min(mWidth, mHeigh
         float diagonal = 2f * (float) Math.sqrt(1f + aspect * aspect);
         float geoScale = mFitScreen ? baseScale() : diagonal * 1.1f / LINE_COUNT;
         float angleStep = 360f / symmetry.copies;
 
         for (int i = 0; i < symmetry.copies; i++) {
             float[] model = mSymmetryModel;
-            Mat4.setIdentityM(model);
-
+            Mat4.setIdentityM(model)
             if (symmetry == Symmetry.DUAL_CROSS) {
                 float angle = (i == 0) ? (45f - mYRotation) : (-45f + mYRotation);
                 Mat4.rotateM(model, angle, 0f, 0f, 1f);
@@ -866,6 +903,9 @@ public final class WaveScene extends AudioVisBase {
                 float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
                 Mat4.scaleM(model, scaleX, geoScale, 1f);
             }
+            Mat4.rotateM(model, rotation + (i / 2) * angleStep, 0f, 0f, 1f);
+            float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
+            Mat4.scaleM(model, scaleX, geoScale, 1f);
             Mat4.multiplyMM(mSymmetryMvps[i], mProj, model);
         }
     }

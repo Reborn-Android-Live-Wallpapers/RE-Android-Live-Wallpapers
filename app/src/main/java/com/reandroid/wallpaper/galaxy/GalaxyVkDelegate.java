@@ -126,8 +126,8 @@ final class GalaxyVkDelegate extends VkPassRendererDelegate {
         uploadTexture(scene, "flares", "galaxy/drawable/galaxy_flares.png");
 
         mBgPass = scene.add(new VkPass(
-                        "shaders/galaxyvk_bg.vert.spv",
-                        "shaders/galaxyvk_bg.frag.spv",
+                        "galaxy/shaders/Vulkan/galaxyvk_bg.vert.spv",
+                        "galaxy/shaders/Vulkan/galaxyvk_bg.frag.spv",
                         new int[] {},
                         0,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,
@@ -136,8 +136,8 @@ final class GalaxyVkDelegate extends VkPassRendererDelegate {
         mBgPass.texture(0, "bg");
 
         mParticlePass = scene.add(new VkPass(
-                        "shaders/galaxyvk_particles.vert.spv",
-                        "shaders/galaxyvk_particles.frag.spv",
+                        "galaxy/shaders/Vulkan/galaxyvk_particles.vert.spv",
+                        "galaxy/shaders/Vulkan/galaxyvk_particles.frag.spv",
                         new int[] {3, 4},
                         FLOATS_PER_VERTEX * 4,
                         VkPass.TOPOLOGY_POINT_LIST,
@@ -147,8 +147,8 @@ final class GalaxyVkDelegate extends VkPassRendererDelegate {
         mParticlePass.texture(0, "flares");
 
         mLightPass = scene.add(new VkPass(
-                        "shaders/galaxyvk_light.vert.spv",
-                        "shaders/galaxyvk_light.frag.spv",
+                        "galaxy/shaders/Vulkan/galaxyvk_light.vert.spv",
+                        "galaxy/shaders/Vulkan/galaxyvk_light.frag.spv",
                         new int[] {},
                         0,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,

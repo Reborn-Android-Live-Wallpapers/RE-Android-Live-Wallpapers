@@ -232,8 +232,8 @@ final class OceanWeatherVkDelegate extends VkPassRendererDelegate {
                     .order(ByteOrder.nativeOrder());
 
             VkPass pass = scene.add(new VkPass(
-                            "shaders/ocean_vk.vert.spv",
-                            "shaders/ocean_vk.frag.spv",
+                            "ocean/shaders/Vulkan/ocean_vk.vert.spv",
+                            "ocean/shaders/Vulkan/ocean_vk.frag.spv",
                             new int[] {4, 2, 4},
                             VERTEX_STRIDE_BYTES,
                             VkPass.TOPOLOGY_TRIANGLE_LIST,
@@ -325,6 +325,7 @@ final class OceanWeatherVkDelegate extends VkPassRendererDelegate {
                 offset,
                 landscape,
                 fillScaleY,
+                mScene.mProjectionMatrix[5],
                 mSkyA,
                 mSkyB,
                 mSkyC,

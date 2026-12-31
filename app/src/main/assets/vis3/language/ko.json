@@ -55,5 +55,6 @@
   "vis3_symmetry": "대칭",
   "vis3_symmetry_label_none": "끔",
   "vis3_symmetry_label_kaleidoscope": "만화경",
-  "vis3_symmetry_label_cross": "십자 대칭"
+  "vis3_symmetry_label_cross": "십자 대칭",
+  "vis3_symmetry_label_x": "X자 대칭"
 }

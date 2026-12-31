@@ -36,5 +36,9 @@
   "pref_grass_light": "역광 잔디",
   "pref_grass_glow": "광채",
   "pref_grass_firefly_light": "반딧불 조명",
-  "pref_grass_moon_glow": "달 무리"
+  "pref_grass_moon_glow": "달 무리",
+  "pref_grass_touch_mode": "터치 상호작용",
+  "pref_grass_touch_mode_label_off": "끔 (탭만)",
+  "pref_grass_touch_mode_label_part": "풀 헤치기",
+  "pref_grass_touch_mode_label_brush": "바람 브러시"
 }

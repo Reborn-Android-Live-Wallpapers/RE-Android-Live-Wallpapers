@@ -50,8 +50,8 @@ final class WindmillVkDelegate extends VkPassRendererDelegate
                 PrecipitationRenderer.Drawer,
                 ThunderRenderer.Drawer {
 
-    private static final String VS = "shaders/windmill_vk.vert.spv";
-    private static final String FS = "shaders/windmill_vk.frag.spv";
+    private static final String VS = "windmill/shaders/Vulkan/windmill_vk.vert.spv";
+    private static final String FS = "windmill/shaders/Vulkan/windmill_vk.frag.spv";
 
     /** 每个 pass 固定绑定 8 个采样器；单贴图 pass 重复绑同一张。 */
     private static final int SLOTS = 8;
@@ -687,6 +687,7 @@ final class WindmillVkDelegate extends VkPassRendererDelegate
                 mScene.mOffset,
                 mScene.mLandscape,
                 mScene.mFillScaleY,
+                mScene.mProjectionMatrix[5],
                 TEX_SKY_01,
                 TEX_SKY_02,
                 TEX_SKY_03,

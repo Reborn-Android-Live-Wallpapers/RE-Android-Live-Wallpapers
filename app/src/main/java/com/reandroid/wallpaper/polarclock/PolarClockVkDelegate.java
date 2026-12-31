@@ -1,21 +1,14 @@
 package com.reandroid.wallpaper.polarclock;
 
-import static org.xmlpull.v1.XmlPullParser.END_DOCUMENT;
-import static org.xmlpull.v1.XmlPullParser.START_TAG;
-
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.Resources;
-import android.content.res.XmlResourceParser;
 import android.text.format.Time;
-import android.util.Log;
 
 import com.reandroid.plugin.VkPass;
 import com.reandroid.plugin.VkPassFrame;
 import com.reandroid.plugin.VkPassRendererDelegate;
 import com.reandroid.plugin.VkPassScene;
 import com.reandroid.utils.Mat4;
-import com.reandroid.wallpaper.R;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -70,8 +63,8 @@ final class PolarClockVkDelegate extends VkPassRendererDelegate {
 
     private static final int PUSH_BYTES = PUSH_FLOATS * 4;
 
-    private static final String VERT_SHADER = "shaders/polarclock_vk.vert.spv";
-    private static final String FRAG_SHADER = "shaders/polarclock_vk.frag.spv";
+    private static final String VERT_SHADER = "polarclock/shaders/Vulkan/polarclock_vk.vert.spv";
+    private static final String FRAG_SHADER = "polarclock/shaders/Vulkan/polarclock_vk.frag.spv";
 
     /** 场景与调色板会被主线程（设置变更）和渲染线程同时读写。 */
     private final Object mLock = new Object();
@@ -152,7 +145,7 @@ final class PolarClockVkDelegate extends VkPassRendererDelegate {
             mWidth = width;
             mHeight = height;
             if (mScene != null) return;
-            loadPalettes();
+            ClockPalette.loadAll(context, mPalettes);
             mScene = new PolarClockScene();
             applyPrefsLocked();
             // 与 PolarClockGL.onCreate 相同：Time 绑定当前时区。
@@ -482,35 +475,13 @@ final class PolarClockVkDelegate extends VkPassRendererDelegate {
 
     /** 读取偏好设置并把调色板切到场景选中的那一份，与 PolarClockGL.reloadFromPrefs 一致。 */
     private void applyPrefsLocked() {
-        if (mPalettes.isEmpty()) loadPalettes();
+        if (mPalettes.isEmpty()) ClockPalette.loadAll(context, mPalettes);
         mScene.setPluginPrefs(mPrefs);
         ClockPalette pal = mPalettes.get(mScene.paletteId);
         if (pal != null) {
             mPalette = pal;
         } else if (mPalette == null) {
             mPalette = CyclingClockPalette.getFallback();
-        }
-    }
-
-    /** 与 PolarClockGL.loadPalettes 相同的 XML 解析，只是资源从 context 取。 */
-    private void loadPalettes() {
-        Resources resources = context.getResources();
-        XmlResourceParser xrp = resources.getXml(R.xml.polar_clock_palettes);
-        try {
-            int what = xrp.getEventType();
-            while (what != END_DOCUMENT) {
-                if (what == START_TAG && "palette".equals(xrp.getName())) {
-                    ClockPalette pal = ClockPalette.parseXmlPaletteTag(xrp);
-                    if (pal != null && pal.getId() != null) {
-                        mPalettes.put(pal.getId(), pal);
-                    }
-                }
-                what = xrp.next();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "加载调色板失败", e);
-        } finally {
-            xrp.close();
         }
     }
 

@@ -65,10 +65,10 @@ final class NexusVkDelegate extends VkPassRendererDelegate {
     private static final int MAX_QUADS = MAX_PULSES + MAX_EXTRAS;
     private static final int MAX_PASS_VERTICES = MAX_QUADS * VERTICES_PER_QUAD;
 
-    private static final String BG_VERT = "shaders/nexus_vk_bg.vert.spv";
-    private static final String BG_FRAG = "shaders/nexus_vk_bg.frag.spv";
-    private static final String PULSE_VERT = "shaders/nexus_vk_pulse.vert.spv";
-    private static final String PULSE_FRAG = "shaders/nexus_vk_pulse.frag.spv";
+    private static final String BG_VERT = "nexus/shaders/Vulkan/nexus_vk_bg.vert.spv";
+    private static final String BG_FRAG = "nexus/shaders/Vulkan/nexus_vk_bg.frag.spv";
+    private static final String PULSE_VERT = "nexus/shaders/Vulkan/nexus_vk_pulse.vert.spv";
+    private static final String PULSE_FRAG = "nexus/shaders/Vulkan/nexus_vk_pulse.frag.spv";
 
     private static final String KEY_CUSTOM_BACKGROUND = "pref_custom_background_uri";
     private static final String KEY_BACKGROUND_PRESET = "nexus_background_preset";

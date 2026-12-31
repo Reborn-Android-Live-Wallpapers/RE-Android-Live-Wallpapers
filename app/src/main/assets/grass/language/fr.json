@@ -36,5 +36,9 @@
   "pref_grass_light": "Herbe en contre-jour",
   "pref_grass_glow": "Lueur",
   "pref_grass_firefly_light": "Lumière des lucioles",
-  "pref_grass_moon_glow": "Halo lunaire"
+  "pref_grass_moon_glow": "Halo lunaire",
+  "pref_grass_touch_mode": "Interaction tactile",
+  "pref_grass_touch_mode_label_off": "Désactivé (appui seul)",
+  "pref_grass_touch_mode_label_part": "Écarter l'herbe",
+  "pref_grass_touch_mode_label_brush": "Pinceau de vent"
 }

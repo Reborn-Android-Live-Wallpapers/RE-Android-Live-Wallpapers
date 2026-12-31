@@ -17,8 +17,7 @@ import java.nio.ByteOrder;
  * Galaxy4 的 VK 渲染器 —— 壁纸与预览共用。
  *
  * <p>四个 pass 全部由通用 {@code VkPassRenderer} 执行，这里只声明它们并每帧喂数据：
- * 背景四边形、云、环绕星星、静态星星。顶点布局/混合/纹理绑定与旧的
- * {@code galaxy4vk_jni.cpp} 完全一致。
+ * 背景四边形、云、环绕星星、静态星星。
  */
 final class Galaxy4VkDelegate extends VkPassRendererDelegate {
 
@@ -95,36 +94,44 @@ final class Galaxy4VkDelegate extends VkPassRendererDelegate {
         uploadTextures(scene);
 
         mBgPass = scene.add(new VkPass(
-                "shaders/galaxy4vk_bg.vert.spv",
-                "shaders/galaxy4vk_bg.frag.spv",
-                new int[] {3, 2}, 5 * 4,
-                VkPass.TOPOLOGY_TRIANGLE_STRIP, VkPass.BLEND_NONE))
+                        "galaxy4/shaders/Vulkan/galaxy4vk_bg.vert.spv",
+                        "galaxy4/shaders/Vulkan/galaxy4vk_bg.frag.spv",
+                        new int[] {3, 2},
+                        5 * 4,
+                        VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                        VkPass.BLEND_NONE))
                 .buffer("bgQuad", 4)
                 .pushConstants(PUSH_BYTES);
         mBgPass.texture(0, "bg");
 
         mCloudPass = scene.add(new VkPass(
-                "shaders/galaxy4vk_cloud.vert.spv",
-                "shaders/galaxy4vk_cloud.frag.spv",
-                new int[] {3, 1}, 4 * 4,
-                VkPass.TOPOLOGY_POINT_LIST, VkPass.BLEND_ADDITIVE))
+                        "galaxy4/shaders/Vulkan/galaxy4vk_cloud.vert.spv",
+                        "galaxy4/shaders/Vulkan/galaxy4vk_cloud.frag.spv",
+                        new int[] {3, 1},
+                        4 * 4,
+                        VkPass.TOPOLOGY_POINT_LIST,
+                        VkPass.BLEND_ADDITIVE))
                 .buffer("clouds", 0)
                 .pushConstants(PUSH_BYTES);
         mCloudPass.texture(0, "cloud");
 
         mStarPass = scene.add(new VkPass(
-                "shaders/galaxy4vk_star.vert.spv",
-                "shaders/galaxy4vk_star.frag.spv",
-                new int[] {3}, 3 * 4,
-                VkPass.TOPOLOGY_POINT_LIST, VkPass.BLEND_ADDITIVE))
+                        "galaxy4/shaders/Vulkan/galaxy4vk_star.vert.spv",
+                        "galaxy4/shaders/Vulkan/galaxy4vk_star.frag.spv",
+                        new int[] {3},
+                        3 * 4,
+                        VkPass.TOPOLOGY_POINT_LIST,
+                        VkPass.BLEND_ADDITIVE))
                 .buffer("stars", 0)
                 .pushConstants(PUSH_BYTES);
 
         mStaticPass = scene.add(new VkPass(
-                "shaders/galaxy4vk_static.vert.spv",
-                "shaders/galaxy4vk_static.frag.spv",
-                new int[] {2, 1}, 3 * 4,
-                VkPass.TOPOLOGY_POINT_LIST, VkPass.BLEND_ADDITIVE))
+                        "galaxy4/shaders/Vulkan/galaxy4vk_static.vert.spv",
+                        "galaxy4/shaders/Vulkan/galaxy4vk_static.frag.spv",
+                        new int[] {2, 1},
+                        3 * 4,
+                        VkPass.TOPOLOGY_POINT_LIST,
+                        VkPass.BLEND_ADDITIVE))
                 .buffer("staticStars", STATIC_STARS)
                 .pushConstants(PUSH_BYTES);
         mStaticPass.texture(0, "static1").texture(1, "static2");
@@ -140,10 +147,8 @@ final class Galaxy4VkDelegate extends VkPassRendererDelegate {
         float scaleX = maxDim / Math.max(1, mWidth);
         float scaleY = maxDim / Math.max(1, mHeight);
         float[] bg = {
-            -scaleX, -scaleY, 0, 0, 1,
-             scaleX, -scaleY, 0, 1, 1,
-            -scaleX,  scaleY, 0, 0, 0,
-             scaleX,  scaleY, 0, 1, 0,
+            -scaleX, -scaleY, 0, 0, 1, scaleX, -scaleY, 0, 1, 1, -scaleX, scaleY, 0, 0, 0, scaleX,
+            scaleY, 0, 1, 0,
         };
         frame.upload("bgQuad", floats(bg));
 
@@ -183,8 +188,8 @@ final class Galaxy4VkDelegate extends VkPassRendererDelegate {
         push(frame, mStaticPass, mMvpCorrected, time, 0.0f, 0.0f);
     }
 
-    private void push(VkPassFrame frame, VkPass pass, float[] mvp,
-                      float time, float size, float opacity) {
+    private void push(
+            VkPassFrame frame, VkPass pass, float[] mvp, float time, float size, float opacity) {
         System.arraycopy(mvp, 0, mPush, 0, 16);
         mPush[16] = time;
         mPush[17] = size;
@@ -219,8 +224,7 @@ final class Galaxy4VkDelegate extends VkPassRendererDelegate {
     }
 
     private static ByteBuffer floats(float[] values, int count) {
-        ByteBuffer buffer = ByteBuffer.allocateDirect(count * 4)
-                .order(ByteOrder.nativeOrder());
+        ByteBuffer buffer = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder());
         buffer.asFloatBuffer().put(values, 0, count);
         return buffer;
     }
@@ -239,9 +243,6 @@ final class Galaxy4VkDelegate extends VkPassRendererDelegate {
     }
 
     private static final float[] CLIP_CORRECTION = {
-        1, 0, 0, 0,
-        0, -1, 0, 0,
-        0, 0, 0.5f, 0,
-        0, 0, 0.5f, 1,
+        1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0.5f, 1,
     };
 }

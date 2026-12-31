@@ -40,10 +40,12 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
 
     /** 与 Aurora2GL 一致：40 段、每段左右两个顶点。 */
     private static final int AURORA_STRIPS = 40;
+
     private static final int AURORA_VERTICES = AURORA_STRIPS * 2;
 
     /** 与 Aurora2Scene 的两组星数量一致（那边是 private，这里按容量兜底）。 */
     private static final int STAR_GROUP_1_COUNT = 50;
+
     private static final int STAR_GROUP_2_COUNT = 30;
 
     private static final int STRIP_QUAD_VERTICES = 4;
@@ -51,12 +53,14 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
 
     /** 与 Aurora2Scene 的横竖屏逻辑尺寸一致（那边是 private）。 */
     private static final float LANDSCAPE_WIDTH = 1280.0f;
+
     private static final float LANDSCAPE_HEIGHT = 800.0f;
     private static final float PORTRAIT_WIDTH = 800.0f;
     private static final float PORTRAIT_HEIGHT = 1280.0f;
 
     /** 52 帧 × (256+2) × (128+2) 排进 7×8 格，尺寸远低于 Vulkan 的 4096 上限。 */
     private static final int ATLAS_COLUMNS = 7;
+
     private static final int ATLAS_ROWS = 8;
     private static final int ATLAS_BORDER = 1;
 
@@ -74,39 +78,39 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
 
     /** GLES: glBlendFunc(SRC_ALPHA, ZERO) —— shine 覆盖写入。 */
     private static final int[] BLEND_OVERWRITE = {
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ZERO,
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ZERO,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ZERO,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ZERO,
     };
     /** GLES: glBlendFunc(SRC_ALPHA, SRC_ALPHA) —— 极光，外区域压黑。 */
     private static final int[] BLEND_AURORA = {
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_SRC_ALPHA,
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_SRC_ALPHA,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_SRC_ALPHA,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_SRC_ALPHA,
     };
     /** GLES: glBlendFunc(SRC_ALPHA, DST_ALPHA) —— 背景加色叠在极光之上。 */
     private static final int[] BLEND_BACKGROUND = {
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_DST_ALPHA,
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_DST_ALPHA,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_DST_ALPHA,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_DST_ALPHA,
     };
     /** GLES: glBlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA)。 */
     private static final int[] BLEND_STANDARD = {
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE_MINUS_SRC_ALPHA,
-            VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE_MINUS_SRC_ALPHA,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE_MINUS_SRC_ALPHA,
+        VkPass.FACTOR_SRC_ALPHA, VkPass.FACTOR_ONE_MINUS_SRC_ALPHA,
     };
 
     private static final int[] AURORA_TEXTURE_IDS = {
-            Aurora2Scene.TEXTURE_AURORA_01,
-            Aurora2Scene.TEXTURE_AURORA_02,
-            Aurora2Scene.TEXTURE_AURORA_03,
-            Aurora2Scene.TEXTURE_AURORA_04,
-            Aurora2Scene.TEXTURE_AURORA_01_WSVGA,
-            Aurora2Scene.TEXTURE_AURORA_03_WSVGA,
+        Aurora2Scene.TEXTURE_AURORA_01,
+        Aurora2Scene.TEXTURE_AURORA_02,
+        Aurora2Scene.TEXTURE_AURORA_03,
+        Aurora2Scene.TEXTURE_AURORA_04,
+        Aurora2Scene.TEXTURE_AURORA_01_WSVGA,
+        Aurora2Scene.TEXTURE_AURORA_03_WSVGA,
     };
 
     private static final int[] BACKGROUND_TEXTURE_IDS = {
-            Aurora2Scene.TEXTURE_BG_01,
-            Aurora2Scene.TEXTURE_BG_02,
-            Aurora2Scene.TEXTURE_BG_03,
-            Aurora2Scene.TEXTURE_BG_04,
+        Aurora2Scene.TEXTURE_BG_01,
+        Aurora2Scene.TEXTURE_BG_02,
+        Aurora2Scene.TEXTURE_BG_03,
+        Aurora2Scene.TEXTURE_BG_04,
     };
 
     private final SharedPreferences mPrefs;
@@ -228,43 +232,75 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
         scene.createBuffer(BUFFER_AURORA_FADE, VERTEX_BYTES, AURORA_VERTICES, true);
         scene.createBuffer(BUFFER_BACKGROUND, VERTEX_BYTES, STRIP_QUAD_VERTICES, true);
         scene.createBuffer(BUFFER_BACKGROUND_FADE, VERTEX_BYTES, STRIP_QUAD_VERTICES, true);
-        scene.createBuffer(BUFFER_STARS1, VERTEX_BYTES,
-                STAR_GROUP_1_COUNT * LIST_QUAD_VERTICES, true);
-        scene.createBuffer(BUFFER_STARS2, VERTEX_BYTES,
-                STAR_GROUP_2_COUNT * LIST_QUAD_VERTICES, true);
+        scene.createBuffer(
+                BUFFER_STARS1, VERTEX_BYTES, STAR_GROUP_1_COUNT * LIST_QUAD_VERTICES, true);
+        scene.createBuffer(
+                BUFFER_STARS2, VERTEX_BYTES, STAR_GROUP_2_COUNT * LIST_QUAD_VERTICES, true);
         scene.createBuffer(BUFFER_SHOOTING, VERTEX_BYTES, STRIP_QUAD_VERTICES, true);
         scene.createBuffer(BUFFER_TREE, VERTEX_BYTES, STRIP_QUAD_VERTICES, true);
 
         // 声明顺序 = GLES 的绘制顺序。
-        mShinePass = addPass(scene, BUFFER_SHINE,
+        mShinePass = addPass(
+                scene,
+                BUFFER_SHINE,
                 textureName(Aurora2Scene.TEXTURE_SHINE_00),
-                VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_OVERWRITE);
+                VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                BLEND_OVERWRITE);
         for (int id : AURORA_TEXTURE_IDS) {
-            mAuroraMainPass[id] = addPass(scene, BUFFER_AURORA_MAIN, textureName(id),
-                    VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_AURORA);
+            mAuroraMainPass[id] = addPass(
+                    scene,
+                    BUFFER_AURORA_MAIN,
+                    textureName(id),
+                    VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                    BLEND_AURORA);
         }
         for (int id : BACKGROUND_TEXTURE_IDS) {
-            mBackgroundMainPass[id] = addPass(scene, BUFFER_BACKGROUND, textureName(id),
-                    VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_BACKGROUND);
+            mBackgroundMainPass[id] = addPass(
+                    scene,
+                    BUFFER_BACKGROUND,
+                    textureName(id),
+                    VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                    BLEND_BACKGROUND);
         }
-        mStars1Pass = addPass(scene, BUFFER_STARS1,
+        mStars1Pass = addPass(
+                scene,
+                BUFFER_STARS1,
                 textureName(Aurora2Scene.TEXTURE_SHINING_STAR),
-                VkPass.TOPOLOGY_TRIANGLE_LIST, BLEND_STANDARD);
-        mStars2Pass = addPass(scene, BUFFER_STARS2,
+                VkPass.TOPOLOGY_TRIANGLE_LIST,
+                BLEND_STANDARD);
+        mStars2Pass = addPass(
+                scene,
+                BUFFER_STARS2,
                 textureName(Aurora2Scene.TEXTURE_SHINING_STAR),
-                VkPass.TOPOLOGY_TRIANGLE_LIST, BLEND_STANDARD);
-        mShootingPass = addPass(scene, BUFFER_SHOOTING, SHOOTING_ATLAS_TEXTURE,
-                VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_STANDARD);
-        mTreePass = addPass(scene, BUFFER_TREE,
+                VkPass.TOPOLOGY_TRIANGLE_LIST,
+                BLEND_STANDARD);
+        mShootingPass = addPass(
+                scene,
+                BUFFER_SHOOTING,
+                SHOOTING_ATLAS_TEXTURE,
+                VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                BLEND_STANDARD);
+        mTreePass = addPass(
+                scene,
+                BUFFER_TREE,
                 textureName(Aurora2Scene.TEXTURE_TREE),
-                VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_STANDARD);
+                VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                BLEND_STANDARD);
         for (int id : BACKGROUND_TEXTURE_IDS) {
-            mBackgroundFadePass[id] = addPass(scene, BUFFER_BACKGROUND_FADE, textureName(id),
-                    VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_STANDARD);
+            mBackgroundFadePass[id] = addPass(
+                    scene,
+                    BUFFER_BACKGROUND_FADE,
+                    textureName(id),
+                    VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                    BLEND_STANDARD);
         }
         for (int id : AURORA_TEXTURE_IDS) {
-            mAuroraFadePass[id] = addPass(scene, BUFFER_AURORA_FADE, textureName(id),
-                    VkPass.TOPOLOGY_TRIANGLE_STRIP, BLEND_STANDARD);
+            mAuroraFadePass[id] = addPass(
+                    scene,
+                    BUFFER_AURORA_FADE,
+                    textureName(id),
+                    VkPass.TOPOLOGY_TRIANGLE_STRIP,
+                    BLEND_STANDARD);
         }
 
         mShineBuffer = allocate(STRIP_QUAD_VERTICES);
@@ -280,15 +316,15 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
         System.arraycopy(CLIP_CORRECTION, 0, mPush, 0, 16);
     }
 
-    private VkPass addPass(VkPassScene scene, String bufferName, String textureName,
-                           int topology, int[] factors) {
+    private VkPass addPass(
+            VkPassScene scene, String bufferName, String textureName, int topology, int[] factors) {
         VkPass pass = new VkPass(
-                "shaders/aurora2_vk.vert.spv",
-                "shaders/aurora2_vk.frag.spv",
-                new int[] {2, 2, 1},
-                VERTEX_BYTES,
-                topology,
-                VkPass.BLEND_ALPHA)
+                        "aurora2/shaders/Vulkan/aurora2_vk.vert.spv",
+                        "aurora2/shaders/Vulkan/aurora2_vk.frag.spv",
+                        new int[] {2, 2, 1},
+                        VERTEX_BYTES,
+                        topology,
+                        VkPass.BLEND_ALPHA)
                 .buffer(bufferName, 0)
                 .pushConstants(PUSH_BYTES)
                 .blendFactors(factors[0], factors[1], factors[2], factors[3]);
@@ -313,61 +349,117 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
         float logicalW = mVertical ? PORTRAIT_WIDTH : LANDSCAPE_WIDTH;
         float logicalH = mVertical ? PORTRAIT_HEIGHT : LANDSCAPE_HEIGHT;
 
-        drawQuad(frame, mShinePass, mShineBuffer, BUFFER_SHINE,
-                data.shine, logicalW, logicalH);
+        drawQuad(frame, mShinePass, mShineBuffer, BUFFER_SHINE, data.shine, logicalW, logicalH);
 
         Aurora2Scene.AuroraMeshState aurora = data.aurora;
         if (isDrawable(aurora)) {
-            drawAurora(frame, mAuroraMainPass[aurora.textureId], mAuroraMainBuffer,
-                    BUFFER_AURORA_MAIN, aurora, logicalW, logicalH);
+            drawAurora(
+                    frame,
+                    mAuroraMainPass[aurora.textureId],
+                    mAuroraMainBuffer,
+                    BUFFER_AURORA_MAIN,
+                    aurora,
+                    logicalW,
+                    logicalH);
         }
 
         Aurora2Scene.Sprite background = data.background;
         if (isDrawable(background)) {
-            drawQuad(frame, mBackgroundMainPass[background.textureId], mBackgroundBuffer,
-                    BUFFER_BACKGROUND, background, logicalW, logicalH);
+            drawQuad(
+                    frame,
+                    mBackgroundMainPass[background.textureId],
+                    mBackgroundBuffer,
+                    BUFFER_BACKGROUND,
+                    background,
+                    logicalW,
+                    logicalH);
         }
 
-        drawStars(frame, mStars1Pass, mStars1Buffer, BUFFER_STARS1,
-                data.stars1, STAR_GROUP_1_COUNT, logicalW, logicalH);
-        drawStars(frame, mStars2Pass, mStars2Buffer, BUFFER_STARS2,
-                data.stars2, STAR_GROUP_2_COUNT, logicalW, logicalH);
+        drawStars(
+                frame,
+                mStars1Pass,
+                mStars1Buffer,
+                BUFFER_STARS1,
+                data.stars1,
+                STAR_GROUP_1_COUNT,
+                logicalW,
+                logicalH);
+        drawStars(
+                frame,
+                mStars2Pass,
+                mStars2Buffer,
+                BUFFER_STARS2,
+                data.stars2,
+                STAR_GROUP_2_COUNT,
+                logicalW,
+                logicalH);
 
         drawShootingStar(frame, data.shootingStar, logicalW, logicalH);
 
-        drawQuad(frame, mTreePass, mTreeBuffer, BUFFER_TREE,
-                data.tree, logicalW, logicalH);
+        drawQuad(frame, mTreePass, mTreeBuffer, BUFFER_TREE, data.tree, logicalW, logicalH);
 
         if (data.fadeActive) {
             Aurora2Scene.Sprite fadeBackground = data.fadeBackground;
             if (isDrawable(fadeBackground)) {
-                drawQuad(frame, mBackgroundFadePass[fadeBackground.textureId],
-                        mBackgroundFadeBuffer, BUFFER_BACKGROUND_FADE,
-                        fadeBackground, logicalW, logicalH);
+                drawQuad(
+                        frame,
+                        mBackgroundFadePass[fadeBackground.textureId],
+                        mBackgroundFadeBuffer,
+                        BUFFER_BACKGROUND_FADE,
+                        fadeBackground,
+                        logicalW,
+                        logicalH);
             }
             Aurora2Scene.AuroraMeshState fadeAurora = data.fadeAurora;
             if (isDrawable(fadeAurora)) {
-                drawAurora(frame, mAuroraFadePass[fadeAurora.textureId], mAuroraFadeBuffer,
-                        BUFFER_AURORA_FADE, fadeAurora, logicalW, logicalH);
+                drawAurora(
+                        frame,
+                        mAuroraFadePass[fadeAurora.textureId],
+                        mAuroraFadeBuffer,
+                        BUFFER_AURORA_FADE,
+                        fadeAurora,
+                        logicalW,
+                        logicalH);
             }
         }
     }
 
-    private void drawQuad(VkPassFrame frame, VkPass pass, ByteBuffer buffer,
-                          String bufferName, Aurora2Scene.Sprite sprite,
-                          float logicalW, float logicalH) {
+    private void drawQuad(
+            VkPassFrame frame,
+            VkPass pass,
+            ByteBuffer buffer,
+            String bufferName,
+            Aurora2Scene.Sprite sprite,
+            float logicalW,
+            float logicalH) {
         if (pass == null || !isDrawable(sprite) || !isTextureReady(sprite.textureId)) {
             return;
         }
-        writeQuadStrip(buffer, sprite.x, sprite.y, sprite.width, sprite.height,
-                sprite.alpha, 0.0f, 1.0f, 0.0f, 1.0f, logicalW, logicalH);
+        writeQuadStrip(
+                buffer,
+                sprite.x,
+                sprite.y,
+                sprite.width,
+                sprite.height,
+                sprite.alpha,
+                0.0f,
+                1.0f,
+                0.0f,
+                1.0f,
+                logicalW,
+                logicalH);
         frame.upload(bufferName, buffer, STRIP_QUAD_VERTICES * VERTEX_BYTES);
         frame.setVertexCount(pass, STRIP_QUAD_VERTICES);
     }
 
-    private void drawAurora(VkPassFrame frame, VkPass pass, ByteBuffer buffer,
-                            String bufferName, Aurora2Scene.AuroraMeshState aurora,
-                            float logicalW, float logicalH) {
+    private void drawAurora(
+            VkPassFrame frame,
+            VkPass pass,
+            ByteBuffer buffer,
+            String bufferName,
+            Aurora2Scene.AuroraMeshState aurora,
+            float logicalW,
+            float logicalH) {
         if (pass == null || !isDrawable(aurora) || !isTextureReady(aurora.textureId)) {
             return;
         }
@@ -376,18 +468,35 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
         frame.setVertexCount(pass, AURORA_VERTICES);
     }
 
-    private void drawStars(VkPassFrame frame, VkPass pass, ByteBuffer buffer,
-                           String bufferName, Aurora2Scene.Sprite[] sprites,
-                           int maxCount, float logicalW, float logicalH) {
+    private void drawStars(
+            VkPassFrame frame,
+            VkPass pass,
+            ByteBuffer buffer,
+            String bufferName,
+            Aurora2Scene.Sprite[] sprites,
+            int maxCount,
+            float logicalW,
+            float logicalH) {
         if (pass == null || sprites.length == 0) return;
         int vertexCount = 0;
         int count = Math.min(sprites.length, maxCount);
         for (int i = 0; i < count; i++) {
             Aurora2Scene.Sprite sprite = sprites[i];
             if (!isDrawable(sprite) || !isTextureReady(sprite.textureId)) continue;
-            writeQuadList(buffer, vertexCount, sprite.x, sprite.y,
-                    sprite.width, sprite.height, sprite.alpha,
-                    0.0f, 1.0f, 0.0f, 1.0f, logicalW, logicalH);
+            writeQuadList(
+                    buffer,
+                    vertexCount,
+                    sprite.x,
+                    sprite.y,
+                    sprite.width,
+                    sprite.height,
+                    sprite.alpha,
+                    0.0f,
+                    1.0f,
+                    0.0f,
+                    1.0f,
+                    logicalW,
+                    logicalH);
             vertexCount += LIST_QUAD_VERTICES;
         }
         if (vertexCount == 0) return;
@@ -395,8 +504,8 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
         frame.setVertexCount(pass, vertexCount);
     }
 
-    private void drawShootingStar(VkPassFrame frame, Aurora2Scene.Sprite sprite,
-                                  float logicalW, float logicalH) {
+    private void drawShootingStar(
+            VkPassFrame frame, Aurora2Scene.Sprite sprite, float logicalW, float logicalH) {
         if (!mShootingAtlasReady || !isDrawable(sprite)) return;
         int index = sprite.textureId - Aurora2Scene.TEXTURE_SHOOTING_START;
         if (index < 0 || index >= Aurora2Scene.SHOOTING_FRAME_COUNT) return;
@@ -408,8 +517,19 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
         float vTop = (cellY + ATLAS_BORDER) / (float) mAtlasHeight;
         float vBottom = (cellY + ATLAS_BORDER + mAtlasFrameHeight) / (float) mAtlasHeight;
 
-        writeQuadStrip(mShootingBuffer, sprite.x, sprite.y, sprite.width, sprite.height,
-                sprite.alpha, u0, u1, vTop, vBottom, logicalW, logicalH);
+        writeQuadStrip(
+                mShootingBuffer,
+                sprite.x,
+                sprite.y,
+                sprite.width,
+                sprite.height,
+                sprite.alpha,
+                u0,
+                u1,
+                vTop,
+                vBottom,
+                logicalW,
+                logicalH);
         frame.upload(BUFFER_SHOOTING, mShootingBuffer, STRIP_QUAD_VERTICES * VERTEX_BYTES);
         frame.setVertexCount(mShootingPass, STRIP_QUAD_VERTICES);
     }
@@ -477,8 +597,7 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
             int textureId = Aurora2Scene.TEXTURE_SHOOTING_START + i;
             String name = Aurora2Scene.TEXTURE_NAMES[textureId];
             if (name == null) continue;
-            Bitmap bitmap = AssetLoader.decodeBitmap(
-                    context, "aurora2/drawable/" + name + ".png");
+            Bitmap bitmap = AssetLoader.decodeBitmap(context, "aurora2/drawable/" + name + ".png");
             if (bitmap == null) continue;
             Bitmap argb = toArgb8888(bitmap);
             if (argb == null) continue;
@@ -536,11 +655,11 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
 
         int cellWidth = width + 2 * ATLAS_BORDER;
         int firstContentRow = contentY * mAtlasWidth + cellX;
-        System.arraycopy(atlas, firstContentRow,
-                atlas, (contentY - 1) * mAtlasWidth + cellX, cellWidth);
+        System.arraycopy(
+                atlas, firstContentRow, atlas, (contentY - 1) * mAtlasWidth + cellX, cellWidth);
         int lastContentRow = (contentY + height - 1) * mAtlasWidth + cellX;
-        System.arraycopy(atlas, lastContentRow,
-                atlas, (contentY + height) * mAtlasWidth + cellX, cellWidth);
+        System.arraycopy(
+                atlas, lastContentRow, atlas, (contentY + height) * mAtlasWidth + cellX, cellWidth);
     }
 
     private static Bitmap toArgb8888(Bitmap bitmap) {
@@ -561,74 +680,179 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
     }
 
     private static ByteBuffer allocate(int vertices) {
-        return ByteBuffer.allocateDirect(vertices * VERTEX_BYTES)
-                .order(ByteOrder.nativeOrder());
+        return ByteBuffer.allocateDirect(vertices * VERTEX_BYTES).order(ByteOrder.nativeOrder());
     }
 
     /** 四个顶点按 GL_TRIANGLE_STRIP 的顺序写入（与 quad csv 一致）。 */
-    private static void writeQuadStrip(ByteBuffer buffer,
-                                       float centerX, float centerY,
-                                       float width, float height, float alpha,
-                                       float u0, float u1, float vTop, float vBottom,
-                                       float logicalW, float logicalH) {
+    private static void writeQuadStrip(
+            ByteBuffer buffer,
+            float centerX,
+            float centerY,
+            float width,
+            float height,
+            float alpha,
+            float u0,
+            float u1,
+            float vTop,
+            float vBottom,
+            float logicalW,
+            float logicalH) {
         float halfW = width / 2.0f;
         float halfH = height / 2.0f;
-        putLogical(buffer, 0, centerX - halfW, centerY - halfH,
-                u0, vBottom, alpha, logicalW, logicalH);
-        putLogical(buffer, 1, centerX + halfW, centerY - halfH,
-                u1, vBottom, alpha, logicalW, logicalH);
-        putLogical(buffer, 2, centerX - halfW, centerY + halfH,
-                u0, vTop, alpha, logicalW, logicalH);
-        putLogical(buffer, 3, centerX + halfW, centerY + halfH,
-                u1, vTop, alpha, logicalW, logicalH);
+        putLogical(
+                buffer,
+                0,
+                centerX - halfW,
+                centerY - halfH,
+                u0,
+                vBottom,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer,
+                1,
+                centerX + halfW,
+                centerY - halfH,
+                u1,
+                vBottom,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer, 2, centerX - halfW, centerY + halfH, u0, vTop, alpha, logicalW, logicalH);
+        putLogical(
+                buffer, 3, centerX + halfW, centerY + halfH, u1, vTop, alpha, logicalW, logicalH);
     }
 
     /** 两个三角形，顶点顺序与 GLES 每个精灵自己的 strip 相同。 */
-    private static void writeQuadList(ByteBuffer buffer, int vertexOffset,
-                                      float centerX, float centerY,
-                                      float width, float height, float alpha,
-                                      float u0, float u1, float vTop, float vBottom,
-                                      float logicalW, float logicalH) {
+    private static void writeQuadList(
+            ByteBuffer buffer,
+            int vertexOffset,
+            float centerX,
+            float centerY,
+            float width,
+            float height,
+            float alpha,
+            float u0,
+            float u1,
+            float vTop,
+            float vBottom,
+            float logicalW,
+            float logicalH) {
         float halfW = width / 2.0f;
         float halfH = height / 2.0f;
-        putLogical(buffer, vertexOffset, centerX - halfW, centerY - halfH,
-                u0, vBottom, alpha, logicalW, logicalH);
-        putLogical(buffer, vertexOffset + 1, centerX + halfW, centerY - halfH,
-                u1, vBottom, alpha, logicalW, logicalH);
-        putLogical(buffer, vertexOffset + 2, centerX - halfW, centerY + halfH,
-                u0, vTop, alpha, logicalW, logicalH);
-        putLogical(buffer, vertexOffset + 3, centerX - halfW, centerY + halfH,
-                u0, vTop, alpha, logicalW, logicalH);
-        putLogical(buffer, vertexOffset + 4, centerX + halfW, centerY - halfH,
-                u1, vBottom, alpha, logicalW, logicalH);
-        putLogical(buffer, vertexOffset + 5, centerX + halfW, centerY + halfH,
-                u1, vTop, alpha, logicalW, logicalH);
+        putLogical(
+                buffer,
+                vertexOffset,
+                centerX - halfW,
+                centerY - halfH,
+                u0,
+                vBottom,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer,
+                vertexOffset + 1,
+                centerX + halfW,
+                centerY - halfH,
+                u1,
+                vBottom,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer,
+                vertexOffset + 2,
+                centerX - halfW,
+                centerY + halfH,
+                u0,
+                vTop,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer,
+                vertexOffset + 3,
+                centerX - halfW,
+                centerY + halfH,
+                u0,
+                vTop,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer,
+                vertexOffset + 4,
+                centerX + halfW,
+                centerY - halfH,
+                u1,
+                vBottom,
+                alpha,
+                logicalW,
+                logicalH);
+        putLogical(
+                buffer,
+                vertexOffset + 5,
+                centerX + halfW,
+                centerY + halfH,
+                u1,
+                vTop,
+                alpha,
+                logicalW,
+                logicalH);
     }
 
-    private static void writeAuroraMesh(ByteBuffer buffer,
-                                        Aurora2Scene.AuroraMeshState aurora,
-                                        float logicalW, float logicalH) {
+    private static void writeAuroraMesh(
+            ByteBuffer buffer,
+            Aurora2Scene.AuroraMeshState aurora,
+            float logicalW,
+            float logicalH) {
         float rippleSpeed = 360.0f / 240.0f;
         float rippleOffset = rippleSpeed * aurora.rippleFrame;
         int vertexIndex = 0;
         for (int y = 0; y < AURORA_STRIPS; y++) {
             float yRatio = ((float) y) / (AURORA_STRIPS - 1);
-            double angle = ((double) (y * 6)) * Math.PI / 180.0 * 4.5
-                    - (Math.PI / 180.0 * rippleOffset);
+            double angle =
+                    ((double) (y * 6)) * Math.PI / 180.0 * 4.5 - (Math.PI / 180.0 * rippleOffset);
             float wave = (float) (Math.sin(angle) * 10.0);
             float drawY = aurora.y + yRatio * aurora.height;
             float texY = 1.0f - yRatio;
-            putLogical(buffer, vertexIndex++, aurora.x + wave, drawY,
-                    0.0f, texY, aurora.alpha, logicalW, logicalH);
-            putLogical(buffer, vertexIndex++, aurora.x + aurora.width + wave, drawY,
-                    1.0f, texY, aurora.alpha, logicalW, logicalH);
+            putLogical(
+                    buffer,
+                    vertexIndex++,
+                    aurora.x + wave,
+                    drawY,
+                    0.0f,
+                    texY,
+                    aurora.alpha,
+                    logicalW,
+                    logicalH);
+            putLogical(
+                    buffer,
+                    vertexIndex++,
+                    aurora.x + aurora.width + wave,
+                    drawY,
+                    1.0f,
+                    texY,
+                    aurora.alpha,
+                    logicalW,
+                    logicalH);
         }
     }
 
     /** 逻辑坐标 → GL NDC；y 方向与 GLES 的正交投影一致（y 向上）。 */
-    private static void putLogical(ByteBuffer buffer, int vertexIndex,
-                                   float x, float y, float u, float v, float alpha,
-                                   float logicalW, float logicalH) {
+    private static void putLogical(
+            ByteBuffer buffer,
+            int vertexIndex,
+            float x,
+            float y,
+            float u,
+            float v,
+            float alpha,
+            float logicalW,
+            float logicalH) {
         float ndcX = x / logicalW * 2.0f - 1.0f;
         float ndcY = y / logicalH * 2.0f - 1.0f;
         int base = vertexIndex * VERTEX_BYTES;
@@ -640,9 +864,6 @@ final class Aurora2VkDelegate extends VkPassRendererDelegate {
     }
 
     private static final float[] CLIP_CORRECTION = {
-        1, 0, 0, 0,
-        0, -1, 0, 0,
-        0, 0, 0.5f, 0,
-        0, 0, 0.5f, 1,
+        1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0.5f, 1,
     };
 }

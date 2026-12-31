@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
  * Polar Clock 场景逻辑层：环的布局（半径/厚度/间隙）与各环角度公式。
  *
  * <p>这里**不碰** {@code android.text.format.Time}，也不碰调色板 —— 前者是 Android 类，
- * 后者的实现用了 {@code android.graphics.Color} 与 XmlResourceParser，两者都会让本类
+ * 后者的实现用了 {@code android.graphics.Color} 与 XML 解析器，两者都会让本类
  * 无法在 JVM 上编译。所以日期字段由 GL 侧读出后传进来，颜色也仍由 GL 侧向调色板查询。
  * 换来的是：环怎么摆、角度怎么算这两件事可以单独测。
  */
@@ -34,6 +34,7 @@ final class PolarClockScene {
      * 则原样保留那个"随屏幕变"的行为（默认）。
      */
     static final String RING_THICKNESS_SCREEN = "screen";
+
     static final String RING_THICKNESS_REF480 = "ref480";
     static final String RING_THICKNESS_REF640 = "ref640";
     static final String RING_THICKNESS_REF720 = "ref720";

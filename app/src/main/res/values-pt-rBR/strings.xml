@@ -41,6 +41,8 @@
     <string name="action_clear_debug_log">Limpar o buffer de log</string>
     <string name="action_debug_location_override">Substituir a localização de depuração</string>
     <string name="action_export_debug_log">Exportar log de depuração</string>
+    <string name="action_export_settings">Exportar configurações dos papéis de parede</string>
+    <string name="action_import_settings">Importar configurações dos papéis de parede</string>
     <string name="app_name">REAndroid Papéis de Parede Vivos</string>
     <string name="app_version_summary">Versão: %1$s</string>
     <string name="check_for_updates">Verificar atualizações</string>
@@ -92,8 +94,8 @@
     <string name="pref_open_wallpaper_picker_failed">Pré-visualização do papel de parede não suportada</string>
     <string name="pref_openweather_api_key_title">Chave de API OpenWeather</string>
     <string name="pref_use_vulkan_summary">Experimental, ainda instável. Reaplicar papel de parede.</string>
-    <string name="pref_use_vulkan_unsupported">Este aparelho não é compatível com Vulkan.</string>
     <string name="pref_use_vulkan_title">Renderizador Vulkan</string>
+    <string name="pref_use_vulkan_unsupported">Este aparelho não é compatível com Vulkan.</string>
     <string name="pref_weather_api_guide_common">Passo 6: Solução de problemas\n- Verifique se a chave foi copiada completamente sem espaços ou quebras de linha extras.\n- Uma nova chave de API pode levar de 10 a 30 minutos para ser ativada; aguarde e tente novamente.\n- Certifique-se de que a permissão de localização esteja ativada no aplicativo.</string>
     <string name="pref_weather_api_guide_illustration">Ilustração do tutorial da API</string>
     <string name="pref_weather_api_guide_intro">Guia de configuração da chave de API OpenWeather.</string>
@@ -138,16 +140,12 @@
     <string name="reset_all_settings_done">Todas as configurações restauradas para os padrões</string>
     <string name="reset_all_settings_message">Restaurar todas as configurações de papéis de parede e globais para seus valores padrão?</string>
     <string name="reset_all_settings_title">Restaurar todos os padrões</string>
-    <string name="action_export_settings">Exportar configurações</string>
-    <string name="action_import_settings">Importar configurações</string>
-    <string name="settings_export_done">Configurações exportadas.</string>
-    <string name="settings_import_confirm">A importação substituirá as configurações de mesmo nome. Continuar?</string>
-    <string name="settings_import_done">Configurações importadas. Reaplique o papel de parede.</string>
-    <string name="settings_export_import_failed">Falha ao importar ou exportar.</string>
-    <string name="update_signature_change_message">Esta atualização muda o certificado de assinatura. Exporte primeiro as configurações, desinstale esta versão e instale a nova na página de versões. Você poderá importar as configurações após reinstalar.</string>
-    <string name="update_open_release_page">Abrir página de versões</string>
     <string name="reset_current_settings_summary">Restaurar as configurações deste papel de parede para os padrões</string>
     <string name="reset_current_settings_title">Restaurar configurações padrão</string>
+    <string name="settings_export_done">Configurações exportadas.</string>
+    <string name="settings_export_import_failed">Falha ao importar ou exportar.</string>
+    <string name="settings_import_confirm">A importação substituirá as configurações de mesmo nome. Continuar?</string>
+    <string name="settings_import_done">Configurações importadas. Reaplique o papel de parede.</string>
     <string name="settings_title">Configurações de Papel de Parede Vivo</string>
     <string name="up_to_date_message">Você está atualizado (v%1$s)</string>
     <string name="update_available_title">Nova versão v%1$s</string>
@@ -157,6 +155,37 @@
     <string name="update_downloading_title">Baixando atualização…</string>
     <string name="update_later_button">Depois</string>
     <string name="update_open_failed">Não foi possível abrir o link</string>
+    <string name="update_open_release_page">Abrir página de versões</string>
+    <string name="update_signature_change_message">Esta atualização muda o certificado de assinatura. Exporte primeiro as configurações, desinstale esta versão e instale a nova na página de versões. Você poderá importar as configurações após reinstalar.</string>
+    <!-- 未翻译: wallpaper_pack_batch_confirm_title -->
+    <!-- 未翻译: wallpaper_pack_batch_confirmation -->
+    <!-- 未翻译: wallpaper_pack_batch_empty -->
+    <!-- 未翻译: wallpaper_pack_batch_import -->
+    <!-- 未翻译: wallpaper_pack_batch_result -->
+    <!-- 未翻译: wallpaper_pack_batch_row -->
+    <!-- 未翻译: wallpaper_pack_batch_select_all -->
+    <!-- 未翻译: wallpaper_pack_batch_skipped -->
+    <!-- 未翻译: wallpaper_pack_batch_title -->
+    <!-- 未翻译: wallpaper_pack_choice -->
+    <!-- 未翻译: wallpaper_pack_confirm_install -->
+    <!-- 未翻译: wallpaper_pack_confirmation -->
+    <!-- 未翻译: wallpaper_pack_confirmation_title -->
+    <!-- 未翻译: wallpaper_pack_delete -->
+    <!-- 未翻译: wallpaper_pack_delete_config -->
+    <!-- 未翻译: wallpaper_pack_delete_config_failed -->
+    <!-- 未翻译: wallpaper_pack_delete_confirm -->
+    <!-- 未翻译: wallpaper_pack_delete_done -->
+    <!-- 未翻译: wallpaper_pack_delete_empty -->
+    <!-- 未翻译: wallpaper_pack_delete_failed -->
+    <!-- 未翻译: wallpaper_pack_import -->
+    <!-- 未翻译: wallpaper_pack_import_failed -->
+    <!-- 未翻译: wallpaper_pack_import_success -->
+    <!-- 未翻译: wallpaper_pack_invalid_signature -->
+    <!-- 未翻译: wallpaper_pack_status_invalid -->
+    <!-- 未翻译: wallpaper_pack_status_third_party -->
+    <!-- 未翻译: wallpaper_pack_status_unsigned -->
+    <!-- 未翻译: wallpaper_pack_third_party_signature -->
+    <!-- 未翻译: wallpaper_pack_unsigned -->
     <string name="wallpapers">REAndroid Papéis de Parede Vivos</string>
     <string name="weather_toolbar_title">Configurações do clima</string>
 </resources>

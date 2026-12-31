@@ -25,6 +25,8 @@ import java.util.TimeZone;
 
 public final class GrassDayNightSystem {
     private static final float SECONDS_IN_DAY = 86400.0f;
+    private static final long PREVIEW_CYCLE_MS = 30_000L;
+    private static final long PREVIEW_TIME_SCALE = 86_400_000L / PREVIEW_CYCLE_MS;
 
     /** 位置与时区由公用组件持有；这里只管草地的四段权重。 */
     private final DayNightResolver mResolver = new DayNightResolver();
@@ -62,6 +64,8 @@ public final class GrassDayNightSystem {
 
     /** 预览模式（一天压缩进 30 秒）。决定节流间隔用实机还是预览那一档。 */
     private boolean mPreview;
+    private long mPreviewStartUptimeMs = Long.MIN_VALUE;
+    private long mPreviewStartSceneMs;
 
     void setPreview(boolean preview) {
         mPreview = preview;
@@ -86,17 +90,16 @@ public final class GrassDayNightSystem {
         updateSunTimes(System.currentTimeMillis());
     }
 
-    /**
-     * 该时刻的本地昼夜进度（0=本地零点，1=次日零点）。
-     *
-     * <p>时刻由调用方给定 —— 预览模式传的是压缩后的时间轴（见 {@code GrassScene#sceneClockMs}），
-     * 实际壁纸传真实时间。两者走的都是这一套。
-     */
-    /** 把真实时刻压进一天（见 {@code DayNightResolver.compressedClockMs}）。 */
-    long compressedClockMs(long realMs, long cycleMs) {
-        return mResolver.compressedClockMs(realMs, cycleMs);
+    /** 预览沿用原来的起始昼夜进度，随后加速推进日期，让月亮平滑跨过零点。 */
+    long previewClockMs(long wallTimeMs, long uptimeMs) {
+        if (mPreviewStartUptimeMs == Long.MIN_VALUE) {
+            mPreviewStartSceneMs = mResolver.compressedClockMs(wallTimeMs, PREVIEW_CYCLE_MS);
+            mPreviewStartUptimeMs = uptimeMs;
+        }
+        return mPreviewStartSceneMs + (uptimeMs - mPreviewStartUptimeMs) * PREVIEW_TIME_SCALE;
     }
 
+    /** 该时刻的本地昼夜进度（0=本地零点，1=次日零点）。 */
     float timeFraction(long nowMs) {
         mCachedCalendar.setTimeZone(mResolver.getTimeZone());
         mCachedCalendar.setTimeInMillis(nowMs);

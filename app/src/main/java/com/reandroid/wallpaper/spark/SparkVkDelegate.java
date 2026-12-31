@@ -51,10 +51,10 @@ public final class SparkVkDelegate extends VkPassRendererDelegate {
 
     private static final int SPRITE_PUSH_BYTES = SPRITE_PUSH_FLOATS * 4;
 
-    private static final String RIPPLE_VERT = "shaders/spark_vk_ripple.vert.spv";
-    private static final String RIPPLE_FRAG = "shaders/spark_vk_ripple.frag.spv";
-    private static final String SPRITE_VERT = "shaders/spark_vk_sprite.vert.spv";
-    private static final String SPRITE_FRAG = "shaders/spark_vk_sprite.frag.spv";
+    private static final String RIPPLE_VERT = "spark/shaders/Vulkan/spark_vk_ripple.vert.spv";
+    private static final String RIPPLE_FRAG = "spark/shaders/Vulkan/spark_vk_ripple.frag.spv";
+    private static final String SPRITE_VERT = "spark/shaders/Vulkan/spark_vk_sprite.vert.spv";
+    private static final String SPRITE_FRAG = "spark/shaders/Vulkan/spark_vk_sprite.frag.spv";
 
     private static final String TEX_BG = "spark_bg";
     private static final String TEX_EXPLOSION = "spark_explosion";

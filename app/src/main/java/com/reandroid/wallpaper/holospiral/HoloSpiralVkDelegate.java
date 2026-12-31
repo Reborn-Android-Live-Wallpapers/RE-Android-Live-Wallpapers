@@ -52,8 +52,10 @@ final class HoloSpiralVkDelegate extends VkPassRendererDelegate {
     /** mat4 + uMaxPointSize + uFarPlane。 */
     private static final int PUSH_BYTES = (16 + 2) * 4;
 
-    private static final String VERTEX_SHADER = "shaders/holospiral_vk_geometry.vert.spv";
-    private static final String FRAGMENT_SHADER = "shaders/holospiral_vk_geometry.frag.spv";
+    private static final String VERTEX_SHADER =
+            "holospiral/shaders/Vulkan/holospiral_vk_geometry.vert.spv";
+    private static final String FRAGMENT_SHADER =
+            "holospiral/shaders/Vulkan/holospiral_vk_geometry.frag.spv";
 
     private static final String POINT_TEXTURE = "points";
     private static final String POINT_TEXTURE_ASSET = "holospiral/drawable/points_red_green.png";
@@ -152,8 +154,8 @@ final class HoloSpiralVkDelegate extends VkPassRendererDelegate {
         mGeometryBuilt = false;
 
         mBgPass = scene.add(new VkPass(
-                        "shaders/holospiral_vk_bg.vert.spv",
-                        "shaders/holospiral_vk_bg.frag.spv",
+                        "holospiral/shaders/Vulkan/holospiral_vk_bg.vert.spv",
+                        "holospiral/shaders/Vulkan/holospiral_vk_bg.frag.spv",
                         new int[] {3, 4},
                         STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_STRIP,

@@ -138,7 +138,10 @@ public class MusicVisWaveGL extends GLESScene {
 
     private void drawScene(long timeMs) {
         WaveScene s = mScene;
-        WaveScene.Symmetry symmetry = mKaleidoProgram != 0 ? s.mSymmetry : WaveScene.Symmetry.NONE;
+        WaveScene.Symmetry symmetry = s.mSymmetry;
+        if (symmetry.usesAdditiveBlending() && mKaleidoProgram == 0) {
+            symmetry = WaveScene.Symmetry.NONE;
+        }
 
         if (s.mFftSizeChanged && s.mMode == WaveScene.Mode.FFT) {
             s.mFftSizeChanged = false;
@@ -165,11 +168,10 @@ public class MusicVisWaveGL extends GLESScene {
         GLES30.glClearColor(s.mBgColor[0], s.mBgColor[1], s.mBgColor[2], 1.0f);
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
 
-        if (symmetry != WaveScene.Symmetry.NONE) {
+        if (symmetry.usesAdditiveBlending()) {
             drawSymmetry(s, symmetry);
         } else if (s.mRecolorEnabled && mColorProgram != 0) {
             GLES30.glUseProgram(mColorProgram);
-            GLES30.glUniformMatrix4fv(mColorMvpLoc, 1, false, s.mMvp, 0);
             GLES30.glUniform1i(mColorSamplerLoc, 0);
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mGreyTextureId);
@@ -180,14 +182,12 @@ public class MusicVisWaveGL extends GLESScene {
             GLES30.glVertexAttribPointer(mColorTexLoc, 2, GLES30.GL_FLOAT, false, 0, mTexBuffer);
             GLES30.glVertexAttribPointer(
                     mColorAdjustLoc, 3, GLES30.GL_FLOAT, false, 0, mAdjustBuffer);
-            int dm = s.mUseTriangleStrip ? GLES30.GL_TRIANGLE_STRIP : GLES30.GL_LINES;
-            GLES30.glDrawArrays(dm, 0, WaveScene.LINE_COUNT * 2);
+            drawBands(s, symmetry, mColorMvpLoc);
             GLES30.glDisableVertexAttribArray(mColorPosLoc);
             GLES30.glDisableVertexAttribArray(mColorTexLoc);
             GLES30.glDisableVertexAttribArray(mColorAdjustLoc);
         } else {
             GLES30.glUseProgram(mProgram);
-            GLES30.glUniformMatrix4fv(mMvpLoc, 1, false, s.mMvp, 0);
             GLES30.glUniform1i(mSamplerLoc, 0);
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, mTextureId);
@@ -195,8 +195,7 @@ public class MusicVisWaveGL extends GLESScene {
             GLES30.glEnableVertexAttribArray(mTexLoc);
             GLES30.glVertexAttribPointer(mPosLoc, 2, GLES30.GL_FLOAT, false, 0, mPosBuffer);
             GLES30.glVertexAttribPointer(mTexLoc, 2, GLES30.GL_FLOAT, false, 0, mTexBuffer);
-            int dm = s.mUseTriangleStrip ? GLES30.GL_TRIANGLE_STRIP : GLES30.GL_LINES;
-            GLES30.glDrawArrays(dm, 0, WaveScene.LINE_COUNT * 2);
+            drawBands(s, symmetry, mMvpLoc);
             GLES30.glDisableVertexAttribArray(mPosLoc);
             GLES30.glDisableVertexAttribArray(mTexLoc);
         }
@@ -216,14 +215,20 @@ public class MusicVisWaveGL extends GLESScene {
         GLES30.glVertexAttribPointer(mKaleidoTexLoc, 2, GLES30.GL_FLOAT, false, 0, mTexBuffer);
         GLES30.glUniform1f(mKaleidoIntensityLoc, KALEIDO_INTENSITY);
         GLES30.glUniform3fv(mKaleidoAdjustLoc, 1, s.mAdjustData, 0);
-        int dm = s.mUseTriangleStrip ? GLES30.GL_TRIANGLE_STRIP : GLES30.GL_LINES;
-        for (int i = 0; i < symmetry.copies; i++) {
-            GLES30.glUniformMatrix4fv(mKaleidoMvpLoc, 1, false, s.mSymmetryMvps[i], 0);
-            GLES30.glDrawArrays(dm, 0, WaveScene.LINE_COUNT * 2);
-        }
+        drawBands(s, symmetry, mKaleidoMvpLoc);
         GLES30.glDisableVertexAttribArray(mKaleidoPosLoc);
         GLES30.glDisableVertexAttribArray(mKaleidoTexLoc);
         GLES30.glDisable(GLES30.GL_BLEND);
+    }
+
+    private static void drawBands(WaveScene s, WaveScene.Symmetry symmetry, int mvpLoc) {
+        int drawMode = s.mUseTriangleStrip ? GLES30.GL_TRIANGLE_STRIP : GLES30.GL_LINES;
+        int bands = Math.max(1, symmetry.copies);
+        for (int i = 0; i < bands; i++) {
+            float[] mvp = symmetry == WaveScene.Symmetry.NONE ? s.mMvp : s.mSymmetryMvps[i];
+            GLES30.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0);
+            GLES30.glDrawArrays(drawMode, 0, WaveScene.LINE_COUNT * 2);
+        }
     }
 
     @Override

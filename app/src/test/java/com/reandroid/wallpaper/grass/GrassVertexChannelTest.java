@@ -1,5 +1,6 @@
 package com.reandroid.wallpaper.grass;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -26,7 +27,7 @@ public class GrassVertexChannelTest {
     }
 
     private static final String GLES_FS = "src/main/assets/grass/shaders/GLES/grass_grass_fs.glsl";
-    private static final String VK_FS = "src/main/shaders/grassvk_grass.frag";
+    private static final String VK_FS = "src/main/shaders/grass/grassvk_grass.frag";
 
     /**
      * 输出 alpha 必须是采样到的轮廓 {@code a}，不能再乘 {@code vColor.a}
@@ -51,23 +52,12 @@ public class GrassVertexChannelTest {
         assertFalse("构建器还在往 alpha 里写常数 1.0f", builder.contains("b, 1.0f, 0.0f, 0.0f)"));
     }
 
-    /**
-     * 草叶顶点的字节数与 C++ 那边的 {@code GrassVertex} 必须对上。
-     *
-     * <p>顶点数据是 Java 侧拼好、JNI 用 {@code memcpy(..., count * sizeof(GrassVertex))}
-     * 整块搬进映射缓冲的。两边尺寸一旦不一致，搬过去的就是**错位的几何** —— 不崩溃、
-     * 不报错，只是草长得乱七八糟。C++ 那个 {@code static_assert} 只保证自己那一侧自洽，
-     * 跨语言的这一半只有这里能守。
-     */
+    /** The Vulkan vertex declaration uses all four attributes in each packed blade vertex. */
     @Test
-    public void theVertexSizeMatchesTheCppStruct() throws Exception {
-        String cpp = read("src/main/jni/grassvk_jni.cpp");
-        int bytes = GrassRenderDataBuilder.FLOATS_PER_GRASS_VERTEX * 4;
-
-        assertTrue(
-                "grassvk_jni.cpp 里的 GrassVertex 不是 " + bytes + " 字节："
-                        + "FLOATS_PER_GRASS_VERTEX 与 C++ 结构体对不上了",
-                cpp.contains("static_assert(sizeof(GrassVertex) == " + bytes));
+    public void theVertexSizeMatchesTheVulkanAttributes() throws Exception {
+        String delegate = read("src/main/java/com/reandroid/wallpaper/grass/GrassVkDelegate.java");
+        assertTrue(delegate.contains("new int[] {2, 4, 2, 1}, GRASS_STRIDE"));
+        assertEquals(2 + 4 + 2 + 1, GrassRenderDataBuilder.FLOATS_PER_GRASS_VERTEX);
     }
 
     /**

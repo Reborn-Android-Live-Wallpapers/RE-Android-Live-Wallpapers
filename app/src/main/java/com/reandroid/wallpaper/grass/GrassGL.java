@@ -271,14 +271,28 @@ public class GrassGL extends GLESScene {
         mStarRenderer.setViewport(width, height);
     }
 
-    // ---- Tap interaction（移植自原版 MTK grass）----
+    // ---- 触摸：点击撒粒子 + 滑动交互（场景内部按模式决定是否处理滑动）----
 
     @Override
     public void onTouchEvent(MotionEvent event) {
-        // 桌面与预览统一走触摸事件（系统触摸必达，fall/forest 同模式）。
-        // 不再依赖 tap 命令，避免与触摸双触发。
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            mScene.addTap(event.getX(), event.getY());
+        if (event == null) {
+            return;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                // 桌面与预览统一走触摸事件（系统触摸必达，fall/forest 同模式）。
+                // 不再依赖 tap 命令，避免与触摸双触发。
+                mScene.onTouchDown(event.getX(), event.getY(), event.getEventTime());
+                break;
+            case MotionEvent.ACTION_MOVE:
+                mScene.onTouchMove(event.getX(), event.getY(), event.getEventTime());
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                mScene.onTouchUp();
+                break;
+            default:
+                break;
         }
     }
 

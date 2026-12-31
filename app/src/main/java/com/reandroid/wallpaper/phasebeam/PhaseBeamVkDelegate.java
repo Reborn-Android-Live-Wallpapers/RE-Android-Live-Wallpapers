@@ -110,7 +110,7 @@ final class PhaseBeamVkDelegate extends VkPassRendererDelegate {
         if (mScene == null) return;
         if (prefs != null) mScene.setPluginPrefs(prefs);
         // 主题/重上色也是 prefs 的一部分，必须整份重读 —— 与 PhaseBeamGL.setPluginPrefs 一致。
-        mScene.reloadPreferences(context.getResources());
+        mScene.reloadPreferences();
         mScene.loadBackgroundMesh(context, meshAsset());
     }
 
@@ -140,8 +140,8 @@ final class PhaseBeamVkDelegate extends VkPassRendererDelegate {
         scene.createTexture("dotTex");
 
         mBgPass = scene.add(new VkPass(
-                        "shaders/phasebeam_vk_bg.vert.spv",
-                        "shaders/phasebeam_vk_bg.frag.spv",
+                        "phasebeam/shaders/Vulkan/phasebeam_vk_bg.vert.spv",
+                        "phasebeam/shaders/Vulkan/phasebeam_vk_bg.frag.spv",
                         new int[] {3, 1, 4, 3},
                         BG_STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,
@@ -150,8 +150,8 @@ final class PhaseBeamVkDelegate extends VkPassRendererDelegate {
                 .pushConstants(PUSH_BYTES);
 
         mBeamPass = scene.add(new VkPass(
-                        "shaders/phasebeam_vk_dot.vert.spv",
-                        "shaders/phasebeam_vk_dot.frag.spv",
+                        "phasebeam/shaders/Vulkan/phasebeam_vk_dot.vert.spv",
+                        "phasebeam/shaders/Vulkan/phasebeam_vk_dot.frag.spv",
                         new int[] {2, 2, 1, 3},
                         POINT_STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,
@@ -161,8 +161,8 @@ final class PhaseBeamVkDelegate extends VkPassRendererDelegate {
         mBeamPass.texture(0, "beamTex");
 
         mDotPass = scene.add(new VkPass(
-                        "shaders/phasebeam_vk_dot.vert.spv",
-                        "shaders/phasebeam_vk_dot.frag.spv",
+                        "phasebeam/shaders/Vulkan/phasebeam_vk_dot.vert.spv",
+                        "phasebeam/shaders/Vulkan/phasebeam_vk_dot.frag.spv",
                         new int[] {2, 2, 1, 3},
                         POINT_STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,

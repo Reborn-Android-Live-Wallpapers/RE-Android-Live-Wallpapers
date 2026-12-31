@@ -90,12 +90,12 @@ final class EarthVkDelegate extends VkPassRendererDelegate {
 
     private static final int HALO_PUSH_BYTES = HALO_PUSH_FLOATS * 4; // 64
 
-    private static final String PLANET_VERT = "shaders/earth_planet_vk.vert.spv";
-    private static final String PLANET_FRAG = "shaders/earth_planet_vk.frag.spv";
-    private static final String SKY_VERT = "shaders/earth_sky_vk.vert.spv";
-    private static final String SKY_FRAG = "shaders/earth_sky_vk.frag.spv";
-    private static final String HALO_VERT = "shaders/earth_halo_vk.vert.spv";
-    private static final String HALO_FRAG = "shaders/earth_halo_vk.frag.spv";
+    private static final String PLANET_VERT = "earth/shaders/Vulkan/earth_planet_vk.vert.spv";
+    private static final String PLANET_FRAG = "earth/shaders/Vulkan/earth_planet_vk.frag.spv";
+    private static final String SKY_VERT = "earth/shaders/Vulkan/earth_sky_vk.vert.spv";
+    private static final String SKY_FRAG = "earth/shaders/Vulkan/earth_sky_vk.frag.spv";
+    private static final String HALO_VERT = "earth/shaders/Vulkan/earth_halo_vk.vert.spv";
+    private static final String HALO_FRAG = "earth/shaders/Vulkan/earth_halo_vk.frag.spv";
 
     private static final String GLOBE_BUFFER = "globe";
     private static final String HALO_BUFFER = "halo";
@@ -403,7 +403,7 @@ final class EarthVkDelegate extends VkPassRendererDelegate {
     private void loadGlobe() {
         if (mGlobeFailed) return;
         if (mGlobe == null) {
-            try (InputStream in = context.getAssets().open("earth/data/globe.obj")) {
+            try (InputStream in = AssetLoader.open(context, "earth/data/globe.obj")) {
                 mGlobe = EarthGlobe.load(in);
             } catch (Exception e) {
                 Log.e(TAG, "球体网格加载失败，本次只渲染光晕", e);

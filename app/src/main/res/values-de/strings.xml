@@ -41,6 +41,8 @@
     <string name="action_clear_debug_log">Protokollpuffer leeren</string>
     <string name="action_debug_location_override">Debug-Standort überschreiben</string>
     <string name="action_export_debug_log">Debug-Protokoll exportieren</string>
+    <string name="action_export_settings">Hintergrundeinstellungen exportieren</string>
+    <string name="action_import_settings">Hintergrundeinstellungen importieren</string>
     <string name="app_name">REAndroid Live Wallpapers</string>
     <string name="app_version_summary">Version: %1$s</string>
     <string name="check_for_updates">Nach Updates suchen</string>
@@ -92,8 +94,8 @@
     <string name="pref_open_wallpaper_picker_failed">Hintergrundvorschau nicht unterstützt</string>
     <string name="pref_openweather_api_key_title">OpenWeather API-Schlüssel</string>
     <string name="pref_use_vulkan_summary">Experimentell, noch nicht stabil. Tapete neu anwenden.</string>
-    <string name="pref_use_vulkan_unsupported">Dieses Gerät unterstützt kein Vulkan.</string>
     <string name="pref_use_vulkan_title">Vulkan-Renderer</string>
+    <string name="pref_use_vulkan_unsupported">Dieses Gerät unterstützt kein Vulkan.</string>
     <string name="pref_weather_api_guide_common">Schritt 6: Fehlerbehebung\n- Überprüfen Sie, ob der Schlüssel vollständig ohne zusätzliche Leerzeichen oder Zeilenumbrüche kopiert wurde.\n- Ein neuer API-Schlüssel kann 10–30 Minuten zur Aktivierung benötigen; warten Sie und versuchen Sie es erneut.\n- Stellen Sie sicher, dass die Standortberechtigung in der App aktiviert ist.</string>
     <string name="pref_weather_api_guide_illustration">API-Tutorialabbildung</string>
     <string name="pref_weather_api_guide_intro">OpenWeather API-Schlüssel Einrichtungs- und Konfigurationsanleitung.</string>
@@ -138,16 +140,12 @@
     <string name="reset_all_settings_done">Alle Einstellungen auf Standard zurückgesetzt</string>
     <string name="reset_all_settings_message">Alle Hintergrund- und globalen Einstellungen auf ihre Standardwerte zurücksetzen?</string>
     <string name="reset_all_settings_title">Alle Standardeinstellungen wiederherstellen</string>
-    <string name="action_export_settings">Einstellungen exportieren</string>
-    <string name="action_import_settings">Einstellungen importieren</string>
-    <string name="settings_export_done">Einstellungen exportiert.</string>
-    <string name="settings_import_confirm">Beim Import werden gleichnamige Einstellungen überschrieben. Fortfahren?</string>
-    <string name="settings_import_done">Einstellungen importiert. Wallpaper erneut anwenden.</string>
-    <string name="settings_export_import_failed">Import/Export der Einstellungen fehlgeschlagen.</string>
-    <string name="update_signature_change_message">Dieses Update ändert das Signaturzertifikat. Exportiere zuerst deine Einstellungen, deinstalliere diese Version und installiere die neue von der Release-Seite. Nach der Neuinstallation kannst du die Einstellungen importieren.</string>
-    <string name="update_open_release_page">Release-Seite öffnen</string>
     <string name="reset_current_settings_summary">Die Einstellungen dieses Hintergrunds auf Standard zurücksetzen</string>
     <string name="reset_current_settings_title">Standardeinstellungen wiederherstellen</string>
+    <string name="settings_export_done">Einstellungen exportiert.</string>
+    <string name="settings_export_import_failed">Import/Export der Einstellungen fehlgeschlagen.</string>
+    <string name="settings_import_confirm">Beim Import werden gleichnamige Einstellungen überschrieben. Fortfahren?</string>
+    <string name="settings_import_done">Einstellungen importiert. Wallpaper erneut anwenden.</string>
     <string name="settings_title">Live-Hintergrundeinstellungen</string>
     <string name="up_to_date_message">Sie sind auf dem neuesten Stand (v%1$s)</string>
     <string name="update_available_title">Neue Version v%1$s</string>
@@ -157,6 +155,37 @@
     <string name="update_downloading_title">Update wird heruntergeladen…</string>
     <string name="update_later_button">Später</string>
     <string name="update_open_failed">Link konnte nicht geöffnet werden</string>
+    <string name="update_open_release_page">Release-Seite öffnen</string>
+    <string name="update_signature_change_message">Dieses Update ändert das Signaturzertifikat. Exportiere zuerst deine Einstellungen, deinstalliere diese Version und installiere die neue von der Release-Seite. Nach der Neuinstallation kannst du die Einstellungen importieren.</string>
+    <!-- 未翻译: wallpaper_pack_batch_confirm_title -->
+    <!-- 未翻译: wallpaper_pack_batch_confirmation -->
+    <!-- 未翻译: wallpaper_pack_batch_empty -->
+    <!-- 未翻译: wallpaper_pack_batch_import -->
+    <!-- 未翻译: wallpaper_pack_batch_result -->
+    <!-- 未翻译: wallpaper_pack_batch_row -->
+    <!-- 未翻译: wallpaper_pack_batch_select_all -->
+    <!-- 未翻译: wallpaper_pack_batch_skipped -->
+    <!-- 未翻译: wallpaper_pack_batch_title -->
+    <!-- 未翻译: wallpaper_pack_choice -->
+    <!-- 未翻译: wallpaper_pack_confirm_install -->
+    <!-- 未翻译: wallpaper_pack_confirmation -->
+    <!-- 未翻译: wallpaper_pack_confirmation_title -->
+    <!-- 未翻译: wallpaper_pack_delete -->
+    <!-- 未翻译: wallpaper_pack_delete_config -->
+    <!-- 未翻译: wallpaper_pack_delete_config_failed -->
+    <!-- 未翻译: wallpaper_pack_delete_confirm -->
+    <!-- 未翻译: wallpaper_pack_delete_done -->
+    <!-- 未翻译: wallpaper_pack_delete_empty -->
+    <!-- 未翻译: wallpaper_pack_delete_failed -->
+    <!-- 未翻译: wallpaper_pack_import -->
+    <!-- 未翻译: wallpaper_pack_import_failed -->
+    <!-- 未翻译: wallpaper_pack_import_success -->
+    <!-- 未翻译: wallpaper_pack_invalid_signature -->
+    <!-- 未翻译: wallpaper_pack_status_invalid -->
+    <!-- 未翻译: wallpaper_pack_status_third_party -->
+    <!-- 未翻译: wallpaper_pack_status_unsigned -->
+    <!-- 未翻译: wallpaper_pack_third_party_signature -->
+    <!-- 未翻译: wallpaper_pack_unsigned -->
     <string name="wallpapers">REAndroid Live Wallpapers</string>
     <string name="weather_toolbar_title">Wettereinstellungen</string>
 </resources>

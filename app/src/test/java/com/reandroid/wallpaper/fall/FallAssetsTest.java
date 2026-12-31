@@ -39,14 +39,15 @@ public class FallAssetsTest {
             new File("src/main/assets/fall/shaders/GLES/fall_water_fs.glsl");
     private static final File LEAF_FS = new File("src/main/assets/fall/shaders/GLES/fall_fs.glsl");
     /** VK 的两份着色器也留了一份蓝藻的场，常量同样要逐条相等。 */
-    private static final File VK_WATER_FS = new File("src/main/shaders/fallvk_water.frag");
+    private static final File VK_WATER_FS = new File("src/main/shaders/fall/fallvk_water.frag");
 
-    private static final File VK_LEAF_FS = new File("src/main/shaders/fallvk_leaf.frag");
+    private static final File VK_LEAF_FS = new File("src/main/shaders/fall/fallvk_leaf.frag");
 
     private static final File GLOW_BLUR_GLES =
             new File("src/main/assets/fall/shaders/GLES/glow_blur_fs.glsl");
 
-    private static final File GLOW_BLUR_VK = new File("src/main/shaders/fallvk_glow_blur.frag");
+    private static final File GLOW_BLUR_VK =
+            new File("src/main/shaders/fall/fallvk_glow_blur.frag");
     /** 只为了核对 {@code STAR_WRAP_MS} —— 它与着色器的 STAR_WRAP_S 是一对。 */
     private static final File FALL_GL =
             new File("src/main/java/com/reandroid/wallpaper/fall/FallGL.java");

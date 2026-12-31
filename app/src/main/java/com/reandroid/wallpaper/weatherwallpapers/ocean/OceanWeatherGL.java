@@ -430,6 +430,7 @@ public class OceanWeatherGL extends GLESScene {
                 mScene.mOffset,
                 mScene.mLandscape,
                 mScene.mFillScaleY,
+                mScene.mProjectionMatrix[5],
                 mSkyA,
                 mSkyB,
                 mSkyC,

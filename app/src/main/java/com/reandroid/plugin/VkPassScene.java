@@ -1,7 +1,14 @@
 package com.reandroid.plugin;
 
+import android.content.Context;
+import android.util.Log;
+
+import com.reandroid.utils.AssetLoader;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 场景描述：pass 列表 + 缓冲/纹理。
@@ -22,10 +29,12 @@ public final class VkPassScene {
     public static final int ADDRESS_CLAMP_TO_EDGE = 2;
 
     private final long handle;
+    private final Context context;
     private final List<VkPass> passes = new ArrayList<>();
 
-    VkPassScene(long handle) {
+    VkPassScene(long handle, Context context) {
         this.handle = handle;
+        this.context = context;
     }
 
     public VkPass add(VkPass pass) {
@@ -39,6 +48,18 @@ public final class VkPassScene {
 
     public void createBuffer(String name, int strideBytes, int capacityVertices, boolean dynamic) {
         VkPassNative.nCreateBuffer(handle, name, strideBytes, capacityVertices, dynamic);
+    }
+
+    public void createIndexBuffer(String name, int capacityIndices) {
+        VkPassNative.nCreateDataBuffer(handle, name, Short.BYTES, capacityIndices, true);
+    }
+
+    public void createUniformBuffer(String name, int capacityBytes) {
+        VkPassNative.nCreateDataBuffer(handle, name, 1, capacityBytes, false);
+    }
+
+    public void createRenderTarget(String name, float scale) {
+        VkPassNative.nCreateRenderTarget(handle, name, scale);
     }
 
     public void createTexture(String name) {
@@ -74,8 +95,19 @@ public final class VkPassScene {
         VkPassNative.nSetTexture(handle, name, argb, width, height);
     }
 
+    public void setMaskTexture(String name, byte[] red, int width, int height) {
+        VkPassNative.nSetTextureBytes(handle, name, red, width, height, false);
+    }
+
+    public void setAstcTexture(String name, byte[] blocks, int width, int height) {
+        VkPassNative.nSetTextureBytes(handle, name, blocks, width, height, true);
+    }
+
     void commit() {
+        Set<String> shaderPaths = new HashSet<>();
         for (VkPass pass : passes) {
+            registerShader(shaderPaths, pass.vsAsset);
+            registerShader(shaderPaths, pass.fsAsset);
             int[] factors = pass.resolveBlendFactors();
             pass.index = VkPassNative.nAddPass(
                     handle,
@@ -98,7 +130,26 @@ public final class VkPassScene {
             for (VkPass.TextureBinding texture : pass.textures) {
                 VkPassNative.nBindTexture(handle, pass.index, texture.binding, texture.name);
             }
+            if (pass.indexBufferName != null || pass.uniformBufferName != null) {
+                VkPassNative.nBindBuffers(
+                        handle, pass.index, pass.indexBufferName, pass.uniformBufferName);
+            }
+            if (pass.postProcessTarget != null) {
+                VkPassNative.nConfigurePostProcess(handle, pass.index, pass.postProcessTarget);
+            }
         }
+    }
+
+    private void registerShader(Set<String> shaderPaths, String path) {
+        if (path == null || path.isEmpty() || !shaderPaths.add(path)) return;
+        byte[] code;
+        try {
+            code = AssetLoader.readBytes(context, path);
+        } catch (IllegalStateException e) {
+            Log.e("VkPassScene", "Cannot load Vulkan shader " + path, e);
+            return;
+        }
+        VkPassNative.nRegisterShader(handle, path, code);
     }
 
     /** GLES 的四种混合模式翻译成 VkBlendFactor 数值。 */

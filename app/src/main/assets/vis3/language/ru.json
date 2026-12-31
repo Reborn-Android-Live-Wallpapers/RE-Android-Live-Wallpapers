@@ -55,5 +55,6 @@
   "vis3_symmetry": "Симметрия",
   "vis3_symmetry_label_none": "Выкл.",
   "vis3_symmetry_label_kaleidoscope": "Калейдоскоп",
-  "vis3_symmetry_label_cross": "Крестовая симметрия"
+  "vis3_symmetry_label_cross": "Крестовая симметрия",
+  "vis3_symmetry_label_x": "X-образная симметрия"
 }

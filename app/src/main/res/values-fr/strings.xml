@@ -41,6 +41,8 @@
     <string name="action_clear_debug_log">Vider le tampon de journal</string>
     <string name="action_debug_location_override">Remplacer la position de débogage</string>
     <string name="action_export_debug_log">Exporter le journal de débogage</string>
+    <string name="action_export_settings">Exporter les paramètres des fonds d’écran</string>
+    <string name="action_import_settings">Importer les paramètres des fonds d’écran</string>
     <string name="app_name">REAndroid Fonds d’écran animés</string>
     <string name="app_version_summary">Version : %1$s</string>
     <string name="check_for_updates">Rechercher les mises à jour</string>
@@ -92,8 +94,8 @@
     <string name="pref_open_wallpaper_picker_failed">Aperçu du fond d’écran non pris en charge</string>
     <string name="pref_openweather_api_key_title">Clé API OpenWeather</string>
     <string name="pref_use_vulkan_summary">Expérimental, pas encore stable. Réappliquer le fond d écran.</string>
-    <string name="pref_use_vulkan_unsupported">Cet appareil ne prend pas en charge Vulkan.</string>
     <string name="pref_use_vulkan_title">Moteur de rendu Vulkan</string>
+    <string name="pref_use_vulkan_unsupported">Cet appareil ne prend pas en charge Vulkan.</string>
     <string name="pref_weather_api_guide_common">Étape 6 : Dépannage\n- Vérifiez que la clé est copiée entièrement sans espaces ni sauts de ligne supplémentaires.\n- Une nouvelle clé API peut prendre 10 à 30 minutes pour s’activer ; attendez et réessayez.\n- Assurez-vous que l’autorisation de localisation est activée dans l’application.</string>
     <string name="pref_weather_api_guide_illustration">Illustration du tutoriel API</string>
     <string name="pref_weather_api_guide_intro">Guide de configuration de la clé API OpenWeather.</string>
@@ -138,16 +140,12 @@
     <string name="reset_all_settings_done">Tous les paramètres ont été rétablis par défaut</string>
     <string name="reset_all_settings_message">Restaurer tous les paramètres des fonds d’écran et globaux à leurs valeurs par défaut ?</string>
     <string name="reset_all_settings_title">Restaurer tous les paramètres par défaut</string>
-    <string name="action_export_settings">Exporter les paramètres</string>
-    <string name="action_import_settings">Importer les paramètres</string>
-    <string name="settings_export_done">Paramètres exportés.</string>
-    <string name="settings_import_confirm">L’import écrase les paramètres du même nom. Continuer ?</string>
-    <string name="settings_import_done">Paramètres importés. Réappliquez le fond d’écran.</string>
-    <string name="settings_export_import_failed">Échec de l’import/export des paramètres.</string>
-    <string name="update_signature_change_message">Cette mise à jour change le certificat de signature. Exportez d’abord vos paramètres, désinstallez cette version, puis installez la nouvelle depuis la page des versions. Vous pourrez importer les paramètres après réinstallation.</string>
-    <string name="update_open_release_page">Ouvrir la page des versions</string>
     <string name="reset_current_settings_summary">Restaurer les paramètres de ce fond d’écran aux valeurs par défaut</string>
     <string name="reset_current_settings_title">Restaurer les paramètres par défaut</string>
+    <string name="settings_export_done">Paramètres exportés.</string>
+    <string name="settings_export_import_failed">Échec de l’import/export des paramètres.</string>
+    <string name="settings_import_confirm">L’import écrase les paramètres du même nom. Continuer ?</string>
+    <string name="settings_import_done">Paramètres importés. Réappliquez le fond d’écran.</string>
     <string name="settings_title">Paramètres des fonds d’écran animés</string>
     <string name="up_to_date_message">Vous utilisez la dernière version (v%1$s)</string>
     <string name="update_available_title">Nouvelle version v%1$s</string>
@@ -157,6 +155,37 @@
     <string name="update_downloading_title">Téléchargement de la mise à jour…</string>
     <string name="update_later_button">Plus tard</string>
     <string name="update_open_failed">Impossible d ouvrir le lien</string>
+    <string name="update_open_release_page">Ouvrir la page des versions</string>
+    <string name="update_signature_change_message">Cette mise à jour change le certificat de signature. Exportez d’abord vos paramètres, désinstallez cette version, puis installez la nouvelle depuis la page des versions. Vous pourrez importer les paramètres après réinstallation.</string>
+    <!-- 未翻译: wallpaper_pack_batch_confirm_title -->
+    <!-- 未翻译: wallpaper_pack_batch_confirmation -->
+    <!-- 未翻译: wallpaper_pack_batch_empty -->
+    <!-- 未翻译: wallpaper_pack_batch_import -->
+    <!-- 未翻译: wallpaper_pack_batch_result -->
+    <!-- 未翻译: wallpaper_pack_batch_row -->
+    <!-- 未翻译: wallpaper_pack_batch_select_all -->
+    <!-- 未翻译: wallpaper_pack_batch_skipped -->
+    <!-- 未翻译: wallpaper_pack_batch_title -->
+    <!-- 未翻译: wallpaper_pack_choice -->
+    <!-- 未翻译: wallpaper_pack_confirm_install -->
+    <!-- 未翻译: wallpaper_pack_confirmation -->
+    <!-- 未翻译: wallpaper_pack_confirmation_title -->
+    <!-- 未翻译: wallpaper_pack_delete -->
+    <!-- 未翻译: wallpaper_pack_delete_config -->
+    <!-- 未翻译: wallpaper_pack_delete_config_failed -->
+    <!-- 未翻译: wallpaper_pack_delete_confirm -->
+    <!-- 未翻译: wallpaper_pack_delete_done -->
+    <!-- 未翻译: wallpaper_pack_delete_empty -->
+    <!-- 未翻译: wallpaper_pack_delete_failed -->
+    <!-- 未翻译: wallpaper_pack_import -->
+    <!-- 未翻译: wallpaper_pack_import_failed -->
+    <!-- 未翻译: wallpaper_pack_import_success -->
+    <!-- 未翻译: wallpaper_pack_invalid_signature -->
+    <!-- 未翻译: wallpaper_pack_status_invalid -->
+    <!-- 未翻译: wallpaper_pack_status_third_party -->
+    <!-- 未翻译: wallpaper_pack_status_unsigned -->
+    <!-- 未翻译: wallpaper_pack_third_party_signature -->
+    <!-- 未翻译: wallpaper_pack_unsigned -->
     <string name="wallpapers">REAndroid Fonds d’écran animés</string>
     <string name="weather_toolbar_title">Paramètres météo</string>
 </resources>

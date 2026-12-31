@@ -101,4 +101,39 @@ public class VersionInfoDownloadTest {
         List<VersionInfo.Download> options = info.downloadOptionsFor(VersionInfo.Source.UNKNOWN);
         assertEquals(2, options.size());
     }
+
+    @Test
+    public void stage3IgnoresFullEditionManifestLinks() {
+        VersionInfo.Download full = direct("https://cdn.example/app-release.apk");
+        VersionInfo.Download mirror = external("https://pan.example/full", "网盘");
+        VersionInfo info = with(full, mirror);
+
+        for (VersionInfo.Source source : VersionInfo.Source.values()) {
+            info.source = source;
+            assertTrue(UpdateDownloader.downloadOptions(info, true).isEmpty());
+            assertEquals(
+                    info.downloadOptionsFor(source), UpdateDownloader.downloadOptions(info, false));
+        }
+        String stage3Url = "https://github.com/Reborn-Android-Live-Wallpapers/"
+                + "RE-Android-Live-Wallpapers/releases/download/v2.0/app-releaseStage3.apk";
+        assertEquals(stage3Url, UpdateDownloader.downloadUrl(info.versionName, full, true));
+        assertEquals(stage3Url, UpdateDownloader.downloadUrl(info.versionName, null, true));
+    }
+
+    @Test
+    public void fullReleaseKeepsItsDirectLinkAndDefaultAsset() {
+        VersionInfo.Download full = direct("https://cdn.example/app-release.apk");
+        assertEquals(full.url, UpdateDownloader.downloadUrl("2.0", full, false));
+        assertEquals(
+                "https://github.com/Reborn-Android-Live-Wallpapers/"
+                        + "RE-Android-Live-Wallpapers/releases/download/v2.0/app-release.apk",
+                UpdateDownloader.downloadUrl("2.0", null, false));
+    }
+
+    @Test
+    public void editionsUseSeparateFilesInDownloads() {
+        assertEquals("REWallpapers_v2.0.apk", UpdateDownloader.downloadFilename("2.0", false));
+        assertEquals(
+                "REWallpapers_v2.0_Stage3.apk", UpdateDownloader.downloadFilename("2.0", true));
+    }
 }

@@ -70,10 +70,14 @@ final class LuminescenceVkDelegate extends VkPassRendererDelegate {
     private static final int MESH_LANDSCAPE_TOP = 2;
     private static final int MESH_LANDSCAPE_BOTTOM = 3;
 
-    private static final String SPRITE_VERT = "shaders/luminescence_vk_sprite.vert.spv";
-    private static final String SPRITE_FRAG = "shaders/luminescence_vk_sprite.frag.spv";
-    private static final String MESH_VERT = "shaders/luminescence_vk_mesh.vert.spv";
-    private static final String MESH_FRAG = "shaders/luminescence_vk_mesh.frag.spv";
+    private static final String SPRITE_VERT =
+            "luminescence/shaders/Vulkan/luminescence_vk_sprite.vert.spv";
+    private static final String SPRITE_FRAG =
+            "luminescence/shaders/Vulkan/luminescence_vk_sprite.frag.spv";
+    private static final String MESH_VERT =
+            "luminescence/shaders/Vulkan/luminescence_vk_mesh.vert.spv";
+    private static final String MESH_FRAG =
+            "luminescence/shaders/Vulkan/luminescence_vk_mesh.frag.spv";
 
     private static final String SPRITE_BUFFER = "luminescence_sprite";
     private static final String[] MESH_BUFFERS = {

@@ -5,11 +5,12 @@
       "key": "vis3_symmetry",
       "title": "vis3_symmetry",
       "default": "none",
-      "values": ["none", "kaleidoscope", "cross"],
+      "values": ["none", "kaleidoscope", "cross", "x"],
       "labels": [
         "vis3_symmetry_label_none",
         "vis3_symmetry_label_kaleidoscope",
-        "vis3_symmetry_label_cross"
+        "vis3_symmetry_label_cross",
+        "vis3_symmetry_label_x"
       ],
       "legacySwitch": {
         "key": "vis3_kaleidoscope",

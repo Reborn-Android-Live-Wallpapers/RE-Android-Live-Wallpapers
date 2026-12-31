@@ -74,12 +74,12 @@ final class FlowVkDelegate extends VkPassRendererDelegate {
 
     private static final int PARTICLE_PUSH_BYTES = PARTICLE_PUSH_FLOATS * 4;
 
-    private static final String BG_VERT = "shaders/flow_vk_bg.vert.spv";
-    private static final String BG_FRAG = "shaders/flow_vk_bg.frag.spv";
-    private static final String RIPPLE_VERT = "shaders/flow_vk_ripple.vert.spv";
-    private static final String RIPPLE_FRAG = "shaders/flow_vk_ripple.frag.spv";
-    private static final String PARTICLE_VERT = "shaders/flow_vk_particle.vert.spv";
-    private static final String PARTICLE_FRAG = "shaders/flow_vk_particle.frag.spv";
+    private static final String BG_VERT = "flow/shaders/Vulkan/flow_vk_bg.vert.spv";
+    private static final String BG_FRAG = "flow/shaders/Vulkan/flow_vk_bg.frag.spv";
+    private static final String RIPPLE_VERT = "flow/shaders/Vulkan/flow_vk_ripple.vert.spv";
+    private static final String RIPPLE_FRAG = "flow/shaders/Vulkan/flow_vk_ripple.frag.spv";
+    private static final String PARTICLE_VERT = "flow/shaders/Vulkan/flow_vk_particle.vert.spv";
+    private static final String PARTICLE_FRAG = "flow/shaders/Vulkan/flow_vk_particle.frag.spv";
 
     private static final String BUF_BG = "flow_buf_bg";
     private static final String BUF_PARTICLE = "flow_buf_particle";

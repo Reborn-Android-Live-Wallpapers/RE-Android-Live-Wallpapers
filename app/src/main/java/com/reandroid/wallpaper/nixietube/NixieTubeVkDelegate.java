@@ -170,8 +170,8 @@ final class NixieTubeVkDelegate extends VkPassRendererDelegate {
         scene.createTexture(ATLAS_TEXTURE);
 
         mPass = scene.add(new VkPass(
-                        "shaders/nixietube_vk.vert.spv",
-                        "shaders/nixietube_vk.frag.spv",
+                        "nixietube/shaders/Vulkan/nixietube_vk.vert.spv",
+                        "nixietube/shaders/Vulkan/nixietube_vk.frag.spv",
                         new int[] {2, 2},
                         STRIDE_BYTES,
                         VkPass.TOPOLOGY_TRIANGLE_LIST,

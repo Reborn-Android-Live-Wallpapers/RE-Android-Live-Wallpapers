@@ -8,7 +8,7 @@ layout(set = 0, binding = 2) uniform sampler2D uSkyTex;
 // binding 3: 蓝藻的团状噪声（R8，REPEAT）
 layout(set = 0, binding = 3) uniform sampler2D uAlgaeNoise;
 
-layout(set = 0, binding = 1) uniform DropBlock {
+layout(set = 0, binding = 8) uniform DropBlock {
     vec4 u_drop[80];
     int u_dropCount;
     vec4 uSkyWeights;

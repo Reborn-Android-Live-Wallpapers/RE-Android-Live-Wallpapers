@@ -29,6 +29,7 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
     private static final int MAX_SLOTS = 96;
     /** 每个槽位最多 512 个顶点 = 85 个精灵（每个 6 顶点）。 */
     private static final int MAX_SLOT_VERTICES = 512;
+
     private static final int FLOATS_PER_VERTEX = 5; // x, y, u, v, alpha
     private static final int VERTICES_PER_SPRITE = 6; // 两个三角形
     private static final int PUSH_BYTES = 16 * 4;
@@ -111,16 +112,17 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
             scene.createBuffer(buffer, FLOATS_PER_VERTEX * 4, MAX_SLOT_VERTICES, true);
             scene.createTexture(texture);
             VkPass pass = scene.add(new VkPass(
-                    "shaders/bluesea_vk.vert.spv",
-                    "shaders/bluesea_vk.frag.spv",
-                    new int[] {2, 2, 1}, FLOATS_PER_VERTEX * 4,
-                    VkPass.TOPOLOGY_TRIANGLE_LIST, VkPass.BLEND_ALPHA))
+                            "bluesea/shaders/Vulkan/bluesea_vk.vert.spv",
+                            "bluesea/shaders/Vulkan/bluesea_vk.frag.spv",
+                            new int[] {2, 2, 1},
+                            FLOATS_PER_VERTEX * 4,
+                            VkPass.TOPOLOGY_TRIANGLE_LIST,
+                            VkPass.BLEND_ALPHA))
                     .buffer(buffer, 0)
                     .pushConstants(PUSH_BYTES);
             pass.texture(0, texture);
             mPasses[i] = pass;
-            mSlotBuffers[i] = ByteBuffer
-                    .allocateDirect(MAX_SLOT_VERTICES * FLOATS_PER_VERTEX * 4)
+            mSlotBuffers[i] = ByteBuffer.allocateDirect(MAX_SLOT_VERTICES * FLOATS_PER_VERTEX * 4)
                     .order(ByteOrder.nativeOrder());
         }
         System.arraycopy(CLIP_CORRECTION, 0, mPush, 0, 16);
@@ -136,8 +138,8 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
         float scrollOffset = -mScene.mXOffset * mWidth * 1.5f;
         float bgWidth = (mHeight > mWidth) ? (mHeight * 1.5f) : (mWidth * 2.5f);
         float bgHeight = (mHeight > mWidth) ? mHeight : (mWidth * 5.0f / 3.0f);
-        addSprite(BG_ASSET, scrollOffset + bgWidth / 2.0f, bgHeight / 2.0f,
-                bgWidth, bgHeight, 1.0f);
+        addSprite(
+                BG_ASSET, scrollOffset + bgWidth / 2.0f, bgHeight / 2.0f, bgWidth, bgHeight, 1.0f);
 
         // 水母：远平面先画
         for (int plane = 2; plane >= 0; plane--) {
@@ -149,12 +151,16 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
                 float scale = mScene.computeSwimScale(jelly, timeMs);
                 if (drawX + size < 0 || drawX - size > mWidth) continue;
 
-                addSprite(jelly.config.imageAsset,
-                        drawX, drawY, size * scale, size * scale, 1.0f);
+                addSprite(jelly.config.imageAsset, drawX, drawY, size * scale, size * scale, 1.0f);
                 float glowAlpha = mScene.computeGlowAlpha(jelly, timeMs);
                 if (glowAlpha > 0.0f) {
-                    addSprite(jelly.config.glowAsset,
-                            drawX, drawY, size * scale, size * scale, glowAlpha);
+                    addSprite(
+                            jelly.config.glowAsset,
+                            drawX,
+                            drawY,
+                            size * scale,
+                            size * scale,
+                            glowAlpha);
                 }
             }
         }
@@ -164,8 +170,13 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
         for (BlueSeaScene.Particle particle : mScene.mParticles) {
             float drawX = particle.x + particleScroll;
             if (drawX + particle.size < 0 || drawX - particle.size > mWidth) continue;
-            addSprite(PARTICLE_ASSET,
-                    drawX, particle.y, particle.size, particle.size, particle.alpha);
+            addSprite(
+                    PARTICLE_ASSET,
+                    drawX,
+                    particle.y,
+                    particle.size,
+                    particle.size,
+                    particle.alpha);
         }
 
         for (int i = 0; i < MAX_SLOTS; i++) {
@@ -182,8 +193,7 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
         }
     }
 
-    private void addSprite(String asset, float x, float y,
-                           float width, float height, float alpha) {
+    private void addSprite(String asset, float x, float y, float width, float height, float alpha) {
         if (asset == null) return;
         int slot = slotFor(asset);
         if (slot < 0) return;
@@ -212,8 +222,8 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
         mSlotSpriteCounts[slot] = sprites + 1;
     }
 
-    private static int putVertex(ByteBuffer buffer, int floatIndex,
-                                 float x, float y, float u, float v, float alpha) {
+    private static int putVertex(
+            ByteBuffer buffer, int floatIndex, float x, float y, float u, float v, float alpha) {
         buffer.putFloat(floatIndex * 4, x);
         buffer.putFloat((floatIndex + 1) * 4, y);
         buffer.putFloat((floatIndex + 2) * 4, u);
@@ -253,9 +263,6 @@ final class BlueSeaVkDelegate extends VkPassRendererDelegate {
     }
 
     private static final float[] CLIP_CORRECTION = {
-        1, 0, 0, 0,
-        0, -1, 0, 0,
-        0, 0, 0.5f, 0,
-        0, 0, 0.5f, 1,
+        1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0.5f, 1,
     };
 }

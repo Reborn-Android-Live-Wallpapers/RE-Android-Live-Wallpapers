@@ -80,8 +80,8 @@ public final class DroidVkDelegate extends VkPassRendererDelegate implements Sen
 
     private static final String SPRITE_BUFFER = "sprites";
     private static final String ATLAS_TEXTURE = "atlas";
-    private static final String VERT = "shaders/droid_vk.vert.spv";
-    private static final String FRAG = "shaders/droid_vk.frag.spv";
+    private static final String VERT = "droid/shaders/Vulkan/droid_vk.vert.spv";
+    private static final String FRAG = "droid/shaders/Vulkan/droid_vk.frag.spv";
 
     private static final long PREF_POLL_INTERVAL_MS = 1000L;
 

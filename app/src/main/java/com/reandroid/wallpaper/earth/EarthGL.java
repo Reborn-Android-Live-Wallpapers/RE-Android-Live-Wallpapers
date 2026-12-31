@@ -55,6 +55,7 @@ public class EarthGL extends GLESScene {
      * 光会永远在相机背后，晨昏线与城市灯光整个失效。
      */
     private static final float LIGHT_X = 0.0f;
+
     private static final float LIGHT_Y = 3.0f;
     private static final float LIGHT_Z = 10.0f;
     /** 原版默认材质的 ambient 分量。 */
@@ -62,7 +63,7 @@ public class EarthGL extends GLESScene {
     /** 城市灯光的增益（灯光图本身很暗，均值 RGB 只有 14,15,29）。 */
     private static final float NIGHT_GAIN = 3.0f;
     /** 近景地球的通道偏移（原版 applyColorFilter 的纯加法，{0,-49,11,38}）。 */
-    private static final float[] CLOSEUP_DELTA = { -49.0f / 255.0f, 11.0f / 255.0f, 38.0f / 255.0f };
+    private static final float[] CLOSEUP_DELTA = {-49.0f / 255.0f, 11.0f / 255.0f, 38.0f / 255.0f};
     /** 自转速度设置项的最大角度（度/秒）。默认值 20 → 恰好等于原版的 6°/s。 */
     private static final float SPIN_MAX_DEG_PER_SEC = 30.0f;
     /** 光晕四边形半宽 = 球体投影半径 × 该系数。实测光晕峰值在 0.672×半宽，取 1/0.672。 */
@@ -71,6 +72,7 @@ public class EarthGL extends GLESScene {
     private static final long CLOCK_REFRESH_MS = 60000L;
     /** 点击判定的阈值。 */
     private static final float TAP_SLOP_PX = 24.0f;
+
     private static final long TAP_MAX_MS = 400L;
     /** onTouchEvent 与 onCommand 可能都报点击，用它去重。 */
     private static final long TAP_DEBOUNCE_MS = 350L;
@@ -84,8 +86,13 @@ public class EarthGL extends GLESScene {
     // ---- programs ----
     private int mPlanetProgram;
     private int mPlanetProj, mPlanetView, mPlanetModel, mPlanetPos, mPlanetNormal, mPlanetTex;
-    private int mPlanetDay, mPlanetNight, mPlanetLightPos, mPlanetDelta, mPlanetAmbient,
-            mPlanetNightGain, mPlanetUseNight;
+    private int mPlanetDay,
+            mPlanetNight,
+            mPlanetLightPos,
+            mPlanetDelta,
+            mPlanetAmbient,
+            mPlanetNightGain,
+            mPlanetUseNight;
 
     private int mSkyProgram;
     private int mSkyProj, mSkyModelView, mSkyPos, mSkyTex, mSkySampler;
@@ -161,7 +168,7 @@ public class EarthGL extends GLESScene {
 
     @Override
     public void release() {
-        int[] programs = { mPlanetProgram, mSkyProgram, mOverlayProgram };
+        int[] programs = {mPlanetProgram, mSkyProgram, mOverlayProgram};
         for (int p : programs) {
             if (p != 0) GLES30.glDeleteProgram(p);
         }
@@ -169,10 +176,18 @@ public class EarthGL extends GLESScene {
         mSkyProgram = 0;
         mOverlayProgram = 0;
 
-        int[] textures = { mTexEarthDay, mTexEarthNight, mTexClouds, mTexMoon,
-                mTexSpecular, mTexHalo, mTexHaloCloseup, mTexSky };
+        int[] textures = {
+            mTexEarthDay,
+            mTexEarthNight,
+            mTexClouds,
+            mTexMoon,
+            mTexSpecular,
+            mTexHalo,
+            mTexHaloCloseup,
+            mTexSky
+        };
         for (int t : textures) {
-            if (t != 0) GLES30.glDeleteTextures(1, new int[] { t }, 0);
+            if (t != 0) GLES30.glDeleteTextures(1, new int[] {t}, 0);
         }
         mTexEarthDay = 0;
         mTexEarthNight = 0;
@@ -248,7 +263,7 @@ public class EarthGL extends GLESScene {
 
     private void handleTap() {
         long now = SystemClock.uptimeMillis();
-        if (now - mLastTapHandledMs < TAP_DEBOUNCE_MS) return;   // onTouchEvent 与 onCommand 去重
+        if (now - mLastTapHandledMs < TAP_DEBOUNCE_MS) return; // onTouchEvent 与 onCommand 去重
         mLastTapHandledMs = now;
         mScene.onTap();
     }
@@ -269,7 +284,7 @@ public class EarthGL extends GLESScene {
         if (mLastFrameMs != 0L) {
             dt = (timeMs - mLastFrameMs) / 1000.0f;
             if (dt < 0.0f) dt = 0.0f;
-            if (dt > 0.1f) dt = 0.1f;   // 切后台回来不跳变
+            if (dt > 0.1f) dt = 0.1f; // 切后台回来不跳变
         }
         mLastFrameMs = timeMs;
 
@@ -317,25 +332,47 @@ public class EarthGL extends GLESScene {
 
         // 地球（不透明）
         GLES30.glDisable(GLES30.GL_BLEND);
-        drawSphere(mTexEarthDay, mTexEarthNight, EarthScene.EARTH_SCALE,
-                mScene.earthAngleY(), true, delta);
+        drawSphere(
+                mTexEarthDay,
+                mTexEarthNight,
+                EarthScene.EARTH_SCALE,
+                mScene.earthAngleY(),
+                true,
+                delta);
 
         // 云层 / 高光（加色）
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
         if (mPrefClouds) {
-            drawSphere(mTexClouds, mTexClouds, EarthScene.CLOUDS_SCALE,
-                    mScene.cloudAngleY(), false, null);
+            drawSphere(
+                    mTexClouds,
+                    mTexClouds,
+                    EarthScene.CLOUDS_SCALE,
+                    mScene.cloudAngleY(),
+                    false,
+                    null);
         }
         if (!closeup && mTexSpecular != 0) {
-            drawSphere(mTexSpecular, mTexSpecular, EarthScene.SPECULAR_SCALE,
-                    EarthScene.SPECULAR_ANGLE_Y, false, null);
+            drawSphere(
+                    mTexSpecular,
+                    mTexSpecular,
+                    EarthScene.SPECULAR_SCALE,
+                    EarthScene.SPECULAR_ANGLE_Y,
+                    false,
+                    null);
         }
         GLES30.glDisable(GLES30.GL_BLEND);
 
         // 月球（不透明）
-        drawSphere(mTexMoon, mTexMoon, EarthScene.MOON_SCALE,
-                mScene.moonAngleY(), false, null, mScene.moonX(), mScene.moonZ());
+        drawSphere(
+                mTexMoon,
+                mTexMoon,
+                EarthScene.MOON_SCALE,
+                mScene.moonAngleY(),
+                false,
+                null,
+                mScene.moonX(),
+                mScene.moonZ());
 
         // ③ 光晕：屏幕空间叠加，画在最后
         if (mPrefHalo) {
@@ -344,14 +381,25 @@ public class EarthGL extends GLESScene {
     }
 
     /** 画一层球体。 */
-    private void drawSphere(int dayTex, int nightTex, float scale, float angleY,
-                            boolean useNight, float[] channelDelta) {
+    private void drawSphere(
+            int dayTex,
+            int nightTex,
+            float scale,
+            float angleY,
+            boolean useNight,
+            float[] channelDelta) {
         drawSphere(dayTex, nightTex, scale, angleY, useNight, channelDelta, 0.0f, 0.0f);
     }
 
-    private void drawSphere(int dayTex, int nightTex, float scale, float angleY,
-                            boolean useNight, float[] channelDelta,
-                            float posX, float posZ) {
+    private void drawSphere(
+            int dayTex,
+            int nightTex,
+            float scale,
+            float angleY,
+            boolean useNight,
+            float[] channelDelta,
+            float posX,
+            float posZ) {
         if (mGlobeFailed || dayTex == 0) return;
 
         Matrix.setIdentityM(mModel, 0);
@@ -393,8 +441,8 @@ public class EarthGL extends GLESScene {
         GLES30.glVertexAttribPointer(mPlanetTex, 2, GLES30.GL_FLOAT, false, stride, mGlobeVerts);
 
         mGlobeIndices.position(0);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, mGlobeTriangles * 3,
-                GLES30.GL_UNSIGNED_SHORT, mGlobeIndices);
+        GLES30.glDrawElements(
+                GLES30.GL_TRIANGLES, mGlobeTriangles * 3, GLES30.GL_UNSIGNED_SHORT, mGlobeIndices);
 
         GLES30.glDisableVertexAttribArray(mPlanetPos);
         GLES30.glDisableVertexAttribArray(mPlanetNormal);
@@ -403,8 +451,8 @@ public class EarthGL extends GLESScene {
     }
 
     /** 画天空球（只用位置与 UV）。 */
-    private void drawGlobe(int program, int uProj, int uModelView, int aPos, int aTex,
-                           int texture) {
+    private void drawGlobe(
+            int program, int uProj, int uModelView, int aPos, int aTex, int texture) {
         GLES30.glUseProgram(program);
         GLES30.glUniformMatrix4fv(uProj, 1, false, mProj, 0);
         GLES30.glUniformMatrix4fv(uModelView, 1, false, mSkyMV, 0);
@@ -422,8 +470,8 @@ public class EarthGL extends GLESScene {
         GLES30.glVertexAttribPointer(aTex, 2, GLES30.GL_FLOAT, false, stride, mGlobeVerts);
 
         mGlobeIndices.position(0);
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, mGlobeTriangles * 3,
-                GLES30.GL_UNSIGNED_SHORT, mGlobeIndices);
+        GLES30.glDrawElements(
+                GLES30.GL_TRIANGLES, mGlobeTriangles * 3, GLES30.GL_UNSIGNED_SHORT, mGlobeIndices);
 
         GLES30.glDisableVertexAttribArray(aPos);
         GLES30.glDisableVertexAttribArray(aTex);
@@ -527,12 +575,14 @@ public class EarthGL extends GLESScene {
         TimeZone tz = cal.getTimeZone();
         // 原版算的是"相对 12:00 的毫秒数"
         long msSinceNoon = (((cal.get(Calendar.HOUR_OF_DAY) - 12L) * 3600L
-                + cal.get(Calendar.MINUTE) * 60L
-                + cal.get(Calendar.SECOND)) * 1000L)
+                                + cal.get(Calendar.MINUTE) * 60L
+                                + cal.get(Calendar.SECOND))
+                        * 1000L)
                 + cal.get(Calendar.MILLISECOND);
         // 恒星日漂移需要一个连续的天数（不能只用 dayOfYear，那样跨年会跳变）
         double daysSinceEpoch = System.currentTimeMillis() / 86400000.0;
-        mScene.setClock(msSinceNoon, tz.getRawOffset(), cal.get(Calendar.DAY_OF_YEAR), daysSinceEpoch);
+        mScene.setClock(
+                msSinceNoon, tz.getRawOffset(), cal.get(Calendar.DAY_OF_YEAR), daysSinceEpoch);
     }
 
     private void applyPrefs() {
@@ -546,11 +596,12 @@ public class EarthGL extends GLESScene {
     private void initGL() {
         updateProjection();
         mOverlayBuf = ByteBuffer.allocateDirect(4 * 4 * 4)
-                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer();
 
         // 网格（解析失败则只画天空，不崩）
         try {
-            InputStream in = mContext.getAssets().open("earth/data/globe.obj");
+            InputStream in = AssetLoader.open(mContext, "earth/data/globe.obj");
             EarthGlobe globe;
             try {
                 globe = EarthGlobe.load(in);
@@ -558,10 +609,12 @@ public class EarthGL extends GLESScene {
                 in.close();
             }
             mGlobeVerts = ByteBuffer.allocateDirect(globe.vertices.length * 4)
-                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                    .order(ByteOrder.nativeOrder())
+                    .asFloatBuffer();
             mGlobeVerts.put(globe.vertices).position(0);
             mGlobeIndices = ByteBuffer.allocateDirect(globe.indices.length * 2)
-                    .order(ByteOrder.nativeOrder()).asShortBuffer();
+                    .order(ByteOrder.nativeOrder())
+                    .asShortBuffer();
             mGlobeIndices.put(globe.indices).position(0);
             mGlobeTriangles = globe.triangleCount;
             mGlobeRadius = globe.radius();
@@ -655,11 +708,14 @@ public class EarthGL extends GLESScene {
         GLES30.glGenTextures(1, tex, 0);
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0]);
         // ES3 里非 2 次幂贴图照样能生成 mipmap，不再需要 GL_OES_texture_npot 探测
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
-                GLES30.GL_LINEAR_MIPMAP_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
+        GLES30.glTexParameteri(
+                GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0);
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D);
         bmp.recycle();

@@ -1,5 +1,6 @@
 package com.reandroid.wallpaper;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -122,7 +123,8 @@ public class SamsungFascinateSmokeTest {
 
     @Test
     public void vkDelegatesOnlyReferenceExistingShaderSources() throws IOException {
-        Pattern spv = Pattern.compile("\"shaders/([A-Za-z0-9_]+)\\.(vert|frag)\\.spv\"");
+        Pattern spv = Pattern.compile(
+                "\"([a-z0-9]+)/shaders/Vulkan/([A-Za-z0-9_]+)\\.(vert|frag)\\.spv\"");
         for (Wallpaper w : WALLPAPERS) {
             String path = w.plugin.substring(0, w.plugin.lastIndexOf('.'));
             String pkgPath = path.replace('.', '/').substring("com/reandroid/wallpaper/".length());
@@ -134,12 +136,14 @@ public class SamsungFascinateSmokeTest {
             boolean hasFrag = false;
             Matcher m = spv.matcher(java);
             while (m.find()) {
-                String base = m.group(1);
-                String stage = m.group(2);
+                String owner = m.group(1);
+                assertEquals(w.id, owner);
+                String base = m.group(2);
+                String stage = m.group(3);
                 shaders.add(base);
                 if ("vert".equals(stage)) hasVert = true;
                 if ("frag".equals(stage)) hasFrag = true;
-                File glsl = new File("src/main/shaders/" + base + "." + stage);
+                File glsl = new File("src/main/shaders/" + owner + "/" + base + "." + stage);
                 assertTrue(w.id + " 引用但缺失: " + glsl, glsl.isFile());
                 assertFalse(glsl + " 为空", read(glsl).trim().isEmpty());
             }

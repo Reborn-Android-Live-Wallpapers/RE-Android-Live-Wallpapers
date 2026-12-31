@@ -253,8 +253,8 @@ final class WildWorldVkDelegate extends VkPassRendererDelegate {
             // GLES：glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)，
             // RGB 与 alpha 使用同一组因子，因此四个因子都显式给出。
             VkPass pass = scene.add(new VkPass(
-                            "shaders/wildworld_vk.vert.spv",
-                            "shaders/wildworld_vk.frag.spv",
+                            "wildworld/shaders/Vulkan/wildworld_vk.vert.spv",
+                            "wildworld/shaders/Vulkan/wildworld_vk.frag.spv",
                             new int[] {2, 2, 1},
                             VERTEX_STRIDE_BYTES,
                             VkPass.TOPOLOGY_TRIANGLE_LIST,

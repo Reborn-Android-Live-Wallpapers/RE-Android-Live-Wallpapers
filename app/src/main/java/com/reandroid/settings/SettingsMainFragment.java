@@ -3,7 +3,6 @@ package com.reandroid.settings;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
@@ -27,7 +26,8 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.reandroid.plugin.PluginResources;
-import com.reandroid.utils.IoUtils;
+import com.reandroid.utils.AssetLoader;
+import com.reandroid.utils.ExternalWallpaperPack;
 import com.reandroid.wallpaper.BuildConfig;
 import com.reandroid.wallpaper.R;
 
@@ -52,15 +52,21 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.prefs_settings, rootKey);
-        addDynamicEntries(getPreferenceScreen());
+        int wallpaperCount = addDynamicEntries(getPreferenceScreen());
         applyHomeLayouts();
         // 顺序不能颠倒：applyHomeLayouts 会把所有网格项的布局重设成壁纸磁贴
         addFeedbackTileIfOdd(getPreferenceScreen());
 
-        Preference openChooser = findPreference("pref_open_wallpaper_chooser");
+        Preference openChooser = findPreference(KEY_OPEN_WALLPAPER_CHOOSER);
         if (openChooser != null) {
+            boolean emptyPackHost = wallpaperCount == 0 && ExternalWallpaperPack.isEnabled();
+            if (emptyPackHost) openChooser.setTitle(R.string.wallpaper_pack_import);
             openChooser.setOnPreferenceClickListener(pref -> {
-                openLiveWallpaperChooser();
+                if (emptyPackHost && getActivity() instanceof SettingsActivity) {
+                    ((SettingsActivity) requireActivity()).openWallpaperImporter();
+                } else {
+                    openLiveWallpaperChooser();
+                }
                 return true;
             });
         }
@@ -124,53 +130,22 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
         });
     }
 
-    /**
-     * 这个 assets 条目是不是一个插件目录。
-     *
-     * <p>{@code am.list("")} 会把**文件**也列出来（发布包里就混进过一个 {@code OWNERS}），
-     * 拿它去拼 {@code info.json} 只会抛 FileNotFoundException。先确认目录里真有
-     * info.json 再当插件，这样那个异常就重新变得有意义 —— 它只会在**真的**有插件
-     * 的 info.json 却读不动时出现。
-     */
-    private static boolean hasInfoJson(AssetManager am, String dir) {
-        try {
-            for (String child : am.list(dir)) {
-                if ("info.json".equals(child)) return true;
-            }
-        } catch (Exception ignored) {
-            // 不是目录、或读不动 —— 都不是插件，安静跳过。
-        }
-        return false;
-    }
-
-    private void addDynamicEntries(PreferenceScreen screen) {
-        AssetManager am = requireContext().getAssets();
+    private int addDynamicEntries(PreferenceScreen screen) {
+        Context context = requireContext();
         int wallpaperCount = 0;
         String singlePluginDir = null;
         try {
-            String[] dirs = am.list("");
-            if (dirs == null) return;
-            for (String dir : dirs) {
-                if (!hasInfoJson(am, dir)) continue;
-                String jsonPath = dir + "/info.json";
-                String fragmentClass = null;
-                JSONObject json = null;
-                String pluginClass = null;
-                boolean useLegacySettings = false;
-                boolean hidden = false;
-                try (InputStream is = am.open(jsonPath)) {
-                    json = new JSONObject(new String(IoUtils.readAllBytes(is), "UTF-8"));
-                    fragmentClass = json.optString("fragment", null);
-                    pluginClass = json.optString("plugin", null);
-                    useLegacySettings = json.optBoolean("useLegacySettings", false);
-                    hidden = json.optBoolean("hidden", false);
-                } catch (Exception e) {
-                    Log.w(TAG, "Failed to parse info.json", e);
-                    continue;
-                }
-                // 隐藏入口：info.json 中 "hidden": true 时不在列表显示。
-                // debug 版例外：开发时经常需要打开还没做完的壁纸来验证。
-                if (hidden && !BuildConfig.DEBUG) continue;
+            for (String dir : PluginResources.listWallpaperIds(context)) {
+                JSONObject json = PluginResources.loadInfo(context, dir);
+                if (json == null) continue;
+                // 调试包和用户主动导入的包允许显示实验壁纸。
+                if (json.optBoolean("hidden", false)
+                        && !BuildConfig.DEBUG
+                        && !ExternalWallpaperPack.isInstalled(context, dir)) continue;
+
+                String fragmentClass = json.optString("fragment", null);
+                String pluginClass = json.optString("plugin", null);
+                boolean useLegacySettings = json.optBoolean("useLegacySettings", false);
 
                 wallpaperCount++;
                 if (wallpaperCount == 1 && pluginClass != null && !useLegacySettings) {
@@ -179,17 +154,16 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
 
                 // 名字来自这个壁纸自己的 assets（language/<locale>.json 的 title），
                 // 不再是 info.json 里的 @string/ 引用 —— 见 PluginResources.resolveLabel
-                String title = PluginResources.resolveLabel(requireContext(), dir, json);
+                String title = PluginResources.resolveLabel(context, dir, json);
 
-                Preference entry = new WallpaperGridPreference(requireContext());
+                Preference entry = new WallpaperGridPreference(context);
                 entry.setTitle(title);
                 entry.setLayoutResource(R.layout.preference_wallpaper_grid_item);
-                entry.setIcon(loadWallpaperIcon(am, dir));
+                entry.setIcon(loadWallpaperIcon(context, dir));
                 if (pluginClass != null && !useLegacySettings) {
-                    String finalDir = dir;
                     entry.setOnPreferenceClickListener(pref -> {
                         Intent intent = new Intent(requireContext(), PluginSettingsActivity.class);
-                        intent.putExtra(PluginSettingsActivity.EXTRA_PLUGIN_ID, finalDir);
+                        intent.putExtra(PluginSettingsActivity.EXTRA_PLUGIN_ID, dir);
                         startActivity(intent);
                         return true;
                     });
@@ -202,7 +176,10 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
              * 单壁纸包：主界面只有一个条目时直接进入它的预览/设置页。
              * debug、全量和分组包都会命中多个壁纸，不会触发。
              */
-            if (!mAutoOpenedSingle && wallpaperCount == 1 && singlePluginDir != null) {
+            if (!ExternalWallpaperPack.isEnabled()
+                    && !mAutoOpenedSingle
+                    && wallpaperCount == 1
+                    && singlePluginDir != null) {
                 mAutoOpenedSingle = true;
                 Intent intent = new Intent(requireContext(), PluginSettingsActivity.class);
                 intent.putExtra(PluginSettingsActivity.EXTRA_PLUGIN_ID, singlePluginDir);
@@ -212,6 +189,7 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
         } catch (Exception e) {
             Log.w(TAG, "Failed to build wallpaper list", e);
         }
+        return wallpaperCount;
     }
 
     private void applyHomeLayouts() {
@@ -300,17 +278,17 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
     }
 
     /** 从 assets/{dir}/ 加载壁纸缩略图（icon.png 或 icon.jpg），失败回退占位图 */
-    private Drawable loadWallpaperIcon(AssetManager am, String dir) {
-        Bitmap bmp = decodeIcon(am, dir, "icon.png");
-        if (bmp == null) bmp = decodeIcon(am, dir, "icon.jpg");
+    private Drawable loadWallpaperIcon(Context context, String dir) {
+        Bitmap bmp = decodeIcon(context, dir + "/icon.png");
+        if (bmp == null) bmp = decodeIcon(context, dir + "/icon.jpg");
         if (bmp == null) {
-            return ContextCompat.getDrawable(requireContext(), R.drawable.ic_wallpaper_placeholder);
+            return ContextCompat.getDrawable(context, R.drawable.ic_wallpaper_placeholder);
         }
         return new BitmapDrawable(getResources(), bmp);
     }
 
-    private Bitmap decodeIcon(AssetManager am, String dir, String name) {
-        try (InputStream is = am.open(dir + "/" + name)) {
+    private Bitmap decodeIcon(Context context, String path) {
+        try (InputStream is = AssetLoader.open(context, path)) {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeStream(is, null, bounds);
@@ -322,7 +300,7 @@ public class SettingsMainFragment extends PreferenceFragmentCompat {
 
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inSampleSize = sample;
-            try (InputStream is2 = am.open(dir + "/" + name)) {
+            try (InputStream is2 = AssetLoader.open(context, path)) {
                 return BitmapFactory.decodeStream(is2, null, opts);
             }
         } catch (IOException e) {

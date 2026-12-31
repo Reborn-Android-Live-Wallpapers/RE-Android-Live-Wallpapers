@@ -35,8 +35,8 @@ final class GeekLogVkDelegate extends VkPassRendererDelegate {
 
     private static final String TAG = "GeekLogVK";
 
-    private static final String VERT_SHADER = "shaders/geeklog_vk.vert.spv";
-    private static final String FRAG_SHADER = "shaders/geeklog_vk.frag.spv";
+    private static final String VERT_SHADER = "geeklog/shaders/Vulkan/geeklog_vk.vert.spv";
+    private static final String FRAG_SHADER = "geeklog/shaders/Vulkan/geeklog_vk.frag.spv";
 
     private static final String BUFFER_NAME = "glyphs";
     private static final String TEXTURE_NAME = "glyph";

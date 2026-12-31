@@ -55,9 +55,10 @@ final class ConnectionVkDelegate extends VkPassRendererDelegate {
 
     private static final int[] ATTRS = {2, 2, 4, 1};
 
-    private static final String VERT_SHADER = "shaders/connection_vk.vert.spv";
-    private static final String BACKGROUND_FRAG = "shaders/connection_vk_background.frag.spv";
-    private static final String RING_FRAG = "shaders/connection_vk_ring.frag.spv";
+    private static final String VERT_SHADER = "connection/shaders/Vulkan/connection_vk.vert.spv";
+    private static final String BACKGROUND_FRAG =
+            "connection/shaders/Vulkan/connection_vk_background.frag.spv";
+    private static final String RING_FRAG = "connection/shaders/Vulkan/connection_vk_ring.frag.spv";
 
     private static final String BUF_BG_DECOR = "connection_bg_decor";
     private static final String BUF_RINGS = "connection_rings";

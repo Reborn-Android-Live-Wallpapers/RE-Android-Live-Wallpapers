@@ -65,7 +65,8 @@ public final class UpdateHelper {
          * 多半也不可用），只有国内源能取到的人直连又大概率下不动，判不出来的两种都给。
          * 见 VersionInfo.Source。
          */
-        final java.util.List<VersionInfo.Download> options = info.downloadOptionsFor(info.source);
+        final java.util.List<VersionInfo.Download> options =
+                UpdateDownloader.downloadOptions(info, UpdateDownloader.usesStage3ReleaseApk());
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.update_available_title, info.versionName))

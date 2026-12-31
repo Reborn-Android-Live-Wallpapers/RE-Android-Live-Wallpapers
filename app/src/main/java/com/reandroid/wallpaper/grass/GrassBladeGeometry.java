@@ -23,8 +23,7 @@ import static com.reandroid.wallpaper.grass.GrassConstants.HALF_TESSELATION;
  */
 final class GrassBladeGeometry {
 
-    private GrassBladeGeometry() {
-    }
+    private GrassBladeGeometry() {}
 
     /** 一条叶片走完有多少个点（含叶根那一个）。 */
     static int pointCount(Blade blade) {
@@ -51,10 +50,34 @@ final class GrassBladeGeometry {
     }
 
     /**
+     * 叶片当前生效的弯曲角：风角加上触摸偏移，再夹到总上限。
+     *
+     * 渲染几何和水珠定位都必须走这个入口。风角本身仍只由 {@link GrassBladeSystem}
+     * 维护，触摸偏移单独放在 {@link Blade#touchOffset}；两者相加后一次夹紧，
+     * 避免极端触摸叠上风时叶片折到另一侧。
+     */
+    static float effectiveAngle(Blade blade) {
+        float touch = blade.touchOffset;
+        if (touch == 0.0f) {
+            // 没有触摸偏移时原样返回风角：关闭触摸模式必须与改动前逐位一致，
+            // 也不能把测试或调用方传入的任意角度夹掉。
+            return blade.angle;
+        }
+        float angle = blade.angle + touch;
+        if (angle > GrassConstants.TOUCH_TOTAL_BEND_LIMIT) {
+            return GrassConstants.TOUCH_TOTAL_BEND_LIMIT;
+        }
+        if (angle < -GrassConstants.TOUCH_TOTAL_BEND_LIMIT) {
+            return -GrassConstants.TOUCH_TOTAL_BEND_LIMIT;
+        }
+        return angle;
+    }
+
+    /**
      * 走一遍叶片，把中心线与半宽填进调用方给的数组。
      *
-     * <p>算术与顺序与原 {@code appendBladeVertices()} 里的循环逐字一致 ——
-     * 这个函数是从那里**原样搬**出来的，不是照意思重写的。浮点运算不可交换，
+     * 算术与顺序与原 {@code appendBladeVertices()} 里的循环逐字一致 ——
+     * 这个函数是从那里原样搬出来的，不是照意思重写的。浮点运算不可交换，
      * 换个顺序就会让叶片几何产生肉眼看不见但逐位不同的偏移。
      *
      * @param blade         叶片
@@ -66,19 +89,42 @@ final class GrassBladeGeometry {
      *                      {@code [2k], [2k+1]}
      * @param outHalfWidth  输出半宽，长度至少 {@code pointCount}
      */
-    static void trace(Blade blade, float originX, float scale,
-                      float hardnessScale, float heightScale,
-                      float[] outXY, float[] outHalfWidth) {
+    static void trace(
+            Blade blade,
+            float originX,
+            float scale,
+            float hardnessScale,
+            float heightScale,
+            float[] outXY,
+            float[] outHalfWidth) {
+        trace(blade, blade.angle, originX, scale, hardnessScale, heightScale, outXY, outHalfWidth);
+    }
+
+    /**
+     * 指定弯曲角走一遍叶片。
+     *
+     * 调用方要体现触摸弯曲时传 {@link #effectiveAngle(Blade)}；旧调用方式走上面的重载，
+     * 保持只看 {@code blade.angle}。
+     */
+    static void trace(
+            Blade blade,
+            float angle,
+            float originX,
+            float scale,
+            float hardnessScale,
+            float heightScale,
+            float[] outXY,
+            float[] outHalfWidth) {
         int size = blade.size;
         int total = size + 1;
         if (outXY.length < total * 2 || outHalfWidth.length < total) {
-            throw new IllegalArgumentException("数组太小：需要 " + (total * 2)
-                    + " / " + total + "，实得 " + outXY.length + " / " + outHalfWidth.length);
+            throw new IllegalArgumentException("数组太小：需要 " + (total * 2) + " / " + total + "，实得 "
+                    + outXY.length + " / " + outHalfWidth.length);
         }
 
         float bottomX = originX;
         float bottomY = blade.yPos;
-        float d = blade.angle * blade.hardness * hardnessScale;
+        float d = angle * blade.hardness * hardnessScale;
         float stepCos = (float) Math.cos(d);
         float stepSin = (float) Math.sin(d);
         float currentCos = 0.0f;

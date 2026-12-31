@@ -3,6 +3,7 @@ package com.reandroid.wallpaper.musicvis;
 import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.CROSS;
 import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.KALEIDOSCOPE;
 import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.NONE;
+import static com.reandroid.wallpaper.musicvis.WaveScene.Symmetry.X;
 
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.doReturn;
@@ -129,8 +130,9 @@ public class WaveSceneMathTest {
                 .getAll();
         assertEquals(KALEIDOSCOPE, WaveScene.readSymmetry(prefs));
 
-        when(prefs.getString("vis3_symmetry", null)).thenReturn("cross", "none");
+        when(prefs.getString("vis3_symmetry", null)).thenReturn("cross", "x", "none");
         assertEquals(CROSS, WaveScene.readSymmetry(prefs));
+        assertEquals(X, WaveScene.readSymmetry(prefs));
         assertEquals(NONE, WaveScene.readSymmetry(prefs));
     }
 
@@ -171,6 +173,95 @@ public class WaveSceneMathTest {
         float[] verticalLayer = scene.mSymmetryMvps[4];
         assertEquals(0.5f, Math.abs(scene.mPositions[1] * verticalLayer[4]), 0.001f);
         assertEquals(-scene.mPositions[1], scene.mPositions[3], 0.001f);
+    }
+
+    @Test
+    public void xSymmetryHonorsBothPageRotationModes() {
+        WaveScene scene = new WaveScene(1080, 2400, WaveScene.Mode.FFT, null);
+        assertEquals(2, X.copies);
+        scene.updateMvp(X);
+        assertEquals(45.0, bandAngle(scene, 0), 0.001);
+        assertEquals(-45.0, bandAngle(scene, 1), 0.001);
+
+        scene.setScrollStep(0.25f);
+        scene.setOffset(0.125f, 0f, 0, 0);
+        scene.updateMvp(X);
+        assertEquals(-135.0, bandAngle(scene, 0), 0.001);
+        assertEquals(135.0, bandAngle(scene, 1), 0.001);
+
+        scene.mRotationMode = PageRotation.MODE_PER_PAGE;
+        scene.updateMvp(X);
+        assertEquals(105.0, bandAngle(scene, 0), 0.001);
+        assertEquals(-105.0, bandAngle(scene, 1), 0.001);
+
+        scene.setOffset(0.25f, 0f, 0, 0);
+        scene.updateMvp(X);
+        assertEquals(165.0, bandAngle(scene, 0), 0.001);
+        assertEquals(-165.0, bandAngle(scene, 1), 0.001);
+    }
+
+    @Test
+    public void xSymmetryCounterRotatesOnBeatAndIgnoresPageOffsetInBeatMode() {
+        WaveScene scene = new WaveScene(1080, 2400, WaveScene.Mode.FFT, null);
+        scene.mRotationMode = PageRotation.MODE_BEAT;
+        scene.setOffset(0.25f, 0f, 0, 0);
+        scene.updateMvp(X);
+        assertEquals(45.0, bandAngle(scene, 0), 0.001);
+        assertEquals(-45.0, bandAngle(scene, 1), 0.001);
+
+        int[] silence = new int[64];
+        int[] pulse = new int[64];
+        pulse[2] = 100;
+        scene.mAnalyzer = new int[32];
+        scene.mAudioCapture = mock(AudioCapture.class);
+        when(scene.mAudioCapture.getVolumeGain()).thenReturn(1f);
+        when(scene.mAudioCapture.getFormattedData(1, 1)).thenReturn(silence, silence, pulse);
+
+        scene.updateWaveData(1000L);
+        scene.updateWaveData(1033L);
+        scene.updateWaveData(1066L);
+        scene.updateWaveData(1166L);
+        scene.updateMvp(X);
+        assertEquals(105.0, bandAngle(scene, 0), 0.001);
+        assertEquals(-105.0, bandAngle(scene, 1), 0.001);
+
+        scene.setOffset(0.5f, 0f, 0, 0);
+        scene.updateWaveData(1266L);
+        scene.updateMvp(X);
+        assertEquals(165.0, bandAngle(scene, 0), 0.001);
+        assertEquals(-165.0, bandAngle(scene, 1), 0.001);
+    }
+
+    @Test
+    public void xSymmetryReachesScreenEdgesWithoutStretchingBarHeight() {
+        for (int[] size : new int[][] {{360, 780}, {1080, 2400}, {2400, 1080}}) {
+            WaveScene scene = new WaveScene(size[0], size[1], WaveScene.Mode.FFT, null);
+            scene.mFitScreen = true;
+            int lastSample = (WaveScene.LINE_COUNT - Math.min(size[0], WaveScene.LINE_COUNT)) / 2
+                    + Math.min(size[0], WaveScene.LINE_COUNT)
+                    - 1;
+            float sampleX = scene.mPointData[lastSample * 8];
+            scene.setScrollStep(0.25f);
+            for (float offset : new float[] {0f, 0.137f, 0.572f}) {
+                scene.setOffset(offset, 0f, 0, 0);
+                scene.updateMvp(X);
+                for (int layer = 0; layer < X.copies; layer++) {
+                    float[] matrix = scene.mSymmetryMvps[layer];
+                    float edge =
+                            Math.max(Math.abs(matrix[0] * sampleX), Math.abs(matrix[1] * sampleX));
+                    assertEquals(1f, edge, 0.0001f);
+                    assertEquals(
+                            scene.baseScale(),
+                            Math.hypot(matrix[4] / scene.mProj[0], matrix[5] / scene.mProj[5]),
+                            0.00001);
+                }
+            }
+        }
+    }
+
+    private static double bandAngle(WaveScene scene, int layer) {
+        float[] matrix = scene.mSymmetryMvps[layer];
+        return Math.toDegrees(Math.atan2(matrix[1] / scene.mProj[5], matrix[0] / scene.mProj[0]));
     }
 
     // ---- Idle wave generation ----

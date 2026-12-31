@@ -9,10 +9,12 @@ import android.widget.FrameLayout;
 
 import com.reandroid.gles.GLESPreviewView;
 import com.reandroid.gles.GLESScene;
+import com.reandroid.plugin.PluginClasses;
 import com.reandroid.plugin.PluginPrefsInjector;
 import com.reandroid.plugin.PluginResources;
 import com.reandroid.plugin.WallpaperPlugin;
 import com.reandroid.plugin.WallpaperPreview;
+import com.reandroid.utils.AssetLoader;
 
 import org.json.JSONObject;
 
@@ -83,15 +85,16 @@ final class PluginPreviewFactory {
             return null;
         }
         try {
-            Class<?> clz = Class.forName(mPreviewClass);
+            Class<?> clz = PluginClasses.load(mActivity, mPluginId, mPreviewClass);
+            Context context = AssetLoader.forWallpaper(mActivity, mPluginId);
             GLESScene scene;
             try {
                 scene = (GLESScene) clz.getConstructor(int.class, int.class, Context.class)
-                        .newInstance(width, height, mActivity);
+                        .newInstance(width, height, context);
             } catch (NoSuchMethodException e1) {
                 try {
                     scene = (GLESScene) clz.getConstructor(Context.class, int.class, int.class)
-                            .newInstance(mActivity, width, height);
+                            .newInstance(context, width, height);
                 } catch (NoSuchMethodException e2) {
                     scene = (GLESScene)
                             clz.getConstructor(int.class, int.class).newInstance(width, height);
@@ -99,7 +102,7 @@ final class PluginPreviewFactory {
             }
             injectPluginPrefs(scene);
             return scene;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "Failed to create preview scene", e);
             return null;
         }
@@ -122,16 +125,19 @@ final class PluginPreviewFactory {
             return null;
         }
         try {
-            WallpaperPlugin plugin = (WallpaperPlugin)
-                    Class.forName(mPluginVkClass).getDeclaredConstructor().newInstance();
-            View view = plugin.createVulkanPreview(mActivity, prefs);
+            WallpaperPlugin plugin = PluginClasses.load(mActivity, mPluginId, mPluginVkClass)
+                    .asSubclass(WallpaperPlugin.class)
+                    .getDeclaredConstructor()
+                    .newInstance();
+            View view = plugin.createVulkanPreview(
+                    AssetLoader.forWallpaper(mActivity, mPluginId), prefs);
             if (view instanceof WallpaperPreview) {
                 return (WallpaperPreview) view;
             }
             if (view != null) {
                 Log.w(TAG, "VK 预览视图没有实现 WallpaperPreview，忽略");
             }
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "VK 预览建不起来，退回 OpenGL ES", e);
         }
         return null;

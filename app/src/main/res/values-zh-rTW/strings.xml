@@ -41,6 +41,8 @@
     <string name="action_clear_debug_log">清空日誌緩衝</string>
     <string name="action_debug_location_override">偵錯位置覆寫</string>
     <string name="action_export_debug_log">匯出偵錯日誌</string>
+    <string name="action_export_settings">匯出桌布設定</string>
+    <string name="action_import_settings">匯入桌布設定</string>
     <string name="app_name">REAndroid 動態桌布</string>
     <string name="app_version_summary">版本：%1$s</string>
     <string name="check_for_updates">檢查更新</string>
@@ -92,8 +94,8 @@
     <string name="pref_open_wallpaper_picker_failed">不支援桌布預覽</string>
     <string name="pref_openweather_api_key_title">OpenWeather API 金鑰</string>
     <string name="pref_use_vulkan_summary">實驗功能，暫不穩定。重新套用桌布後生效。</string>
-    <string name="pref_use_vulkan_unsupported">此裝置不支援 Vulkan</string>
     <string name="pref_use_vulkan_title">Vulkan 渲染器</string>
+    <string name="pref_use_vulkan_unsupported">此裝置不支援 Vulkan</string>
     <string name="pref_weather_api_guide_common">六、常見問題\n設定後無法取得天氣：\n- 檢查 Key 是否複製完整，不要帶有多餘空格或換行符號。\n- 新產生的 API Key 可能需要 10～30 分鐘才能生效，耐心等待後再測試。\n- 確認應用程式已開啟定位權限。</string>
     <string name="pref_weather_api_guide_illustration">API 教學插圖</string>
     <string name="pref_weather_api_guide_intro">OpenWeather API 金鑰取得與設定完整教學。</string>
@@ -138,16 +140,12 @@
     <string name="reset_all_settings_done">已恢復全部預設設定</string>
     <string name="reset_all_settings_message">確定要將所有桌布和全域設定恢復為預設值嗎？</string>
     <string name="reset_all_settings_title">恢復全部預設設定</string>
-    <string name="action_export_settings">匯出設定</string>
-    <string name="action_import_settings">匯入設定</string>
-    <string name="settings_export_done">設定已匯出。</string>
-    <string name="settings_import_confirm">匯入會覆寫備份中的同名設定，繼續？</string>
-    <string name="settings_import_done">設定已匯入，請重新套用桌布以完成。</string>
-    <string name="settings_export_import_failed">設定匯入或匯出失敗。</string>
-    <string name="update_signature_change_message">此更新更換了簽名憑證。請先匯出設定，然後解除安裝目前版本，再從發佈頁安裝新版本。重新安裝後可以匯入設定。</string>
-    <string name="update_open_release_page">開啟發佈頁</string>
     <string name="reset_current_settings_summary">恢復目前桌布的預設設定</string>
     <string name="reset_current_settings_title">恢復預設設定</string>
+    <string name="settings_export_done">設定已匯出。</string>
+    <string name="settings_export_import_failed">設定匯入或匯出失敗。</string>
+    <string name="settings_import_confirm">匯入會覆寫備份中的同名設定，繼續？</string>
+    <string name="settings_import_done">設定已匯入，請重新套用桌布以完成。</string>
     <string name="settings_title">桌布設定</string>
     <string name="up_to_date_message">已是最新版本 (v%1$s)</string>
     <string name="update_available_title">發現新版本 v%1$s</string>
@@ -157,6 +155,37 @@
     <string name="update_downloading_title">正在下載更新…</string>
     <string name="update_later_button">稍後</string>
     <string name="update_open_failed">打不開這個連結</string>
+    <string name="update_open_release_page">開啟發佈頁</string>
+    <string name="update_signature_change_message">此更新更換了簽名憑證。請先匯出設定，然後解除安裝目前版本，再從發佈頁安裝新版本。重新安裝後可以匯入設定。</string>
+    <!-- 未翻译: wallpaper_pack_batch_confirm_title -->
+    <!-- 未翻译: wallpaper_pack_batch_confirmation -->
+    <!-- 未翻译: wallpaper_pack_batch_empty -->
+    <!-- 未翻译: wallpaper_pack_batch_import -->
+    <!-- 未翻译: wallpaper_pack_batch_result -->
+    <!-- 未翻译: wallpaper_pack_batch_row -->
+    <!-- 未翻译: wallpaper_pack_batch_select_all -->
+    <!-- 未翻译: wallpaper_pack_batch_skipped -->
+    <!-- 未翻译: wallpaper_pack_batch_title -->
+    <!-- 未翻译: wallpaper_pack_choice -->
+    <!-- 未翻译: wallpaper_pack_confirm_install -->
+    <!-- 未翻译: wallpaper_pack_confirmation -->
+    <!-- 未翻译: wallpaper_pack_confirmation_title -->
+    <!-- 未翻译: wallpaper_pack_delete -->
+    <!-- 未翻译: wallpaper_pack_delete_config -->
+    <!-- 未翻译: wallpaper_pack_delete_config_failed -->
+    <!-- 未翻译: wallpaper_pack_delete_confirm -->
+    <!-- 未翻译: wallpaper_pack_delete_done -->
+    <!-- 未翻译: wallpaper_pack_delete_empty -->
+    <!-- 未翻译: wallpaper_pack_delete_failed -->
+    <!-- 未翻译: wallpaper_pack_import -->
+    <!-- 未翻译: wallpaper_pack_import_failed -->
+    <!-- 未翻译: wallpaper_pack_import_success -->
+    <!-- 未翻译: wallpaper_pack_invalid_signature -->
+    <!-- 未翻译: wallpaper_pack_status_invalid -->
+    <!-- 未翻译: wallpaper_pack_status_third_party -->
+    <!-- 未翻译: wallpaper_pack_status_unsigned -->
+    <!-- 未翻译: wallpaper_pack_third_party_signature -->
+    <!-- 未翻译: wallpaper_pack_unsigned -->
     <string name="wallpapers">REAndroid 動態桌布</string>
     <string name="weather_toolbar_title">天氣設定</string>
 </resources>

@@ -3,13 +3,13 @@
 layout(binding = 0) uniform sampler2D uAATexture;
 
 /*
- * 草叶光照的每帧参数（binding 1）。布局见 grassvk_jni.cpp 的 GrassLightUbo。
+ * 草叶光照的每帧参数，由 GrassVkDelegate.uploadGrassLight 填写。
  *
  * <p>与 GLES 的 grass_grass_fs.glsl 是同一套模型：萤火虫照明照出本色、逆光按
  * 高度/横截面法线做透射与迎光边、不受光处压暗并偏冷。常量在两个渲染器同源
  * （GrassConstants），这里只负责算。
  */
-layout(set = 0, binding = 1) uniform GrassLightBlock {
+layout(set = 0, binding = 8) uniform GrassLightBlock {
     vec4 uFirefly[16];       // xyz = (x, y, 亮度)
     vec4 uTintAndBoost;      // rgb = 萤火虫光色，w = 本色还原增益
     vec4 uFireflyParams;     // x = 增益，y = 半径
