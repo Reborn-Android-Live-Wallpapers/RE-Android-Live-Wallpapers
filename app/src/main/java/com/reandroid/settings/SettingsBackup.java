@@ -3,11 +3,12 @@ package com.reandroid.settings;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
-import android.content.res.AssetManager;
 import android.net.Uri;
 import android.util.Log;
 
 import androidx.preference.PreferenceManager;
+
+import com.reandroid.plugin.PluginResources;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -18,7 +19,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -215,25 +215,7 @@ public final class SettingsBackup {
 
     /** 从 assets 里列出所有带 info.json 的壁纸目录（含隐藏壁纸）。 */
     private static List<String> pluginIds(Context context) {
-        List<String> ids = new ArrayList<>();
-        AssetManager assets = context.getAssets();
-        String[] entries;
-        try {
-            entries = assets.list("");
-        } catch (IOException e) {
-            Log.w(TAG, "Cannot list assets", e);
-            return ids;
-        }
-        if (entries == null) {
-            return ids;
-        }
-        for (String entry : entries) {
-            try (InputStream stream = assets.open(entry + "/info.json")) {
-                ids.add(entry);
-            } catch (IOException e) {
-                // 没有 info.json 的目录不是壁纸
-            }
-        }
+        List<String> ids = PluginResources.listWallpaperIds(context);
         ids.sort(String::compareTo);
         return ids;
     }

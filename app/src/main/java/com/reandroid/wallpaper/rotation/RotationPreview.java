@@ -9,10 +9,12 @@ import android.view.MotionEvent;
 import android.view.Surface;
 
 import com.reandroid.gles.GLESScene;
+import com.reandroid.plugin.PluginClasses;
 import com.reandroid.plugin.PluginPrefsInjector;
 import com.reandroid.plugin.PluginPrefsProvider;
 import com.reandroid.plugin.PluginResources;
 import com.reandroid.plugin.RotationPlaylist;
+import com.reandroid.utils.AssetLoader;
 
 import org.json.JSONObject;
 
@@ -213,20 +215,21 @@ public final class RotationPreview extends GLESScene {
         String className = info != null ? info.optString("previewClass", null) : null;
         if (className == null || className.isEmpty()) return null;
         try {
-            Class<?> clz = Class.forName(className);
+            Class<?> clz = PluginClasses.load(mContext, pluginId, className);
+            Context context = AssetLoader.forWallpaper(mContext, pluginId);
             try {
                 return (GLESScene) clz.getConstructor(int.class, int.class, Context.class)
-                        .newInstance(mWidth, mHeight, mContext);
+                        .newInstance(mWidth, mHeight, context);
             } catch (NoSuchMethodException e1) {
                 try {
                     return (GLESScene) clz.getConstructor(Context.class, int.class, int.class)
-                            .newInstance(mContext, mWidth, mHeight);
+                            .newInstance(context, mWidth, mHeight);
                 } catch (NoSuchMethodException e2) {
                     return (GLESScene)
                             clz.getConstructor(int.class, int.class).newInstance(mWidth, mHeight);
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             Log.w(TAG, "Failed to create preview for " + pluginId, e);
             return null;
         }

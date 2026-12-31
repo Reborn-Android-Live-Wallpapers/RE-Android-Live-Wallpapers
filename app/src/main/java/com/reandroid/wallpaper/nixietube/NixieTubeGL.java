@@ -187,7 +187,7 @@ public class NixieTubeGL extends GLESScene {
     }
 
     private int loadAtlas() {
-        try (InputStream is = mContext.getAssets().open("nixietube/drawable/nixie_atlas.png")) {
+        try (InputStream is = AssetLoader.open(mContext, "nixietube/drawable/nixie_atlas.png")) {
             BitmapFactory.Options opts = new BitmapFactory.Options();
             opts.inPremultiplied = false;
             Bitmap bmp = BitmapFactory.decodeStream(is, null, opts);

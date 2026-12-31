@@ -50,9 +50,9 @@ struct VkPassDesc {
 
 class VkPassRenderer : public VkRendererBase<VkPassRenderer> {
 public:
-    explicit VkPassRenderer(AAssetManager* assetManager) : assetManager_(assetManager) {}
     ~VkPassRenderer() override = default;
 
+    void registerShader(std::string path, std::vector<uint32_t> code);
     int addPass(VkPassDesc desc);
     void setClearColor(float r, float g, float b, float a);
     void createBuffer(const std::string& name, uint32_t strideBytes,
@@ -87,7 +87,6 @@ public:
     void destroy();
 
     // ── VkRendererBase CRTP hooks（基类要求 public）──
-    AAssetManager* getAssetManager() { return assetManager_; }
     bool onDeviceCreated();
     bool createPipelinesLocked();
     bool onSwapchainCreated();
@@ -160,6 +159,7 @@ private:
     bool uploadPendingTexturesLocked(bool force);
     void destroyTextureLocked(TextureEntry& texture);
     void refreshDescriptorsLocked();
+    VkShaderModule createShaderModuleLocked(const std::string& path);
     VkPipeline createPipelineLocked(const VkPassDesc& pass, VkPipelineLayout layout,
                                     bool offscreen);
     bool createRenderTargetsLocked();
@@ -176,8 +176,9 @@ private:
 
     static constexpr uint32_t kMaxTextures = 8;
 
-    AAssetManager* assetManager_ = nullptr;
     std::mutex mutex_;
+    // Keep shader bytecode available for pipeline recreation after surface/device loss.
+    std::unordered_map<std::string, std::vector<uint32_t>> shaderCode_;
     std::vector<VkPassDesc> passes_;
     std::vector<PassRuntime> runtime_;
     std::unordered_map<std::string, BufferEntry> buffers_;

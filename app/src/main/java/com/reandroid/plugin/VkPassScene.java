@@ -1,7 +1,14 @@
 package com.reandroid.plugin;
 
+import android.content.Context;
+import android.util.Log;
+
+import com.reandroid.utils.AssetLoader;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 场景描述：pass 列表 + 缓冲/纹理。
@@ -22,10 +29,12 @@ public final class VkPassScene {
     public static final int ADDRESS_CLAMP_TO_EDGE = 2;
 
     private final long handle;
+    private final Context context;
     private final List<VkPass> passes = new ArrayList<>();
 
-    VkPassScene(long handle) {
+    VkPassScene(long handle, Context context) {
         this.handle = handle;
+        this.context = context;
     }
 
     public VkPass add(VkPass pass) {
@@ -95,7 +104,10 @@ public final class VkPassScene {
     }
 
     void commit() {
+        Set<String> shaderPaths = new HashSet<>();
         for (VkPass pass : passes) {
+            registerShader(shaderPaths, pass.vsAsset);
+            registerShader(shaderPaths, pass.fsAsset);
             int[] factors = pass.resolveBlendFactors();
             pass.index = VkPassNative.nAddPass(
                     handle,
@@ -126,6 +138,18 @@ public final class VkPassScene {
                 VkPassNative.nConfigurePostProcess(handle, pass.index, pass.postProcessTarget);
             }
         }
+    }
+
+    private void registerShader(Set<String> shaderPaths, String path) {
+        if (path == null || path.isEmpty() || !shaderPaths.add(path)) return;
+        byte[] code;
+        try {
+            code = AssetLoader.readBytes(context, path);
+        } catch (IllegalStateException e) {
+            Log.e("VkPassScene", "Cannot load Vulkan shader " + path, e);
+            return;
+        }
+        VkPassNative.nRegisterShader(handle, path, code);
     }
 
     /** GLES 的四种混合模式翻译成 VkBlendFactor 数值。 */

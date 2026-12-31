@@ -39,9 +39,9 @@ public abstract class VkPassRendererDelegate implements VkRendererDelegate {
     @Override
     public long createRenderer() {
         if (handle != 0) return handle;
-        handle = VkPassNative.nCreate(context.getAssets());
+        handle = VkPassNative.nCreate();
         if (handle == 0) return 0;
-        scene = new VkPassScene(handle);
+        scene = new VkPassScene(handle, context);
         frame = new VkPassFrame(handle);
         buildScene(scene);
         scene.commit();

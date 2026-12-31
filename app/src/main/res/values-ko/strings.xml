@@ -138,8 +138,8 @@
     <string name="reset_all_settings_done">모든 기본 설정이 복원됨</string>
     <string name="reset_all_settings_message">모든 배경화면 및 전역 설정을 기본값으로 복원하시겠습니까?</string>
     <string name="reset_all_settings_title">모든 기본 설정 복원</string>
-    <string name="action_export_settings">설정 내보내기</string>
-    <string name="action_import_settings">설정 가져오기</string>
+    <string name="action_export_settings">배경화면 설정 내보내기</string>
+    <string name="action_import_settings">배경화면 설정 가져오기</string>
     <string name="settings_export_done">설정을 내보냈습니다.</string>
     <string name="settings_import_confirm">가져오면 백업의 같은 설정을 덮어씁니다. 계속할까요?</string>
     <string name="settings_import_done">설정을 가져왔습니다. 마지막으로 배경화면을 다시 적용하세요.</string>

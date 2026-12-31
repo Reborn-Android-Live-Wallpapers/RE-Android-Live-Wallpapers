@@ -138,8 +138,8 @@
     <string name="reset_all_settings_done">すべてのデフォルト設定に戻しました</string>
     <string name="reset_all_settings_message">すべての壁紙と全体設定をデフォルト値にリセットしますか？</string>
     <string name="reset_all_settings_title">すべての設定をデフォルトに戻す</string>
-    <string name="action_export_settings">設定をエクスポート</string>
-    <string name="action_import_settings">設定をインポート</string>
+    <string name="action_export_settings">壁紙設定をエクスポート</string>
+    <string name="action_import_settings">壁紙設定をインポート</string>
     <string name="settings_export_done">設定をエクスポートしました。</string>
     <string name="settings_import_confirm">インポートするとバックアップ内の同名設定が上書きされます。続行しますか？</string>
     <string name="settings_import_done">設定をインポートしました。最後に壁紙を再適用してください。</string>

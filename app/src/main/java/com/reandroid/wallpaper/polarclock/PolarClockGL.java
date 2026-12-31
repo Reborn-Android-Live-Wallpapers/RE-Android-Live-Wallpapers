@@ -18,13 +18,10 @@ package com.reandroid.wallpaper.polarclock;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.XmlResourceParser;
 import android.opengl.GLES30;
 import android.opengl.Matrix;
 import android.text.format.Time;
-import android.util.Log;
 
-import com.reandroid.wallpaper.R;
 import com.reandroid.utils.AssetLoader;
 import com.reandroid.gles.GLESScene;
 import com.reandroid.gles.GLESWallpaper;
@@ -35,8 +32,6 @@ import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.TimeZone;
 
-import static org.xmlpull.v1.XmlPullParser.END_DOCUMENT;
-import static org.xmlpull.v1.XmlPullParser.START_TAG;
 
 /**
  * 极坐标时钟的OpenGL ES 2.0渲染核心类
@@ -44,7 +39,6 @@ import static org.xmlpull.v1.XmlPullParser.START_TAG;
  */
 public class PolarClockGL extends GLESScene {
 
-    private static final String TAG = "PolarClockGL";
 
     private final Context mContext;
 
@@ -115,7 +109,7 @@ public class PolarClockGL extends GLESScene {
         mGlInitialized = false;
 
         // 加载XML中定义的所有调色板
-        loadPalettes();
+        ClockPalette.loadAll(mContext, mPalettes);
         // 如果调色板加载失败，使用默认回退调色板
         if (mPalette == null) {
             mPalette = CyclingClockPalette.getFallback();
@@ -264,7 +258,7 @@ public class PolarClockGL extends GLESScene {
 
     /**
      * 环 → 颜色。查询留在 GL 侧：调色板类用了 {@code android.graphics.Color} 与
-     * XmlResourceParser，不是纯类，进不了 Scene。
+     * XML 解析器，不是纯类，进不了 Scene。
      */
     private int colorForRing(PolarClockScene.Ring ring) {
         switch (ring.id) {
@@ -284,7 +278,7 @@ public class PolarClockGL extends GLESScene {
         if (prefs == null) return;
         // 如果调色板未加载，先加载
         if (mPalettes.isEmpty()) {
-            loadPalettes();
+            ClockPalette.loadAll(mContext, mPalettes);
         }
         // 显示秒环 / 可变线宽 / 调色板 id 由 Scene 读取
         mScene.setPluginPrefs(prefs);
@@ -294,35 +288,6 @@ public class PolarClockGL extends GLESScene {
         } else if (mPalette == null) {
             // 加载失败时使用回退调色板
             mPalette = CyclingClockPalette.getFallback();
-        }
-    }
-
-    /**
-     * 从XML资源加载所有时钟调色板
-     * 解析res/xml/polar_clock_palettes.xml中的palette标签
-     */
-    private void loadPalettes() {
-        if (mResources == null) return;
-        XmlResourceParser xrp = mResources.getXml(R.xml.polar_clock_palettes);
-        try {
-            int what = xrp.getEventType();
-            // 遍历XML直到文档结束
-            while (what != END_DOCUMENT) {
-                // 处理palette起始标签
-                if (what == START_TAG && "palette".equals(xrp.getName())) {
-                    ClockPalette pal = ClockPalette.parseXmlPaletteTag(xrp);
-                    // 有效调色板加入缓存
-                    if (pal != null && pal.getId() != null) {
-                        mPalettes.put(pal.getId(), pal);
-                    }
-                }
-                what = xrp.next();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "加载调色板失败", e);
-        } finally {
-            // 关闭XML解析器，释放资源
-            xrp.close();
         }
     }
 

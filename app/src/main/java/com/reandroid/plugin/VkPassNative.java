@@ -1,6 +1,5 @@
 package com.reandroid.plugin;
 
-import android.content.res.AssetManager;
 import android.view.Surface;
 
 import java.nio.ByteBuffer;
@@ -14,9 +13,11 @@ public final class VkPassNative {
 
     private VkPassNative() {}
 
-    static native long nCreate(AssetManager assets);
+    static native long nCreate();
 
     static native void nDestroy(long handle);
+
+    static native void nRegisterShader(long handle, String path, byte[] code);
 
     /**
      * 追加一个 pass。

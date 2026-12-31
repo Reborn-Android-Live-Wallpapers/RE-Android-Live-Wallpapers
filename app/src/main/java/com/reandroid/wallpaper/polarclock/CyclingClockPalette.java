@@ -1,7 +1,8 @@
 package com.reandroid.wallpaper.polarclock;
 
-import android.content.res.XmlResourceParser;
 import android.graphics.Color;
+
+import org.xmlpull.v1.XmlPullParser;
 
 class CyclingClockPalette extends ClockPalette {
     String mId;
@@ -41,7 +42,7 @@ class CyclingClockPalette extends ClockPalette {
         }
     }
 
-    static ClockPalette parseXmlPaletteTag(XmlResourceParser xrp) {
+    static ClockPalette parseXmlPaletteTag(XmlPullParser xrp) {
         final CyclingClockPalette pal = new CyclingClockPalette();
         pal.mId = xrp.getAttributeValue(null, "id");
         String val;

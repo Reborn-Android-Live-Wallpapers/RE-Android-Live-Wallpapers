@@ -138,8 +138,8 @@
     <string name="reset_all_settings_done">Все настройки восстановлены до значений по умолчанию</string>
     <string name="reset_all_settings_message">Восстановить все настройки обоев и глобальные параметры до значений по умолчанию?</string>
     <string name="reset_all_settings_title">Восстановить все настройки по умолчанию</string>
-    <string name="action_export_settings">Экспорт настроек</string>
-    <string name="action_import_settings">Импорт настроек</string>
+    <string name="action_export_settings">Экспорт настроек обоев</string>
+    <string name="action_import_settings">Импорт настроек обоев</string>
     <string name="settings_export_done">Настройки экспортированы.</string>
     <string name="settings_import_confirm">Импорт перезапишет одноимённые настройки. Продолжить?</string>
     <string name="settings_import_done">Настройки импортированы. Примените обои заново.</string>
