@@ -1,898 +1,139 @@
 package com.reandroid.wallpaper.musicvis;
+
 import android.content.Context;
 import android.content.SharedPreferences;
-import com.reandroid.utils.Mat4;
 import java.util.Random;
+
 /**
- * Pure-logic waveform scene for vis2 (PCM) and vis3 (FFT).
- * Contains ALL data processing, idle/fade, buffer building, and MVP computation.
- * Has ZERO GL imports.
+ * Pure-logic waveform scene for vis2 (PCM / FFT).
+ * Keeps data processing, idle/fade, and smoothing with zero GL imports.
  */
-public final class WaveScene extends AudioVisBase {
+public final class WaveScene extends AudioVisualizerScene {
+
     public enum Mode {
         PCM,
         FFT
     }
+
     static final int LINE_COUNT = 1024;
-    private static final int FADEOUT_LENGTH = 100;
-    private static final float FADEOUT_FACTOR = 0.95f;
-    private static final int FADEIN_LENGTH = 15;
-    /** 原版按 30fps 写；所有按帧的速率都按这个参考帧归一。 */
-    static final float REFERENCE_FPS = 30f;
-    /** 原版每帧最多掉多少个分析值（30fps 一帧）。 */
-    static final int FALL_STEP = 800;
-    /**
-     * 「更缓慢的下落」开关打开后，每个参考帧（30fps）保留的比例。
-     * 默认关着，保持原版每帧 800 的回落。
-     */
-    static final float FALL_DECAY = 0.95f;
-    private static final String PREF_SPECTRUM_BAR_HEIGHT = "musicvis_spectrum_bar_height";
-    private static final int DEFAULT_BAR_HEIGHT = 100;
-    private volatile float mSpectrumBarScale = 1f;
-    private static final String PREF_SYMMETRY = "vis3_symmetry";
-    private static final String LEGACY_PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
-    // Multicolor settings (safe defaults; shader/renderer reads mAdjustData)
-    private static final String PREF_MULTICOLOR = "musicvis_multicolor";
-    private static final String PREF_MULTICOLOR_SPEED = "musicvis_multicolor_speed";
-    private volatile boolean mMulticolorEnabled = false;
-    private volatile float mMulticolorSpeed = 1.0f;
-    private float mMulticolorPhase = 0f;
+    private static final int FADEOUT_LENGTH = 90;
+    private static final float FADEOUT_FACTOR = 0.96f;
+    private static final int FADEIN_LENGTH = 16;
+    private static final float REFERENCE_FPS = 30f;
+    private static final int FALL_STEP = 800;
 
-    enum Symmetry {
-        NONE(0),
-        KALEIDOSCOPE(8),
-        CROSS(4),
-        DUAL_CROSS(2);
-        final int copies;
-        Symmetry(int copies) {
-            this.copies = copies;
-        }
+    private final Random random = new Random();
+    private final float[] waveform = new float[LINE_COUNT];
+    private final float[] peakWaveform = new float[LINE_COUNT];
 
-        boolean usesAdditiveBlending() {
-            return this == KALEIDOSCOPE || this == CROSS;
-        }
+    private Mode mode = Mode.PCM;
+    private int fadeOutCounter = 0;
+    private int fadeInCounter = 0;
+    private float gain = 1.0f;
+    private boolean idleActive = true;
+
+    public WaveScene(Context context) {
+        super(context);
+        resetBuffers();
     }
 
-    volatile Symmetry mSymmetry = Symmetry.NONE;
-    final float[][] mSymmetryMvps = new float[Symmetry.KALEIDOSCOPE.copies][16];
-    private final float[] mSymmetryModel = new float[16];
-
-    final Mode mMode;
-
-    // Wave data — GL renderer reads these arrays after update
-    final float[] mPointData = new float[LINE_COUNT * 8];
-    final float[] mPositions = new float[LINE_COUNT * 2 * 2];
-    final float[] mTexCoords = new float[LINE_COUNT * 2 * 2];
-    final float[] mAdjustData = new float[LINE_COUNT * 2 * 3];
-
-    // Matrices
-    final float[] mProj = new float[16];
-    final float[] mModel = new float[16];
-    final float[] mMvp = new float[16];
-
-    // Idle / fade state
-    int mIdle = 0;
-    int mWaveCounter = 0;
-    private float mBeatAngle;
-    private volatile float mPageOffset;
-    /** 桌面每页的偏移步长；{@code <= 0} 表示还没收到，或桌面不随屏滚动。 */
-    private volatile float mScrollStep = -1f;
-    /** 翻页旋转模式；默认原版整圈，见 {@link PageRotation}。 */
-    volatile String mRotationMode = PageRotation.MODE_LEGACY;
-
-    /** 「更缓慢的下落」开关；默认关，保持原版每帧 800 的回落。 */
-    boolean mSlowFall;
-
-    private final BeatDetector mBeatDetector = new BeatDetector();
-    private final BeatRotation mBeatRotation = new BeatRotation();
-    /** 上一帧的低频 bin，用于算频谱通量。 */
-    private final float[] mPreviousLowBins = new float[64];
-
-    /** 通量需要上一帧做基准；切换进节拍模式后的第一帧只填基准，不判节拍。 */
-    private boolean mFluxPrimed;
-
-    /** 上一帧的时间戳；-1 表示还没跑过第一帧。 */
-    private long mLastUpdateMs = -1L;
-
-    int fadeoutcounter = 0;
-    int fadeincounter = 0;
-    int wave1pos = 0, wave1amp = 0;
-    int wave2pos = 0, wave2amp = 0;
-    int wave3pos = 0, wave3amp = 0;
-    int wave4pos = 0, wave4amp = 0;
-    final float[] idleWave = new float[8192];
-    int lastWaveCounter = 0;
-
-    // ---- idle mode ----
-    private static final int IDLE_WAVE = 0;
-    private static final int IDLE_SIMULATE = 1;
-    private static final int IDLE_FLAT = 2;
-    int mIdleMode = IDLE_WAVE;
-
-    // Synthetic-data state (idle modes simulate/flat)
-    private static final int VOICE_COUNT = 14; // PCM voices
-    private static final int NOTE_POOL =
-            12; // FFT concurrent note bumps (wide bursts + narrow notes)
-    private final Random mSynthRand = new Random();
-    private int[] mSynthData; // scene-owned scratch; aliased by mVizData while idle-simulating
-    private float mPcmFrame = 0f; // PCM: global frame counter
-    private float mPcmEnergy = 0.9f; // PCM: global energy (slow random walk)
-    private float mPcmEnergyTarget = 0.9f;
-    private int mPcmEnergyTimer = 0;
-    private float mPcmBeatEnv = 0f; // PCM: beat envelope 0..1
-    private int mPcmBeatTimer = 0;
-    private float[] mVoicePhase; // PCM: per-voice phase (radians)
-    private float[] mVoiceAmp; // PCM: per-voice amplitude
-    private float[] mVoiceAmpTarget; // PCM: per-voice random-walk target
-    private float[] mVoiceFreq; // PCM: per-voice phase step per sample
-    private float mFftFrame = 0f; // FFT: global frame counter
-    private float mFftEnergy = 0.8f; // FFT: global energy (slow random walk)
-    private float mFftEnergyTarget = 0.8f;
-    private int mFftEnergyTimer = 0;
-    private float mFftBeatEnv = 0f; // FFT: beat envelope 0..1
-    private int mFftBeatTimer = 0;
-    private float[] mBinDrift; // FFT: per-bin independent drift (-1..1)
-    private int mPcmRetuneTimer = 0; // PCM: frames until next voice retune
-    private int[] mNoteBin; // FFT: note pool — bin center
-    private float[] mNoteAmp; // FFT: note pool — amplitude (0 = free)
-    private float[] mNoteWidth; // FFT: note pool — half-width in bins
-    private float[] mNoteDecay; // FFT: note pool — decay per frame
-    private float[] mSynthPhase; // FFT: per-bin rotating phase (radians)
-
-    // ---- constructors ----
-
-    WaveScene(int width, int height, Mode mode, Context context) {
-        super(width, height, context);
-        mMode = mode;
-        initPointData();
-    }
-
-    // ---- AudioVisBase ----
-
-    @Override
-    protected int getAudioType() {
-        return (mMode == Mode.FFT) ? AudioCapture.TYPE_FFT : AudioCapture.TYPE_PCM;
-    }
-
-    @Override
-    protected int getAudioCaptureSize() {
-        return (mMode == Mode.FFT) ? mFftSize : 1024;
-    }
-
-    @Override
-    public void start() {
-        if (mPluginPrefs != null) {
-            readPrefs(mPluginPrefs);
-        }
-
-        int type = getAudioType();
-        int size = getAudioCaptureSize();
-        if (mAudioCapture == null || mAudioCapture.getSize() != size) {
-            if (mAudioCapture != null) mAudioCapture.release();
-            mAudioCapture = createAudioCapture(type, size);
-            int capSize = mAudioCapture.getSize();
-            mVizData = new int[capSize];
-            mAnalyzer = new int[capSize / 2];
-            mPcmSmoothed = new float[capSize];
-        }
-        mAudioCapture.start();
-    }
-
-    @Override
-    public void stop() {
-        if (mAudioCapture != null) {
-            mAudioCapture.stop();
-        }
-    }
-
-    @Override
-    public void setPluginPrefs(SharedPreferences prefs) {
-        int oldFftSize = mFftSize;
-        super.setPluginPrefs(prefs);
-        if (mFftSize != oldFftSize) {
-            mFftSizeChanged = true;
-        }
-    }
-
-    @Override
-    protected void readPrefs(SharedPreferences p) {
-        super.readPrefs(p);
-        String v = p.getString("musicvis_idle_mode", "wave");
-        if ("simulate".equals(v)) mIdleMode = IDLE_SIMULATE;
-        else if ("flat".equals(v)) mIdleMode = IDLE_FLAT;
-        else mIdleMode = IDLE_WAVE;
-        int sensitivity = safeParseInt(safeGetString(p, "musicvis_beat_sensitivity", "100"), 100);
-        mBeatDetector.setSensitivity(sensitivity / 100f);
-        int tweenMs = safeParseInt(safeGetString(p, "musicvis_beat_tween_ms", "200"), (int)
-                BeatRotation.DEFAULT_TWEEN_MS);
-        mBeatRotation.setTweenMs(tweenMs);
-        String mode = p.getString("musicvis_page_rotation_mode", PageRotation.MODE_LEGACY);
-        if (PageRotation.MODE_BEAT.equals(mode) && !PageRotation.MODE_BEAT.equals(mRotationMode)) {
-            mFluxPrimed = false;
-        }
-        mRotationMode = mode;
-        mSlowFall = p.getBoolean("musicvis_slow_fall", false);
-        mMulticolorEnabled = p.getBoolean(PREF_MULTICOLOR, false);
-        int speedPct = safeParseInt(safeGetString(p, PREF_MULTICOLOR_SPEED, "100"), 100);
-        mMulticolorSpeed = Math.max(10, Math.min(400, speedPct)) / 100f;
-        if (mMode == Mode.FFT) {
-            setSpectrumBarHeight(safeGetInt(p, PREF_SPECTRUM_BAR_HEIGHT, DEFAULT_BAR_HEIGHT));
-            mSymmetry = readSymmetry(p);
-        }
-    }
-
-    static Symmetry readSymmetry(SharedPreferences prefs) {
-        String value = safeGetString(prefs, PREF_SYMMETRY, null);
-        if (value == null) {
-            // The engine may start before the settings list writes the new preference.
-            return Boolean.TRUE.equals(prefs.getAll().get(LEGACY_PREF_KALEIDOSCOPE))
-                    ? Symmetry.KALEIDOSCOPE
-                    : Symmetry.NONE;
-        }
-        switch (value) {
-            case "kaleidoscope":
-                return Symmetry.KALEIDOSCOPE;
-            case "cross":
-                return Symmetry.CROS
-            case "dual_cross":
-                return Symmetry.DUAL_CROS
-            case "x":
-                return Symmetry.X;
-            default:
-                return Symmetry.NONE;
-        }
-    }
-
-    void setSpectrumBarHeight(int percent) {
-        mSpectrumBarScale = Math.max(25, Math.min(200, percent)) / 100f;
-    }
-
-    void setMulticolorEnabled(boolean enabled) {
-        mMulticolorEnabled = enabled;
-    }
-
-    /** 桌面每页的偏移步长，来自 {@code onOffsetsChanged} 的 xStep。 */
-    void setScrollStep(float xStep) {
-        mScrollStep = xStep;
-    }
-
-    @Override
-    public void setOffset(float xOffset, float yOffset, int xPixels, int yPixels) {
-        mPageOffset = xOffset;
-    }
-
-    // ---- point data init ----
-
-    void initPointData() {
-        int outlen = mPointData.length / 8;
-        int half = outlen / 2;
-        for (int i = 0; i < outlen; i++) {
-            mPointData[i * 8] = i - half; // start X
-            mPointData[i * 8 + 2] = 0f; // start S
-            mPointData[i * 8 + 3] = 0f; // start T
-            mPointData[i * 8 + 4] = i - half; // end X
-            mPointData[i * 8 + 6] = 1.0f; // end S
-            mPointData[i * 8 + 7] = 0f; // end T
-        }
-    }
-
-    // ---- wave data update ----
-
-    private float advanceTime(long nowMs) {
-        float scale = frameScale(mLastUpdateMs, nowMs);
-        mLastUpdateMs = nowMs;
-        return scale;
-    }
-
-    static float frameScale(long previousMs, long nowMs) {
-        if (previousMs < 0L) {
-            return 1f;
-        }
-        float dt = (nowMs - previousMs) / 1000f;
-        if (dt < 0f) {
-            dt = 0f;
-        }
-        if (dt > 0.1f) {
-            dt = 0.1f;
-        }
-        return dt * REFERENCE_FPS;
-    }
-
-    /** 这一帧保留多少：0.95 的「参考帧数」次方，60fps 下每帧约 0.975。 */
-    static float fallFactor(float frameScale) {
-        return (float) Math.pow(FALL_DECAY, frameScale);
-    }
-
-    /** 这一帧最多掉多少个分析值（30fps 参考帧下即原版的 800）。 */
-    static int fallStep(float frameScale) {
-        return Math.round(FALL_STEP * frameScale);
-    }
-
-    /** 这一帧允许落到的最低值：默认原版步进，开「更缓慢的下落」后改用 0.95 衰减。 */
-    static int releaseFloor(int oldval, float frameScale, boolean slowFall) {
-        return slowFall ? (int) (oldval * fallFactor(frameScale)) : oldval - fallStep(frameScale);
-    }
-
-    void updateWaveData(long nowMs) {
-        float frameScale = advanceTime(nowMs);
-        int len = 0;
-        if (mAudioCapture != null) {
-            if (mMode == Mode.PCM) {
-                mVizData = mAudioCapture.getFormattedData(1, 1);
-                len = mVizData.length;
-            } else {
-                mVizData = mAudioCapture.getFormattedData(1, 1);
-                len = mVizData.length / 2;
-            }
-        }
-
-        if (len == 0) {
-            if (mIdleMode != IDLE_WAVE) {
-                mIdle = 0;
-                len = synthesizeData();
-                if (len == 0) {
-                    updateBeatAngle(nowMs);
-                    return;
-                }
-            } else {
-                if (mIdle == 0) mIdle = 1;
-                updateBeatAngle(nowMs);
-                return;
-            }
-        }
-
-        if (mMode == Mode.PCM) {
-            int outlen = mPointData.length / 8;
-            if (len > outlen) len = outlen;
-            if (mIdle != 0) mIdle = 0;
-            float alpha = 0.3f;
-            float gain = volumeGain();
-            for (int i = 0; i < len; i++) {
-                float smoothed = alpha * mVizData[i] + (1f - alpha) * mPcmSmoothed[i];
-                mPcmSmoothed[i] = smoothed;
-                mPointData[i * 8 + 1] = smoothed * gain;
-                mPointData[i * 8 + 5] = -smoothed * gain;
-            }
-        } else {
-            // FFT mode
-            len = len / 2; // bins are in pairs
-            if (len > mAnalyzer.length) len = mAnalyzer.length;
-            if (mIdle != 0) mIdle = 0;
-            float gain = volumeGain();
-
-            for (int i = 1; i < len - 1; i++) {
-                int val1 = mVizData[i * 2];
-                int val2 = mVizData[i * 2 + 1];
-                int val = val1 * val1 + val2 * val2;
-                int newval = val * (i / 16 + 1);
-                int oldval = mAnalyzer[i];
-                int floor = releaseFloor(oldval, frameScale, mSlowFall);
-                if (newval < floor) {
-                    newval = floor;
-                }
-                mAnalyzer[i] = newval;
-            }
-
-            if (isBeatMode()) {
-                float flux = lowFrequencyFlux(len);
-                if (flux >= 0f) {
-                    float strength = mBeatDetector.onEnergy(flux, nowMs);
-                    if (strength >= 0f) mBeatRotation.onBeat(strength, nowMs);
-                }
-            }
-
-            int outlen = mPointData.length / 8;
-            int width = Math.min(mWidth, outlen);
-            int skip = (outlen - width) / 2;
-
-            // Logarithmic bin-to-bar mapping
-            for (int i = 0; i < width; i++) {
-                double frac = (double) i / width;
-                int binIdx = (int) (Math.pow(frac, 1.5) * (len - 1));
-                if (binIdx < 0) binIdx = 0;
-                if (binIdx >= len) binIdx = len - 1;
-                float val = mAnalyzer[binIdx] / 8f;
-                if (val < 1f && val > -1f) val = 1f;
-                int idx = (i + skip) * 8;
-                mPointData[idx + 1] = val * gain;
-                mPointData[idx + 5] = -val * gain;
-            }
-        }
-        mWaveCounter++;
-        if (mRecolorDynamic && mRecolorEnabled && len > 0) {
-            updateDynamicHue();
-        }
-        if (mMulticolorEnabled) {
-            mMulticolorPhase = (mMulticolorPhase + 0.004f * mMulticolorSpeed * frameScale) % 1.0f;
-        }
-        updateBeatAngle(nowMs);
-    }
-
-    private boolean isBeatMode() {
-        return PageRotation.MODE_BEAT.equals(mRotationMode);
-    }
-
-    private void updateBeatAngle(long nowMs) {
-        if (isBeatMode()) mBeatAngle = mBeatRotation.update(nowMs);
-    }
-
-    private float lowFrequencyFlux(int bins) {
-        int low = Math.min(Math.min(bins, mPreviousLowBins.length), Math.max(8, bins / 8));
-        float flux = 0f;
-        for (int i = 1; i < low; i++) {
-            float value = mAnalyzer[i];
-            float delta = value - mPreviousLowBins[i];
-            if (delta > 0f) flux += delta;
-            mPreviousLowBins[i] = value;
-        }
-        if (!mFluxPrimed) {
-            mFluxPrimed = true;
-            return -1f;
-        }
-        return flux / Math.max(1, low - 1);
-    }
-
-    int synthesizeData() {
-        int expected = (mAudioCapture != null) ? mAudioCapture.getSize() : getAudioCaptureSize();
-        if (expected <= 0) return 0;
-
-        if (mSynthData == null || mSynthData.length != expected) {
-            mSynthData = new int[expected];
-            if (mMode == Mode.FFT) {
-                int bins = expected / 2;
-                mSynthPhase = new float[bins];
-                mNoteBin = new int[NOTE_POOL];
-                mNoteAmp = new float[NOTE_POOL];
-                mNoteWidth = new float[NOTE_POOL];
-                mNoteDecay = new float[NOTE_POOL];
-                mFftFrame = 0f;
-            }
-        }
-        mVizData = mSynthData;
-
-        if (mIdleMode == IDLE_FLAT) {
-            java.util.Arrays.fill(mSynthData, 0);
-            return (mMode == Mode.PCM) ? expected : expected / 2;
-        }
-        return (mMode == Mode.PCM) ? synthesizePcm(expected) : synthesizeFft(expected);
-    }
-
-    private int synthesizePcm(int expected) {
-        mPcmFrame += 1f;
-        if (mVoicePhase == null) {
-            mVoicePhase = new float[VOICE_COUNT];
-            mVoiceAmp = new float[VOICE_COUNT];
-            mVoiceAmpTarget = new float[VOICE_COUNT];
-            mVoiceFreq = new float[VOICE_COUNT];
-            for (int k = 0; k < VOICE_COUNT; k++) {
-                mVoiceFreq[k] = 0.002f + mSynthRand.nextFloat() * mSynthRand.nextFloat() * 0.15f;
-                mVoiceAmp[k] = mVoiceAmpTarget[k] = 10f + mSynthRand.nextFloat() * 20f;
-            }
-        }
-        if (--mPcmRetuneTimer <= 0) {
-            mPcmRetuneTimer = 300 + mSynthRand.nextInt(300);
-            for (int k = 0; k < VOICE_COUNT; k++) {
-                if (mSynthRand.nextFloat() < 0.6f) {
-                    mVoiceFreq[k] =
-                            0.002f + mSynthRand.nextFloat() * mSynthRand.nextFloat() * 0.15f;
-                }
-            }
-        }
-        if (--mPcmEnergyTimer <= 0) {
-            mPcmEnergyTimer = 80 + mSynthRand.nextInt(120);
-            mPcmEnergyTarget = 0.6f + mSynthRand.nextFloat() * 0.9f;
-        }
-        mPcmEnergy += (mPcmEnergyTarget - mPcmEnergy) * 0.05f;
-        if (--mPcmBeatTimer <= 0) {
-            mPcmBeatTimer = 55 + mSynthRand.nextInt(130);
-            mPcmBeatEnv = 1f;
-        }
-        mPcmBeatEnv *= 0.9f;
-        for (int k = 0; k < VOICE_COUNT; k++) {
-            if (mSynthRand.nextFloat() < 0.08f) {
-                mVoiceAmpTarget[k] = 8f + mSynthRand.nextFloat() * 26f;
-            }
-            mVoiceAmp[k] += (mVoiceAmpTarget[k] - mVoiceAmp[k]) * 0.03f;
-        }
-
-        float env = (0.4f + 0.6f * mPcmEnergy) * (1f + 0.7f * mPcmBeatEnv);
-        float frame = mPcmFrame;
-        for (int i = 0; i < expected; i++) {
-            float n = (float) Math.sin(i * 12.9898 + frame * 1.31) * 43758.5453f;
-            n = n - (float) Math.floor(n);
-            float v = (n * 2f - 1f) * 24f * env;
-            float vsum = 0f;
-            for (int k = 0; k < VOICE_COUNT; k++) {
-                mVoicePhase[k] += mVoiceFreq[k];
-                vsum += mVoiceAmp[k] * (float) Math.sin(mVoicePhase[k]);
-            }
-            v += vsum * env;
-            v += mPcmBeatEnv * 70f * (float) Math.sin(i * 0.024f + frame * 0.7f);
-            float spat = 0.62f
-                    + 0.38f
-                            * (0.6f * (float) Math.sin(i * 0.0031f + frame * 0.033f)
-                                    + 0.4f * (float) Math.sin(i * 0.0077f - frame * 0.021f));
-            v *= spat;
-            int s = (int) v;
-            if (s > 127) s = 127;
-            if (s < -127) s = -127;
-            mSynthData[i] = s;
-        }
-        return expected;
-    }
-
-    private int synthesizeFft(int expected) {
-        int bins = expected / 2;
-        mFftFrame += 1f;
-        if (mBinDrift == null || mBinDrift.length != bins) {
-            mBinDrift = new float[bins];
-            for (int i = 0; i < bins; i++) mBinDrift[i] = mSynthRand.nextFloat() * 2f - 1f;
-        }
-        if (--mFftEnergyTimer <= 0) {
-            mFftEnergyTimer = 120 + mSynthRand.nextInt(160);
-            mFftEnergyTarget = 0.8f + mSynthRand.nextFloat() * 0.5f;
-        }
-        mFftEnergy += (mFftEnergyTarget - mFftEnergy) * 0.02f;
-        if (--mFftBeatTimer <= 0) {
-            mFftBeatTimer = 55 + mSynthRand.nextInt(160);
-            mFftBeatEnv = 1f;
-        }
-        mFftBeatEnv *= 0.935f;
-
-        if (mFftBeatEnv > 0.92f) {
-            int bursts = 2 + (mSynthRand.nextFloat() < 0.5f ? 1 : 0);
-            for (int s = 0; s < bursts; s++) {
-                int slot = freeNoteSlot();
-                if (slot < 0) break;
-                int bin = 1 + (int) (Math.pow(mSynthRand.nextFloat(), 1.4f) * bins * 0.6f);
-                if (bin >= bins) bin = bins - 1;
-                mNoteBin[slot] = bin;
-                mNoteAmp[slot] = 40f + mSynthRand.nextFloat() * 70f;
-                mNoteWidth[slot] = bins * (0.12f + mSynthRand.nextFloat() * 0.2f);
-                mNoteDecay[slot] = 0.93f + mSynthRand.nextFloat() * 0.03f;
-            }
-        }
-        if (mSynthRand.nextFloat() < 0.8f) spawnNarrowNote(bins);
-        if (mSynthRand.nextFloat() < 0.3f) spawnNarrowNote(bins);
-
-        for (int k = 0; k < NOTE_POOL; k++) {
-            if (mNoteAmp[k] >= 1f) {
-                mNoteAmp[k] *= mNoteDecay[k];
-                if (mNoteAmp[k] < 1f) mNoteAmp[k] = 0f;
-            }
-        }
-        for (int i = 1; i < bins; i++) {
-            mBinDrift[i] += (mSynthRand.nextFloat() * 2f - 1f) * 0.14f - mBinDrift[i] * 0.03f;
-            float f = (float) i / bins;
-            float mag =
-                    (4.2f * (1f - f) * (1f - f) + 0.8f) * (1f + 0.25f * mBinDrift[i]) * mFftEnergy;
-            if (f < 0.3f) {
-                mag += mFftBeatEnv * 20f * (1f - f / 0.3f);
-            }
-            for (int k = 0; k < NOTE_POOL; k++) {
-                if (mNoteAmp[k] < 1f) continue;
-                float d = Math.abs(i - mNoteBin[k]);
-                if (d < mNoteWidth[k]) {
-                    mag += mNoteAmp[k] * (1f - d / mNoteWidth[k]);
-                }
-            }
-            if (mag > 127f) mag = 127f;
-            mSynthPhase[i] += 0.02f + 0.05f * f + 0.03f * (float) Math.sin(mFftFrame * 0.001f + i);
-            int re = (int) (mag * Math.cos(mSynthPhase[i]));
-            int im = (int) (mag * Math.sin(mSynthPhase[i]));
-            if (re > 127) re = 127;
-            else if (re < -127) re = -127;
-            if (im > 127) im = 127;
-            else if (im < -127) im = -127;
-            mSynthData[i * 2] = re;
-            mSynthData[i * 2 + 1] = im;
-        }
-        return expected / 2;
-    }
-
-    private int freeNoteSlot() {
-        for (int k = 0; k < NOTE_POOL; k++) {
-            if (mNoteAmp[k] < 1f) return k;
-        }
-        return -1;
-    }
-
-    private void spawnNarrowNote(int bins) {
-        int slot = freeNoteSlot();
-        if (slot < 0) return;
-        int bin;
-        if (mSynthRand.nextFloat() < 0.5f) {
-            bin = 1 + (int) (Math.pow(mSynthRand.nextFloat(), 1.6f) * bins * 0.5f);
-        } else {
-            bin = 1 + mSynthRand.nextInt(Math.max(1, bins - 2));
-        }
-        if (bin >= bins) bin = bins - 1;
-        mNoteBin[slot] = bin;
-        mNoteAmp[slot] = 25f + mSynthRand.nextFloat() * 55f;
-        mNoteWidth[slot] = 2f + mSynthRand.nextFloat() * 4f;
-        mNoteDecay[slot] = 0.90f + mSynthRand.nextFloat() * 0.05f;
-    }
-
-    void updateWaveDataFromArray(int[] data, int len) {
-        if (len == 0) {
-            if (mIdle == 0) mIdle = 1;
+    public void loadPreferences(SharedPreferences prefs) {
+        if (prefs == null) {
             return;
         }
-        if (mIdle != 0) mIdle = 0;
-
-        int outlen = mPointData.length / 8;
-        if (len > outlen) len = outlen;
-        for (int i = 0; i < len; i++) {
-            float val = data[i];
-            mPointData[i * 8 + 1] = val;
-            mPointData[i * 8 + 5] = -val;
+        String modeName = prefs.getString("wave_scene_mode", Mode.PCM.name());
+        try {
+            mode = Mode.valueOf(modeName);
+        } catch (IllegalArgumentException ignored) {
+            mode = Mode.PCM;
         }
-        mWaveCounter++;
-        if (mRecolorDynamic && mRecolorEnabled && len > 0) {
-            updateDynamicHue();
+        gain = Math.max(0.1f, Math.min(4.0f, prefs.getFloat("wave_scene_gain", 1.0f)));
+    }
+
+    public Mode getMode() {
+        return mode;
+    }
+
+    public void setMode(Mode newMode) {
+        if (newMode != null && newMode != mode) {
+            mode = newMode;
+            fadeInCounter = FADEIN_LENGTH;
         }
     }
 
-    private void updateDynamicHue() {
-        float sum = 0f;
-        int count = 0;
-        int outlen = mPointData.length / 8;
-        int width = Math.min(mWidth, outlen);
-        if (width <= 0) width = outlen;
-        int skip = (outlen - width) / 2;
-        int end = outlen - skip;
-        if (skip < 0) skip = 0;
-        if (end > outlen) end = outlen;
-        for (int i = skip; i < end; i++) {
-            sum += Math.abs(mPointData[i * 8 + 1]);
-            count++;
-        }
-        if (count > 0) {
-            float avg = sum / count;
-            float norm = Math.min(1f, avg / 800f);
-            mHue = (mHue + norm * 0.03f) % 1.0f;
-        }
+    public float[] getWaveform() {
+        return waveform;
     }
 
-    // ---- idle / fade ----
-
-    void applyIdleAndFade() {
-        int width = mWidth;
-        if (width > 1024) width = 1024;
-        int skip = (1024 - width) / 2;
-        int end = 1024 - skip;
-
-        if (mIdle != 0) {
-            if (fadeoutcounter > 0) {
-                for (int i = skip; i < end; i++) {
-                    float val = Math.abs(mPointData[i * 8 + 1]);
-                    val = val * FADEOUT_FACTOR;
-                    if (val < 2f) val = 2f;
-                    mPointData[i * 8 + 1] = val;
-                    mPointData[i * 8 + 5] = -val;
-                }
-                fadeoutcounter--;
-                if (fadeoutcounter == 0) {
-                    wave1amp = 0;
-                    wave2amp = 0;
-                    wave3amp = 0;
-                    wave4amp = 0;
-                }
-            } else {
-                makeIdleWave(mPointData);
-            }
-            fadeincounter = FADEIN_LENGTH;
-        } else {
-            if (fadeincounter > 0 && fadeoutcounter == 0) {
-                makeIdleWave(idleWave);
-                if (lastWaveCounter != mWaveCounter) {
-                    lastWaveCounter = mWaveCounter;
-                    for (int i = skip; i < end; i++) {
-                        float val = Math.abs(mPointData[i * 8 + 1]);
-                        mPointData[i * 8 + 1] = (val * (FADEIN_LENGTH - fadeincounter)
-                                        + idleWave[i * 8 + 1] * fadeincounter)
-                                / FADEIN_LENGTH;
-                        mPointData[i * 8 + 5] = (-val * (FADEIN_LENGTH - fadeincounter)
-                                        + idleWave[i * 8 + 5] * fadeincounter)
-                                / FADEIN_LENGTH;
-                    }
-                }
-                fadeincounter--;
-                if (fadeincounter == 0) {
-                    fadeoutcounter = FADEOUT_LENGTH;
-                }
-            } else {
-                fadeoutcounter = FADEOUT_LENGTH;
-            }
-        }
+    public float[] getPeakWaveform() {
+        return peakWaveform;
     }
 
-    void makeIdleWave(float[] points) {
-        float amp1 = (float) Math.sin(0.007f * wave1amp) * 120f;
-        float amp2 = (float) Math.sin(0.023f * wave2amp) * 80f;
-        float amp3 = (float) Math.sin(0.011f * wave3amp) * 40f;
-        float amp4 = (float) Math.sin(0.031f * wave4amp) * 20f;
-        int skip = (1024 - mWidth) / 2;
-        if (skip < 0) skip = 0;
-        int end = 1024 - skip;
-        for (int i = skip; i < end; i++) {
-            float val = (float) (Math.sin(0.013f * (wave1pos + i)) * amp1
-                    + Math.sin(0.029f * (wave2pos + i)) * amp2);
-            float off = (float) (Math.sin(0.005f * (wave3pos + i)) * amp3
-                    + Math.sin(0.017f * (wave4pos + i)) * amp4);
-            if (val < 2f && val > -2f) val = 2f;
-            points[i * 8 + 1] = val + off;
-            points[i * 8 + 5] = -val + off;
-        }
-        wave1pos++;
-        wave1amp++;
-        wave2pos--;
-        wave2amp++;
-        wave3pos++;
-        wave3amp++;
-        wave4pos++;
-        wave4amp++;
-    }
-
-    // ---- buffer building ----
-
-    void updateBuffers() {
+    public void resetBuffers() {
         for (int i = 0; i < LINE_COUNT; i++) {
-            int base = i * 8;
-            int out = i * 4;
-            mPositions[out] = mPointData[base];
-            mPositions[out + 1] = mPointData[base + 1];
-            mPositions[out + 2] = mPointData[base + 4];
-            mPositions[out + 3] = mPointData[base + 5];
-
-            mTexCoords[out] = mPointData[base + 2];
-            mTexCoords[out + 1] = mPointData[base + 3];
-            mTexCoords[out + 2] = mPointData[base + 6];
-            mTexCoords[out + 3] = mPointData[base + 7];
+            waveform[i] = 0f;
+            peakWaveform[i] = 0f;
         }
+        fadeOutCounter = 0;
+        fadeInCounter = 0;
+        idleActive = true;
     }
 
-    void applySpectrumBarHeight(Symmetry symmetry) {
-        float scale = mSpectrumBarScale;
-        if (mMode != Mode.FFT || scale == 1f) return;
+    public void updateAudio(byte[] samples, float deltaSeconds) {
+        float fpsScale = deltaSeconds > 0f ? (deltaSeconds * REFERENCE_FPS) : 1f;
+        float decay = (float) Math.pow(FADEOUT_FACTOR, fpsScale);
+        float maxFall = (FALL_STEP / 10000f) * fpsScale;
 
-        float clipUnitsPerBarUnit = 0f;
-        if (symmetry == Symmetry.NONE) {
-            clipUnitsPerBarUnit = barClipScale(mMvp);
-        } else {
-            for (int i = 0; i < symmetry.copies; i++) {
-                clipUnitsPerBarUnit = Math.max(clipUnitsPerBarUnit, barClipScale(mSymmetryMvps[i]));
+        if (samples == null || samples.length == 0) {
+            applyIdleDecay(decay, maxFall);
+            return;
+        }
+
+        idleActive = false;
+        fadeOutCounter = FADEOUT_LENGTH;
+        if (fadeInCounter > 0) {
+            fadeInCounter--;
+        }
+
+        float fadeInScale = FADEIN_LENGTH > 0
+                ? (FADEIN_LENGTH - fadeInCounter) / (float) FADEIN_LENGTH
+                : 1f;
+
+        int length = samples.length;
+        for (int i = 0; i < LINE_COUNT; i++) {
+            int idx = (i * length) / LINE_COUNT;
+            float raw = samples[idx] & 0xFF;
+            float normalized = (mode == Mode.PCM)
+                    ? ((raw - 128f) / 128f)
+                    : (raw / 255f);
+
+            float target = normalized * gain * fadeInScale;
+            float next = waveform[i] * decay + target * (1f - decay);
+            if (Math.abs(next) < 0.001f) {
+                next = 0f;
+            }
+            waveform[i] = next;
+
+            float absVal = Math.abs(next);
+            if (absVal >= peakWaveform[i]) {
+                peakWaveform[i] = absVal;
+            } else {
+                peakWaveform[i] = Math.max(0f, peakWaveform[i] - maxFall);
             }
         }
-        float maxHalfHeight = scale < 1f && clipUnitsPerBarUnit > 0f
-                ? scale / clipUnitsPerBarUnit
-                : Float.POSITIVE_INFINITY;
-        for (int i = 1; i < mPositions.length; i += 2) {
-            float scaled = mPositions[i] * scale;
-            mPositions[i] = Math.copySign(Math.min(Math.abs(scaled), maxHalfHeight), scaled);
+    }
+
+    private void applyIdleDecay(float decay, float maxFall) {
+        if (fadeOutCounter > 0) {
+            fadeOutCounter--;
+        } else {
+            idleActive = true;
         }
-    }
-
-    private static float barClipScale(float[] matrix) {
-        return Math.max(Math.abs(matrix[4]), Math.abs(matrix[5]));
-    }
-
-    /** Build mAdjustData[] from HSL + optional multicolor gradient state. */
-    void updateAdjustBuffer() {
-        float baseH = mRecolorEnabled ? mHue : 0f;
-        float s = mRecolorEnabled ? mSaturation : 1f;
-        float v = mRecolorEnabled ? mBrightness : 1f;
 
         for (int i = 0; i < LINE_COUNT; i++) {
-            float h;
-            if (mMulticolorEnabled) {
-                float spread = (float) i / LINE_COUNT;
-                h = (baseH + mMulticolorPhase + spread) % 1.0f;
-            } else {
-                h = mRecolorEnabled ? baseH : -1f;
-            }
-
-            int b0 = i * 6;
-            mAdjustData[b0] = h;
-            mAdjustData[b0 + 1] = s;
-            mAdjustData[b0 + 2] = v;
-
-            int b1 = b0 + 3;
-            mAdjustData[b1] = h;
-            mAdjustData[b1 + 1] = s;
-            mAdjustData[b1 + 2] = v;
-        }
-    }
-
-    // ---- MVP ----
-
-    void updateMvp(Symmetry symmetry) {
-        float left, right, bottom, top;
-        if (mWidth > mHeight) {
-            float aspect = (float) mWidth / (float) mHeight;
-            left = -aspect;
-            right = aspect;
-            bottom = -1f;
-            top = 1f;
-        } else {
-            float aspect = (float) mHeight / (float) mWidth;
-            left = -1f;
-            right = 1f;
-            bottom = -aspect;
-            top = aspect;
-        }
-        Mat4.orthoM(mProj, left, right, bottom, top, -1f, 1f);
-
-        String rotationMode = mRotationMode;
-        float rotation = PageRotation.MODE_BEAT.equals(rotationMode)
-                ? mBeatAngle
-                : PageRotation.degrees(
-                        mPageOffset, mScrollStep, mMode == Mode.FFT ? 360f : 180f, rotationMode);
-        if (symmetry == Symmetry.X) {
-            buildXMvps(rotation);
-            return;
-        }
-
-        if (symmetry != Symmetry.NONE) {
-            buildSymmetryMvps(symmetry, rotation);
-            return;
-        }
-        float scale =
-                baseScale() * (1.0f + 2f * Math.abs((float) Math.sin(Math.toRadians(rotation))));
-        Mat4.setIdentityM(mModel);
-        Mat4.rotateM(mModel, rotation, 0f, 0f, 1f);
-        Mat4.scaleM(mModel, scale, scale, scale);
-        Mat4.multiplyMM(mMvp, mProj, mModel);
-    }
-    private void buildSymmetryMvps(Symmetry symmetry) {
-        float aspect = (float) Math.max(mWidth, mHeight) / Math.min(mWidth, mHeigh
-    private void buildXMvps(float rotation) {
-        float sweep = 45f + rotation;
-        float base = baseScale();
-        // The populated FFT bars are centred and may occupy fewer than LINE_COUNT samples.
-        int lastSampleX = Math.max(1, Math.min(mWidth, LINE_COUNT) / 2 - 1);
-        for (int i = 0; i < Symmetry.X.copies; i++) {
-            float[] model = mSymmetryModel;
-            Mat4.setIdentityM(model);
-            float angle = i == 0 ? sweep : -sweep;
-            Mat4.rotateM(model, angle, 0f, 0f, 1f);
-            float clipX = Math.abs(mProj[0] * model[0]);
-            float clipY = Math.abs(mProj[5] * model[1]);
-            // Fit the band along its axis while keeping the spectrum amplitude independent.
-            float edgeScale = 1f / (Math.max(clipX, clipY) * lastSampleX);
-            Mat4.scaleM(model, Math.max(base, edgeScale), base, 1f);
-            Mat4.multiplyMM(mSymmetryMvps[i], mProj, model);
-        }
-    }
-
-    /**
-     * 围绕翻页或节拍角度布置频谱带，每条带叠加自身和左右镜像。
-     *
-     * <p>频谱数据本身关于水平轴对称（每根柱子同时画 +v 与 -v），因此再加左右镜像
-     * 就得到对称图案。默认按对角线铺满；「显示更多采样」使用短边采样比例。
-     */
-    private void buildSymmetryMvps(Symmetry symmetry, float rotation) {
-        float aspect = (float) Math.max(mWidth, mHeight) / (float) Math.min(mWidth, mHeigh
-        float diagonal = 2f * (float) Math.sqrt(1f + aspect * aspect);
-        float geoScale = mFitScreen ? baseScale() : diagonal * 1.1f / LINE_COUNT;
-        float angleStep = 360f / symmetry.copies;
-        for (int i = 0; i < symmetry.copies; i++) {
-            float[] model = mSymmetryModel;
-            Mat4.setIdentityM(model)
-            if (symmetry == Symmetry.DUAL_CROSS) {
-                float angle = (i == 0) ? (45f - mYRotation) : (-45f + mYRotation);
-                Mat4.rotateM(model, angle, 0f, 0f, 1f);
-                float fullEdgeScale = diagonal * 2.5f / LINE_COUNT;
-                Mat4.scaleM(model, fullEdgeScale, fullEdgeScale, 1f);
-            } else {
-                Mat4.rotateM(model, mYRotation + (i / 2) * angleStep, 0f, 0f, 1f);
-                float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
-                Mat4.scaleM(model, scaleX, geoScale, 1f);
-            }
-            Mat4.rotateM(model, rotation + (i / 2) * angleStep, 0f, 0f, 1f);
-            float scaleX = (i % 2 == 0) ? geoScale : -geoScale;
-            Mat4.scaleM(model, scaleX, geoScale, 1f);
-            Mat4.multiplyMM(mSymmetryMvps[i], mProj, model);
+            float gentleNoise = idleActive ? ((random.nextFloat() - 0.5f) * 0.01f) : 0f;
+            waveform[i] = waveform[i] * decay + gentleNoise;
+            peakWaveform[i] = Math.max(0f, peakWaveform[i] - maxFall);
         }
     }
 }
