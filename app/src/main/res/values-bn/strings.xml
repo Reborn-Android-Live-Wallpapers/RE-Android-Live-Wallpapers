@@ -41,6 +41,8 @@
     <string name="action_clear_debug_log">লগ বাফার পরিষ্কার করুন</string>
     <string name="action_debug_location_override">ডিবাগ অবস্থান ওভাররাইড</string>
     <string name="action_export_debug_log">ডিবাগ লগ রপ্তানি করুন</string>
+    <string name="action_export_settings">ওয়ালপেপার সেটিংস এক্সপোর্ট করুন</string>
+    <string name="action_import_settings">ওয়ালপেপার সেটিংস ইমপোর্ট করুন</string>
     <string name="app_name">আরইঅ্যানড্রয়েড লাইভ ওয়ালপেপার</string>
     <string name="app_version_summary">সংস্করণ: %1$s</string>
     <string name="check_for_updates">Check for Updates</string>
@@ -92,8 +94,8 @@
     <string name="pref_open_wallpaper_picker_failed">ওয়ালপেপার প্রিভিউ সমর্থিত নয়</string>
     <string name="pref_openweather_api_key_title">ওপেনওয়েদার এপিআই কী</string>
     <string name="pref_use_vulkan_summary">পরীক্ষামূলক, এখনও স্থিতিশীল নয়। ওয়ালপেপার পুনরায় প্রয়োগ করুন।</string>
-    <string name="pref_use_vulkan_unsupported">এই ডিভাইসটি Vulkan সমর্থন করে না।</string>
     <string name="pref_use_vulkan_title">Vulkan রেন্ডারার</string>
+    <string name="pref_use_vulkan_unsupported">এই ডিভাইসটি Vulkan সমর্থন করে না।</string>
     <string name="pref_weather_api_guide_common">ধাপ ৬: সমস্যা সমাধান\n- কীটি সম্পূর্ণভাবে অতিরিক্ত স্পেস বা লাইন ব্রেক ছাড়া কপি করা হয়েছে কিনা যাচাই করুন।\n- একটি নতুন এপিআই কী সক্রিয় হতে ১০-৩০ মিনিট সময় নিতে পারে; অপেক্ষা করুন এবং আবার চেষ্টা করুন।\n- অ্যাপে অবস্থানের অনুমতি সক্ষম আছে কিনা নিশ্চিত করুন।</string>
     <string name="pref_weather_api_guide_illustration">এপিআই টিউটোরিয়াল চিত্র</string>
     <string name="pref_weather_api_guide_intro">ওপেনওয়েদার এপিআই কী সেটআপ এবং কনফিগারেশন গাইড।</string>
@@ -138,16 +140,12 @@
     <string name="reset_all_settings_done">সমস্ত সেটিংস ডিফল্টে পুনরুদ্ধার করা হয়েছে</string>
     <string name="reset_all_settings_message">সমস্ত ওয়ালপেপার এবং বৈশ্বিক সেটিংস তাদের ডিফল্ট মানগুলিতে পুনরুদ্ধার করবেন?</string>
     <string name="reset_all_settings_title">সমস্ত ডিফল্ট পুনরুদ্ধার করুন</string>
-    <string name="action_export_settings">ওয়ালপেপার সেটিংস এক্সপোর্ট করুন</string>
-    <string name="action_import_settings">ওয়ালপেপার সেটিংস ইমপোর্ট করুন</string>
-    <string name="settings_export_done">সেটিংস এক্সপোর্ট হয়েছে।</string>
-    <string name="settings_import_confirm">ইমপোর্ট করলে ব্যাকআপের একই নামের সেটিংস প্রতিস্থাপিত হবে। চালিয়ে যাবেন?</string>
-    <string name="settings_import_done">সেটিংস ইমপোর্ট হয়েছে। ওয়ালপেপার আবার প্রয়োগ করুন।</string>
-    <string name="settings_export_import_failed">সেটিংস এক্সপোর্ট বা ইমপোর্ট ব্যর্থ হয়েছে।</string>
-    <string name="update_signature_change_message">এই আপডেটটি সাইনিং সার্টিফিকেট পরিবর্তন করে। প্রথমে সেটিংস এক্সপোর্ট করুন, তারপর এই সংস্করণটি আনইনস্টল করে রিলিজ পেজ থেকে নতুন সংস্করণ ইনস্টল করুন। পুনরায় ইনস্টল করার পরে সেটিংস ইমপোর্ট করতে পারবেন।</string>
-    <string name="update_open_release_page">রিলিজ পেজ খুলুন</string>
     <string name="reset_current_settings_summary">এই ওয়ালপেপারের সেটিংস ডিফল্টে পুনরুদ্ধার করুন</string>
     <string name="reset_current_settings_title">ডিফল্ট সেটিংস পুনরুদ্ধার করুন</string>
+    <string name="settings_export_done">সেটিংস এক্সপোর্ট হয়েছে।</string>
+    <string name="settings_export_import_failed">সেটিংস এক্সপোর্ট বা ইমপোর্ট ব্যর্থ হয়েছে।</string>
+    <string name="settings_import_confirm">ইমপোর্ট করলে ব্যাকআপের একই নামের সেটিংস প্রতিস্থাপিত হবে। চালিয়ে যাবেন?</string>
+    <string name="settings_import_done">সেটিংস ইমপোর্ট হয়েছে। ওয়ালপেপার আবার প্রয়োগ করুন।</string>
     <string name="settings_title">লাইভ ওয়ালপেপার সেটিংস</string>
     <string name="up_to_date_message">You\'re up to date (v%1$s)</string>
     <string name="update_available_title">New Version v%1$s</string>
@@ -157,6 +155,37 @@
     <string name="update_downloading_title">Downloading update…</string>
     <string name="update_later_button">Later</string>
     <string name="update_open_failed">লিঙ্কটি খোলা যায়নি</string>
+    <string name="update_open_release_page">রিলিজ পেজ খুলুন</string>
+    <string name="update_signature_change_message">এই আপডেটটি সাইনিং সার্টিফিকেট পরিবর্তন করে। প্রথমে সেটিংস এক্সপোর্ট করুন, তারপর এই সংস্করণটি আনইনস্টল করে রিলিজ পেজ থেকে নতুন সংস্করণ ইনস্টল করুন। পুনরায় ইনস্টল করার পরে সেটিংস ইমপোর্ট করতে পারবেন।</string>
+    <!-- 未翻译: wallpaper_pack_batch_confirm_title -->
+    <!-- 未翻译: wallpaper_pack_batch_confirmation -->
+    <!-- 未翻译: wallpaper_pack_batch_empty -->
+    <!-- 未翻译: wallpaper_pack_batch_import -->
+    <!-- 未翻译: wallpaper_pack_batch_result -->
+    <!-- 未翻译: wallpaper_pack_batch_row -->
+    <!-- 未翻译: wallpaper_pack_batch_select_all -->
+    <!-- 未翻译: wallpaper_pack_batch_skipped -->
+    <!-- 未翻译: wallpaper_pack_batch_title -->
+    <!-- 未翻译: wallpaper_pack_choice -->
+    <!-- 未翻译: wallpaper_pack_confirm_install -->
+    <!-- 未翻译: wallpaper_pack_confirmation -->
+    <!-- 未翻译: wallpaper_pack_confirmation_title -->
+    <!-- 未翻译: wallpaper_pack_delete -->
+    <!-- 未翻译: wallpaper_pack_delete_config -->
+    <!-- 未翻译: wallpaper_pack_delete_config_failed -->
+    <!-- 未翻译: wallpaper_pack_delete_confirm -->
+    <!-- 未翻译: wallpaper_pack_delete_done -->
+    <!-- 未翻译: wallpaper_pack_delete_empty -->
+    <!-- 未翻译: wallpaper_pack_delete_failed -->
+    <!-- 未翻译: wallpaper_pack_import -->
+    <!-- 未翻译: wallpaper_pack_import_failed -->
+    <!-- 未翻译: wallpaper_pack_import_success -->
+    <!-- 未翻译: wallpaper_pack_invalid_signature -->
+    <!-- 未翻译: wallpaper_pack_status_invalid -->
+    <!-- 未翻译: wallpaper_pack_status_third_party -->
+    <!-- 未翻译: wallpaper_pack_status_unsigned -->
+    <!-- 未翻译: wallpaper_pack_third_party_signature -->
+    <!-- 未翻译: wallpaper_pack_unsigned -->
     <string name="wallpapers">আরইঅ্যানড্রয়েড লাইভ ওয়ালপেপার</string>
     <string name="weather_toolbar_title">আবহাওয়া সেটিংস</string>
 </resources>

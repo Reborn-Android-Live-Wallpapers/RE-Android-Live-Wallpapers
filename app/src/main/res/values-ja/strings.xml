@@ -41,6 +41,8 @@
     <string name="action_clear_debug_log">ログバッファをクリア</string>
     <string name="action_debug_location_override">デバッグ位置の上書き</string>
     <string name="action_export_debug_log">デバッグログを書き出す</string>
+    <string name="action_export_settings">壁紙設定をエクスポート</string>
+    <string name="action_import_settings">壁紙設定をインポート</string>
     <string name="app_name">REAndroid ライブ壁紙</string>
     <string name="app_version_summary">バージョン：%1$s</string>
     <string name="check_for_updates">アップデートを確認</string>
@@ -92,8 +94,8 @@
     <string name="pref_open_wallpaper_picker_failed">壁紙プレビューに対応していません</string>
     <string name="pref_openweather_api_key_title">OpenWeather APIキー</string>
     <string name="pref_use_vulkan_summary">実験的機能、まだ不安定です。壁紙を再適用すると反映されます。</string>
-    <string name="pref_use_vulkan_unsupported">この端末は Vulkan に対応していません。</string>
     <string name="pref_use_vulkan_title">Vulkan レンダラー</string>
+    <string name="pref_use_vulkan_unsupported">この端末は Vulkan に対応していません。</string>
     <string name="pref_weather_api_guide_common">六、よくある質問\n設定後天気が取得できない場合：\n- キーが正しくコピーされているか確認（余分なスペースや改行がないか）\n- 新しく生成したAPIキーは有効になるまで10～30分かかることがあります。しばらく待ってから再テストしてください。\n- アプリの位置情報権限が有効か確認してください。</string>
     <string name="pref_weather_api_guide_illustration">APIチュートリアル図</string>
     <string name="pref_weather_api_guide_intro">OpenWeather APIキーの取得と設定の完全チュートリアルです。</string>
@@ -138,16 +140,12 @@
     <string name="reset_all_settings_done">すべてのデフォルト設定に戻しました</string>
     <string name="reset_all_settings_message">すべての壁紙と全体設定をデフォルト値にリセットしますか？</string>
     <string name="reset_all_settings_title">すべての設定をデフォルトに戻す</string>
-    <string name="action_export_settings">壁紙設定をエクスポート</string>
-    <string name="action_import_settings">壁紙設定をインポート</string>
-    <string name="settings_export_done">設定をエクスポートしました。</string>
-    <string name="settings_import_confirm">インポートするとバックアップ内の同名設定が上書きされます。続行しますか？</string>
-    <string name="settings_import_done">設定をインポートしました。最後に壁紙を再適用してください。</string>
-    <string name="settings_export_import_failed">設定のインポート/エクスポートに失敗しました。</string>
-    <string name="update_signature_change_message">この更新では署名証明書が変更されます。先に設定をエクスポートし、現在のバージョンをアンインストールしてから、リリースページから新しいバージョンをインストールしてください。再インストール後に設定をインポートできます。</string>
-    <string name="update_open_release_page">リリースページを開く</string>
     <string name="reset_current_settings_summary">現在の壁紙の設定をデフォルトに戻します</string>
     <string name="reset_current_settings_title">現在の壁紙の設定をデフォルトに戻す</string>
+    <string name="settings_export_done">設定をエクスポートしました。</string>
+    <string name="settings_export_import_failed">設定のインポート/エクスポートに失敗しました。</string>
+    <string name="settings_import_confirm">インポートするとバックアップ内の同名設定が上書きされます。続行しますか？</string>
+    <string name="settings_import_done">設定をインポートしました。最後に壁紙を再適用してください。</string>
     <string name="settings_title">壁紙設定</string>
     <string name="up_to_date_message">最新です (v%1$s)</string>
     <string name="update_available_title">新しいバージョン v%1$s</string>
@@ -157,6 +155,37 @@
     <string name="update_downloading_title">アップデートをダウンロード中…</string>
     <string name="update_later_button">後で</string>
     <string name="update_open_failed">リンクを開けませんでした</string>
+    <string name="update_open_release_page">リリースページを開く</string>
+    <string name="update_signature_change_message">この更新では署名証明書が変更されます。先に設定をエクスポートし、現在のバージョンをアンインストールしてから、リリースページから新しいバージョンをインストールしてください。再インストール後に設定をインポートできます。</string>
+    <!-- 未翻译: wallpaper_pack_batch_confirm_title -->
+    <!-- 未翻译: wallpaper_pack_batch_confirmation -->
+    <!-- 未翻译: wallpaper_pack_batch_empty -->
+    <!-- 未翻译: wallpaper_pack_batch_import -->
+    <!-- 未翻译: wallpaper_pack_batch_result -->
+    <!-- 未翻译: wallpaper_pack_batch_row -->
+    <!-- 未翻译: wallpaper_pack_batch_select_all -->
+    <!-- 未翻译: wallpaper_pack_batch_skipped -->
+    <!-- 未翻译: wallpaper_pack_batch_title -->
+    <!-- 未翻译: wallpaper_pack_choice -->
+    <!-- 未翻译: wallpaper_pack_confirm_install -->
+    <!-- 未翻译: wallpaper_pack_confirmation -->
+    <!-- 未翻译: wallpaper_pack_confirmation_title -->
+    <!-- 未翻译: wallpaper_pack_delete -->
+    <!-- 未翻译: wallpaper_pack_delete_config -->
+    <!-- 未翻译: wallpaper_pack_delete_config_failed -->
+    <!-- 未翻译: wallpaper_pack_delete_confirm -->
+    <!-- 未翻译: wallpaper_pack_delete_done -->
+    <!-- 未翻译: wallpaper_pack_delete_empty -->
+    <!-- 未翻译: wallpaper_pack_delete_failed -->
+    <!-- 未翻译: wallpaper_pack_import -->
+    <!-- 未翻译: wallpaper_pack_import_failed -->
+    <!-- 未翻译: wallpaper_pack_import_success -->
+    <!-- 未翻译: wallpaper_pack_invalid_signature -->
+    <!-- 未翻译: wallpaper_pack_status_invalid -->
+    <!-- 未翻译: wallpaper_pack_status_third_party -->
+    <!-- 未翻译: wallpaper_pack_status_unsigned -->
+    <!-- 未翻译: wallpaper_pack_third_party_signature -->
+    <!-- 未翻译: wallpaper_pack_unsigned -->
     <string name="wallpapers">REAndroid ライブ壁紙</string>
     <string name="weather_toolbar_title">天気設定</string>
 </resources>
