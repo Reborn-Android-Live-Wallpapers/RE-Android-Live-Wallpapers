@@ -58,6 +58,26 @@ final class GrassConstants {
     /** 风区纵向速度取指针纵向速度的比例（草地只关心横向弯曲，压制纵向移动）。 */
     static final float TOUCH_WAKE_VERTICAL_RATIO = 0.25f;
 
+    // ---- 天气自动风刷 ----
+    // 天气开关打开时按当前天气自动生成横向扫过的风锋，复用逐叶弹簧物理。
+    // 风力在风锋中心处最大，沿 x 用平滑衰减；整列草同时被推，不区分高度。
+
+    /** 强度 1.0 的风锋中心处角加速度（rad/s²）。 */
+    static final float WEATHER_WIND_ACCEL = 3.6f;
+    /** 风锋影响半径，按屏幕短边比例算。 */
+    static final float WEATHER_WIND_RADIUS_FRACTION = 0.24f;
+    /** 同屏最多同时存在的风锋数量。 */
+    static final int WEATHER_WIND_MAX_FRONTS = 4;
+    /** 风锋强度的随机浮动范围，避免每一阵完全一样。 */
+    static final float WEATHER_WIND_JITTER_MIN = 0.85f;
+    static final float WEATHER_WIND_JITTER_MAX = 1.15f;
+    /**
+     * 风向切换间隔（秒），类似传统蒲公英每隔一段时间才换一次吹风方向。
+     * 同一方向会连续刮很多阵风，不是每阵交替。
+     */
+    static final float WEATHER_WIND_DIRECTION_MIN_SEC = 120.0f;
+    static final float WEATHER_WIND_DIRECTION_MAX_SEC = 240.0f;
+
     static final float SECONDS_IN_DAY = 86400.0f;
     static final float SOLAR_MEAN_ANGULAR_RADIUS_DEG = 0.2665f;
     static final float LUNAR_MEAN_ANGULAR_RADIUS_DEG = 0.2727f;

@@ -230,27 +230,58 @@ final class GrassTouchInteraction {
         mWakeTravel = 0.0f;
     }
 
+    /** 只处理手指触摸，推进一帧（等价于天气源为 null）。 */
+    void update(float dt, Blade[] blades, float xDraw, float width, float height) {
+        update(dt, blades, xDraw, width, height, null);
+    }
+
     /**
      * 推进一帧：更新风区、衰减指针速度、对每片叶积分弹簧。
+     *
+     * 天气风锋与手指触摸共用同一个逐叶弹簧：即使触摸模式是 off，只要天气开启了
+     * 自动风刷，这里仍会推进风锋带来的偏移和回弹。
      *
      * @param dt    秒，已在调用方限制过范围
      * @param blades 草叶数组
      * @param xDraw 当前页面偏移，只在叶片尚无几何采样点时用来估一个屏幕位置
+     * @param weatherWind 天气自动风刷；没有或未激活时传 null
      */
-    void update(float dt, Blade[] blades, float xDraw, float width, float height) {
-        if (mMode == MODE_OFF || blades == null || blades.length == 0 || dt <= 0.0f) {
+    void update(float dt, Blade[] blades, float xDraw, float width, float height,
+                GrassWeatherWind weatherWind) {
+        if (blades == null || blades.length == 0 || dt <= 0.0f) {
             mMovedThisFrame = false;
             return;
         }
 
-        updateWakes(dt);
-
-        if (!mMovedThisFrame) {
-            float decay = (float) Math.exp(-dt / TOUCH_VELOCITY_DECAY_TAU_SEC);
-            mPointerVx *= decay;
-            mPointerVy *= decay;
+        boolean touchActive = mMode != MODE_OFF;
+        boolean weatherActive = weatherWind != null && weatherWind.hasFronts();
+        if (!touchActive && !weatherActive) {
+            boolean residual = false;
+            for (Blade blade : blades) {
+                if (blade.touchOffset != 0.0f || blade.touchVel != 0.0f) {
+                    residual = true;
+                    break;
+                }
+            }
+            if (!residual) {
+                mMovedThisFrame = false;
+                return;
+            }
         }
-        mMovedThisFrame = false;
+
+        if (touchActive) {
+            updateWakes(dt);
+            if (!mMovedThisFrame) {
+                float decay = (float) Math.exp(-dt / TOUCH_VELOCITY_DECAY_TAU_SEC);
+                mPointerVx *= decay;
+                mPointerVy *= decay;
+            }
+            mMovedThisFrame = false;
+        } else {
+            // 触摸关闭时不应再有手指风区或指针残留；保险起见清掉，避免旧风区继续施力。
+            mWakeCount = 0;
+            mMovedThisFrame = false;
+        }
 
         float shortSide = Math.min(width, height);
         float radius = shortSide * TOUCH_RADIUS_FRACTION;
@@ -280,7 +311,7 @@ final class GrassTouchInteraction {
 
             float accel = 0.0f;
 
-            if (mDragging && radiusSq > 0.0f) {
+            if (touchActive && mDragging && radiusSq > 0.0f) {
                 float dx = bx - mPointerX;
                 float dy = by - mPointerY;
                 float distSq = dx * dx + dy * dy;
@@ -298,23 +329,29 @@ final class GrassTouchInteraction {
                 }
             }
 
-            for (int i = 0; i < mWakeCount; i++) {
-                Wake wake = mWakes[i];
-                float dx = bx - wake.x;
-                float dy = by - wake.y;
-                float distSq = dx * dx + dy * dy;
-                float wakeRadius = wake.radius;
-                if (distSq >= wakeRadius * wakeRadius) {
-                    continue;
+            if (touchActive) {
+                for (int i = 0; i < mWakeCount; i++) {
+                    Wake wake = mWakes[i];
+                    float dx = bx - wake.x;
+                    float dy = by - wake.y;
+                    float distSq = dx * dx + dy * dy;
+                    float wakeRadius = wake.radius;
+                    if (distSq >= wakeRadius * wakeRadius) {
+                        continue;
+                    }
+                    float dist = (float) Math.sqrt(distSq);
+                    float q = 1.0f - dist / wakeRadius;
+                    float weight = q * q * (3.0f - 2.0f * q);
+                    float lifeFade = 1.0f - wake.age / wake.life;
+                    if (lifeFade < 0.0f) {
+                        lifeFade = 0.0f;
+                    }
+                    accel += wake.dir * TOUCH_WAKE_ACCEL * weight * lifeFade;
                 }
-                float dist = (float) Math.sqrt(distSq);
-                float q = 1.0f - dist / wakeRadius;
-                float weight = q * q * (3.0f - 2.0f * q);
-                float lifeFade = 1.0f - wake.age / wake.life;
-                if (lifeFade < 0.0f) {
-                    lifeFade = 0.0f;
-                }
-                accel += wake.dir * TOUCH_WAKE_ACCEL * weight * lifeFade;
+            }
+
+            if (weatherWind != null) {
+                accel += weatherWind.accelAt(bx);
             }
 
             float offset = blade.touchOffset;

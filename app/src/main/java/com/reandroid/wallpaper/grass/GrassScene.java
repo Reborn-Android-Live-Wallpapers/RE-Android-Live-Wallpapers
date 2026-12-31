@@ -66,6 +66,7 @@ final class GrassScene {
     private final GrassDayNightSystem mDayNightSystem = new GrassDayNightSystem();
     final GrassRenderDataBuilder mRenderDataBuilder;
     private final GrassTouchInteraction mTouchInteraction = new GrassTouchInteraction();
+    private final GrassWeatherWind mWeatherWind = new GrassWeatherWind();
 
     // 触摸事件从 UI 线程进来，物理在渲染线程推进。用一个小的环形队列把事件串起来，
     // 渲染线程每帧开头消费；这样两条渲染路径（GLES/VK）和预览/桌面都走同一条状态机。
@@ -253,6 +254,7 @@ final class GrassScene {
         updateSettingsFromPrefs();
         mBladeSystem.initBlades();
         mTouchInteraction.reset(mBladeSystem.getBlades());
+        mWeatherWind.reset();
         syncBladeBuffersFromSystem(true);
         initDandelions();
         initFireflies();
@@ -270,6 +272,7 @@ final class GrassScene {
         Matrix.orthoM(mSceneData.projectionMatrix, 0, 0, width, height, 0, -1.0f, 1.0f);
         mBladeSystem.updateBladePositionsForViewport();
         mTouchInteraction.reset(mBladeSystem.getBlades());
+        mWeatherWind.reset();
         syncBladeBuffersFromSystem(false);
         mGrassGeometryDirty = true;
         initDandelions();
@@ -555,12 +558,15 @@ final class GrassScene {
         mBladeSystem.updateWindAngles(
                 mWindPhase,
                 GrassWeatherSystem.windAmplitudeScale(mWeatherCondition) * dayNightWind);
+        float xDraw = mix(mWidth, 0.0f, mXOffset);
+        mWeatherWind.update(dt, mWeatherCondition, mWidth, mHeight);
         mTouchInteraction.update(
                 dt,
                 mBladeSystem.getBlades(),
-                mix(mWidth, 0.0f, mXOffset),
+                xDraw,
                 mWidth,
-                mHeight);
+                mHeight,
+                mWeatherWind);
         boolean bladeAnglesDirty = mBladeSystem.checkBendDirty();
         if (bladeAnglesDirty || mGrassGeometryDirty) {
             // 本帧几何会按当前生效角度重建（风/触摸变化或设置触发的强制重建），
