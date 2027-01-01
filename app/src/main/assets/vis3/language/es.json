@@ -57,4 +57,6 @@
   "vis3_symmetry_label_kaleidoscope": "Caleidoscopio",
   "vis3_symmetry_label_cross": "Simetría en cruz",
   "vis3_symmetry_label_x": "Simetría en X"
+"musicvis_multicolor": "Multicolor",
+"musicvis_multicolor_summary": "Muestra un degradado arcoíris en las barras del espectro"
 }
