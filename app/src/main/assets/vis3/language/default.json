@@ -16,6 +16,8 @@
   "musicvis_slow_fall_summary": "Use a smooth, slow decay instead of the original fixed step",
   "musicvis_use_triangle_strip": "Use legacy triangle strip mesh",
   "musicvis_recolor": "Recolor",
+  "musicvis_multicolor": "Multicolor",
+  "musicvis_multicolor_summary": "Spread a rainbow gradient across the spectrum bars",
   "musicvis_recolor_mode": "Recolor mode",
   "musicvis_bg_color": "Background color",
   "musicvis_fft_size_label_256": "256",
