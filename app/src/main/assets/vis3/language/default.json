@@ -57,5 +57,7 @@
   "vis3_symmetry_label_none": "Off",
   "vis3_symmetry_label_kaleidoscope": "Kaleidoscope",
   "vis3_symmetry_label_cross": "Cross symmetry",
-  "vis3_symmetry_label_x": "X symmetry"
+  "vis3_symmetry_label_x": "X symmetry",
+  "musicvis_multicolor_summary": "Spread a rainbow gradient across the waveform",
+  "musicvis_recolor_mode_label_multicolor": "Multicolor"
 }

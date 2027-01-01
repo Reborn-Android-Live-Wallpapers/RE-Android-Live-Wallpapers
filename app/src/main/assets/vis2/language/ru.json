@@ -30,5 +30,7 @@
   "musicvis_saturation": "Насыщенность",
   "musicvis_hue": "Оттенок",
   "musicvis_follow_volume": "Следовать системной громкости",
-  "musicvis_follow_volume_summary": "Громкость медиа определяет размер визуализации"
+  "musicvis_follow_volume_summary": "Громкость медиа определяет размер визуализации",
+  "musicvis_multicolor_summary": "Распределить радужный градиент по форме волны",
+  "musicvis_recolor_mode_label_multicolor": "Многоцветный"
 }

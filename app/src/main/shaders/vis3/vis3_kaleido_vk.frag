@@ -35,7 +35,7 @@ void main() {
     vec3 color = core * 0.78 + halo * 0.32;
     if (pc.uParams.y >= 0.0) {
         vec3 adjust = pc.uParams.yzw;
-        color = hsl2rgb(vec3(adjust.xy, adjust.z * min(color.r, 1.0)));
+        color = hsl2rgb(vec3(fract(adjust.x), adjust.y, adjust.z * min(color.r, 1.0)));
     }
     fragColor = vec4(color * pc.uParams.x, 1.0);
 }

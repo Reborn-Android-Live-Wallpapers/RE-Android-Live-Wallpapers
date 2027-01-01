@@ -56,5 +56,7 @@
   "vis3_symmetry_label_none": "끔",
   "vis3_symmetry_label_kaleidoscope": "만화경",
   "vis3_symmetry_label_cross": "십자 대칭",
-  "vis3_symmetry_label_x": "X자 대칭"
+  "vis3_symmetry_label_x": "X자 대칭",
+  "musicvis_multicolor_summary": "파형에 무지개 그라데이션 펼치기",
+  "musicvis_recolor_mode_label_multicolor": "멀티컬러"
 }

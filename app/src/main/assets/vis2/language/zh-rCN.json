@@ -31,5 +31,7 @@
   "musicvis_hue": "色相",
   "musicvis_follow_volume": "跟随系统音量",
   "musicvis_follow_volume_summary": "媒体音量将改变画面的幅度大小",
-  "desc": "绘制当前所播放任意曲目的声波。"
+  "desc": "绘制当前所播放任意曲目的声波。",
+  "musicvis_multicolor_summary": "在波形上应用彩虹渐变",
+  "musicvis_recolor_mode_label_multicolor": "多彩"
 }

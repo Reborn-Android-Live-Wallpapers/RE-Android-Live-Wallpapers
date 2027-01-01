@@ -30,5 +30,7 @@
   "musicvis_saturation": "Saturación",
   "musicvis_hue": "Matiz",
   "musicvis_follow_volume": "Seguir el volumen del sistema",
-  "musicvis_follow_volume_summary": "El volumen multimedia determina el tamaño de la visualización"
+  "musicvis_follow_volume_summary": "El volumen multimedia determina el tamaño de la visualización",
+  "musicvis_multicolor_summary": "Aplica un degradado arcoíris a lo largo de la onda",
+  "musicvis_recolor_mode_label_multicolor": "Multicolor"
 }

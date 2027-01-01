@@ -22,6 +22,7 @@ void main() {
     vec3 rgb = texture(sTexture, vTex).rgb;
     if (vAdjust.x >= 0.0) {
         vec3 hsl = vAdjust * vec3(1.0, 1.0, rgb.r);
+        hsl.x = fract(hsl.x);
         rgb = hsl2rgb(hsl);
     }
     fragColor = vec4(rgb, 1.0);

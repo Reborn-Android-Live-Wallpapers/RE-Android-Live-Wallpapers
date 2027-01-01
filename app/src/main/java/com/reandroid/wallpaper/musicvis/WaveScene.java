@@ -42,6 +42,11 @@ public final class WaveScene extends AudioVisBase {
     private static final String PREF_SYMMETRY = "vis3_symmetry";
     private static final String LEGACY_PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
 
+    /** 多彩渐变（musicvis_recolor_mode = multicolor）：依赖着色开关，默认关闭。 */
+    volatile boolean mMultiColorEnabled;
+
+    float mMultiColorPhase = 0f;
+
     enum Symmetry {
         NONE(0),
         KALEIDOSCOPE(8),
@@ -220,10 +225,17 @@ public final class WaveScene extends AudioVisBase {
         }
         mRotationMode = mode;
         mSlowFall = p.getBoolean("musicvis_slow_fall", false);
+        mMultiColorEnabled =
+                isMultiColorMode(mRecolorEnabled, p.getString("musicvis_recolor_mode", "static"));
         if (mMode == Mode.FFT) {
             setSpectrumBarHeight(safeGetInt(p, PREF_SPECTRUM_BAR_HEIGHT, DEFAULT_BAR_HEIGHT));
             mSymmetry = readSymmetry(p);
         }
+    }
+
+    /** 多彩是着色模式列表里的一个取值；着色开关关闭时不能生效。 */
+    static boolean isMultiColorMode(boolean recolorEnabled, String recolorMode) {
+        return recolorEnabled && "multicolor".equals(recolorMode);
     }
 
     static Symmetry readSymmetry(SharedPreferences prefs) {
@@ -320,6 +332,9 @@ public final class WaveScene extends AudioVisBase {
 
     void updateWaveData(long nowMs) {
         float frameScale = advanceTime(nowMs);
+        if (mMultiColorEnabled) {
+            mMultiColorPhase = (mMultiColorPhase + 0.004f * frameScale) % 1.0f;
+        }
         int len = 0;
         if (mAudioCapture != null) {
             if (mMode == Mode.PCM) {
@@ -830,17 +845,53 @@ public final class WaveScene extends AudioVisBase {
         return Math.max(Math.abs(matrix[4]), Math.abs(matrix[5]));
     }
 
-    /** Build mAdjustData[] from HSL state. */
+    /**
+     * Build mAdjustData[] from HSL state, or a scrolling rainbow gradient when multicolor is on.
+     *
+     * <p>Multicolor off 时与原版逐值一致：未着色写 -1，着色时整条波形同一组 h/s/v。
+     */
     void updateAdjustBuffer() {
-        float h = mRecolorEnabled ? mHue : -1f;
-        float s = mRecolorEnabled ? mSaturation : 1f;
-        float v = mRecolorEnabled ? mBrightness : 1f;
-        for (int i = 0; i < LINE_COUNT * 2; i++) {
-            int b = i * 3;
-            mAdjustData[b] = h;
-            mAdjustData[b + 1] = s;
-            mAdjustData[b + 2] = v;
+        float baseHue = mRecolorEnabled ? mHue : 0f;
+        float sat = mRecolorEnabled ? mSaturation : 1f;
+        float val = mRecolorEnabled ? mBrightness : 1f;
+
+        if (!mMultiColorEnabled) {
+            float h = mRecolorEnabled ? mHue : -1f;
+            for (int i = 0; i < LINE_COUNT * 2; i++) {
+                int b = i * 3;
+                mAdjustData[b] = h;
+                mAdjustData[b + 1] = sat;
+                mAdjustData[b + 2] = val;
+            }
+            return;
         }
+
+        // Spectrum spread across the 1024 bars + gentle scrolling phase + amplitude boost.
+        float spread = (mMode == Mode.FFT) ? 1.25f : 1.0f;
+        for (int i = 0; i < LINE_COUNT; i++) {
+            float norm = (float) i / (LINE_COUNT - 1);
+            float amp = Math.abs(mPointData[i * 8 + 1]);
+            float ampBoost = Math.min(0.12f, amp / 4000f);
+
+            float hueStart = baseHue + mMultiColorPhase + norm * spread;
+            float hueEnd = hueStart + 0.04f + ampBoost;
+
+            float vStart = clampValue(val * (0.92f + ampBoost));
+            float vEnd = clampValue(val * (1.0f + ampBoost * 1.5f));
+
+            int b0 = i * 6;
+            mAdjustData[b0] = hueStart;
+            mAdjustData[b0 + 1] = sat;
+            mAdjustData[b0 + 2] = vStart;
+
+            mAdjustData[b0 + 3] = hueEnd;
+            mAdjustData[b0 + 4] = sat;
+            mAdjustData[b0 + 5] = vEnd;
+        }
+    }
+
+    private static float clampValue(float v) {
+        return Math.max(0.1f, Math.min(1.5f, v));
     }
 
     // ---- MVP ----

@@ -30,5 +30,7 @@
   "musicvis_saturation": "সম্পৃক্তি",
   "musicvis_hue": "রঙের ছটা",
   "musicvis_follow_volume": "সিস্টেমের ভলিউম অনুসরণ করুন",
-  "musicvis_follow_volume_summary": "মিডিয়া ভলিউম অনুযায়ী ভিজ্যুয়ালাইজেশনের আকার বদলাবে"
+  "musicvis_follow_volume_summary": "মিডিয়া ভলিউম অনুযায়ী ভিজ্যুয়ালাইজেশনের আকার বদলাবে",
+  "musicvis_multicolor_summary": "তরঙ্গের জুড়ে রংধনুর গ্রেডিয়েন্ট ছড়িয়ে দিন",
+  "musicvis_recolor_mode_label_multicolor": "মাল্টিকালার"
 }

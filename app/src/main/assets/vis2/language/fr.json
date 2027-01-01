@@ -30,5 +30,7 @@
   "musicvis_saturation": "Saturation",
   "musicvis_hue": "Teinte",
   "musicvis_follow_volume": "Suivre le volume du système",
-  "musicvis_follow_volume_summary": "Le volume multimédia détermine la taille de la visualisation"
+  "musicvis_follow_volume_summary": "Le volume multimédia détermine la taille de la visualisation",
+  "musicvis_multicolor_summary": "Étaler un dégradé arc-en-ciel sur la forme d'onde",
+  "musicvis_recolor_mode_label_multicolor": "Multicolore"
 }

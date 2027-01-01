@@ -56,5 +56,7 @@
   "vis3_symmetry_label_none": "बंद",
   "vis3_symmetry_label_kaleidoscope": "कैलिडोस्कोप",
   "vis3_symmetry_label_cross": "क्रॉस सममिति",
-  "vis3_symmetry_label_x": "X-आकार की सममिति"
+  "vis3_symmetry_label_x": "X-आकार की सममिति",
+  "musicvis_multicolor_summary": "वेवफ़ॉर्म पर इंद्रधनुषी ग्रेडिएंट फैलाएँ",
+  "musicvis_recolor_mode_label_multicolor": "बहुरंगी"
 }

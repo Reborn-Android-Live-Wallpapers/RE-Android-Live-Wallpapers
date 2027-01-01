@@ -30,5 +30,7 @@
   "musicvis_saturation": "Sättigung",
   "musicvis_hue": "Farbton",
   "musicvis_follow_volume": "Systemlautstärke folgen",
-  "musicvis_follow_volume_summary": "Die Medienlautstärke bestimmt, wie groß die Visualisierung aussieht"
+  "musicvis_follow_volume_summary": "Die Medienlautstärke bestimmt, wie groß die Visualisierung aussieht",
+  "musicvis_multicolor_summary": "Einen Regenbogenverlauf über die Wellenform legen",
+  "musicvis_recolor_mode_label_multicolor": "Mehrfarbig"
 }

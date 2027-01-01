@@ -56,5 +56,7 @@
   "vis3_symmetry_label_none": "বন্ধ",
   "vis3_symmetry_label_kaleidoscope": "ক্যালিডোস্কোপ",
   "vis3_symmetry_label_cross": "ক্রস প্রতিসাম্য",
-  "vis3_symmetry_label_x": "X-আকৃতির প্রতিসাম্য"
+  "vis3_symmetry_label_x": "X-আকৃতির প্রতিসাম্য",
+  "musicvis_multicolor_summary": "তরঙ্গের জুড়ে রংধনুর গ্রেডিয়েন্ট ছড়িয়ে দিন",
+  "musicvis_recolor_mode_label_multicolor": "মাল্টিকালার"
 }

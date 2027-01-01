@@ -21,7 +21,7 @@ void main() {
             + texture(uTex, vTex - vec2(0.035, 0.0)).rgb);
     vec3 color = core * 0.78 + halo * 0.32;
     if (uAdjust.x >= 0.0) {
-        color = hsl2rgb(vec3(uAdjust.xy, uAdjust.z * min(color.r, 1.0)));
+        color = hsl2rgb(vec3(fract(uAdjust.x), uAdjust.y, uAdjust.z * min(color.r, 1.0)));
     }
     fragColor = vec4(color * uIntensity, 1.0);
 }

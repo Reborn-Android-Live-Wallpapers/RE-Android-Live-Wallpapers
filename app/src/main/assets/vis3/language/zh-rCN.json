@@ -57,5 +57,7 @@
   "vis3_symmetry_label_none": "关闭",
   "vis3_symmetry_label_kaleidoscope": "万花筒",
   "vis3_symmetry_label_cross": "十字对称",
-  "vis3_symmetry_label_x": "X 形对称"
+  "vis3_symmetry_label_x": "X 形对称",
+  "musicvis_multicolor_summary": "在波形上应用彩虹渐变",
+  "musicvis_recolor_mode_label_multicolor": "多彩"
 }

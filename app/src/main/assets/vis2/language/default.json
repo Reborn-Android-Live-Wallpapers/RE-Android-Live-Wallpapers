@@ -31,5 +31,7 @@
   "musicvis_hue": "Hue",
   "musicvis_follow_volume": "Follow system volume",
   "musicvis_follow_volume_summary": "Let the media volume change how large the visualization looks",
-  "desc": "Draws the sound wave of any currently playing music track."
+  "desc": "Draws the sound wave of any currently playing music track.",
+  "musicvis_multicolor_summary": "Spread a rainbow gradient across the waveform",
+  "musicvis_recolor_mode_label_multicolor": "Multicolor"
 }

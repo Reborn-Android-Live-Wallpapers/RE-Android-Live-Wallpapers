@@ -56,5 +56,7 @@
   "vis3_symmetry_label_none": "Aus",
   "vis3_symmetry_label_kaleidoscope": "Kaleidoskop",
   "vis3_symmetry_label_cross": "Kreuzsymmetrie",
-  "vis3_symmetry_label_x": "X-Symmetrie"
+  "vis3_symmetry_label_x": "X-Symmetrie",
+  "musicvis_multicolor_summary": "Einen Regenbogenverlauf über die Wellenform legen",
+  "musicvis_recolor_mode_label_multicolor": "Mehrfarbig"
 }

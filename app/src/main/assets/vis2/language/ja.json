@@ -30,5 +30,7 @@
   "musicvis_saturation": "彩度",
   "musicvis_hue": "色相",
   "musicvis_follow_volume": "システム音量に追従",
-  "musicvis_follow_volume_summary": "メディア音量に応じて画面の振幅が変わります"
+  "musicvis_follow_volume_summary": "メディア音量に応じて画面の振幅が変わります",
+  "musicvis_multicolor_summary": "波形に虹色のグラデーションを広げる",
+  "musicvis_recolor_mode_label_multicolor": "マルチカラー"
 }

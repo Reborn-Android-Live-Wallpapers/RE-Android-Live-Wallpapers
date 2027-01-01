@@ -524,4 +524,88 @@ public class WaveSceneMathTest {
         fadein = 15;
         assertEquals("Fadein set", 15, fadein);
     }
+
+    // ---- Multicolor ----
+
+    @Test
+    public void multicolorDefaultOffPreservesOriginalAdjustValues() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        assertFalse("多彩默认应关闭", scene.mMultiColorEnabled);
+        scene.updateAdjustBuffer();
+        for (int i = 0; i < WaveScene.LINE_COUNT * 2; i++) {
+            assertEquals(-1f, scene.mAdjustData[i * 3], 0f);
+            assertEquals(1f, scene.mAdjustData[i * 3 + 1], 0f);
+            assertEquals(1f, scene.mAdjustData[i * 3 + 2], 0f);
+        }
+
+        scene.mRecolorEnabled = true;
+        scene.mHue = 0.3f;
+        scene.mSaturation = 0.5f;
+        scene.mBrightness = 0.7f;
+        scene.updateAdjustBuffer();
+        for (int i = 0; i < WaveScene.LINE_COUNT * 2; i++) {
+            assertEquals(0.3f, scene.mAdjustData[i * 3], 0f);
+            assertEquals(0.5f, scene.mAdjustData[i * 3 + 1], 0f);
+            assertEquals(0.7f, scene.mAdjustData[i * 3 + 2], 0f);
+        }
+    }
+
+    @Test
+    public void multicolorIsARecolorModeWithDefaultOff() throws Exception {
+        java.util.regex.Pattern modePattern = java.util.regex.Pattern.compile(
+                "\"key\"\\s*:\\s*\"musicvis_recolor_mode\"[^}]*"
+                        + "\"default\"\\s*:\\s*\"static\"[^}]*"
+                        + "\"values\"\\s*:\\s*\\[[^\\]]*\"multicolor\"[^\\]]*\\]",
+                java.util.regex.Pattern.DOTALL);
+        for (String path :
+                new String[] {"src/main/assets/vis2/layout.json", "src/main/assets/vis3/layout.json"
+                }) {
+            String text = new String(
+                    java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(
+                    path + " 的着色模式应包含 multicolor 且默认仍为 static",
+                    modePattern.matcher(text).find());
+        }
+        assertFalse(WaveScene.isMultiColorMode(false, "multicolor"));
+        assertTrue(WaveScene.isMultiColorMode(true, "multicolor"));
+        assertFalse(WaveScene.isMultiColorMode(true, "static"));
+        assertFalse(WaveScene.isMultiColorMode(true, "dynamic"));
+    }
+
+    @Test
+    public void multicolorWritesScrollingHueGradient() {
+        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
+        scene.mMultiColorEnabled = true;
+        scene.updateWaveData(0L);
+        float firstPhase = scene.mMultiColorPhase;
+        assertTrue("相位应前进", firstPhase > 0f);
+        scene.updateWaveData(33L);
+        assertTrue("相位应持续前进", scene.mMultiColorPhase > firstPhase);
+
+        for (int i = 0; i < WaveScene.LINE_COUNT; i++) {
+            scene.mPointData[i * 8 + 1] = 0f;
+        }
+        scene.updateAdjustBuffer();
+
+        float hueAt0 = scene.mAdjustData[0];
+        float hueAtMid = scene.mAdjustData[256 * 6];
+        float hueAtHalf = scene.mAdjustData[512 * 6];
+        assertTrue(hueAt0 >= 0f && hueAt0 < 2f);
+        assertTrue(hueAtMid >= 0f && hueAtMid < 2f);
+        assertTrue(hueAtHalf >= 0f && hueAtHalf < 2f);
+        assertTrue(
+                "不同位置应有不同色相",
+                Math.abs(hueAtHalf - hueAt0) > 0.2f || Math.abs(hueAtMid - hueAt0) > 0.2f);
+        // 同一采样点的上下顶点只差 0.04 的色相（无幅度时）。
+        assertEquals(0.04f, hueDistance(scene.mAdjustData[0], scene.mAdjustData[3]), 0.001f);
+        assertEquals(1f, scene.mAdjustData[1], 0f);
+        assertEquals(0.92f, scene.mAdjustData[2], 0.001f);
+        assertEquals(1f, scene.mAdjustData[5], 0.001f);
+    }
+
+    private static float hueDistance(float a, float b) {
+        float d = Math.abs(a - b);
+        return Math.min(d, 1f - d);
+    }
 }

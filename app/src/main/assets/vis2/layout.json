@@ -87,11 +87,13 @@
           "default": "static",
           "values": [
             "static",
-            "dynamic"
+            "dynamic",
+            "multicolor"
           ],
           "labels": [
             "musicvis_recolor_mode_label_static",
-            "musicvis_recolor_mode_label_dynamic"
+            "musicvis_recolor_mode_label_dynamic",
+            "musicvis_recolor_mode_label_multicolor"
           ],
           "dependency": "musicvis_recolor"
         }
