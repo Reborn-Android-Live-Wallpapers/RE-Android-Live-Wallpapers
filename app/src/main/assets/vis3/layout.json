@@ -152,6 +152,13 @@
           "default": "false"
         },
         {
+          "type": "switch",
+          "key": "musicvis_multicolor",
+          "title": "musicvis_multicolor",
+          "summary": "musicvis_multicolor_summary",
+          "default": "false"
+        },
+        {
           "type": "color",
           "key": "musicvis_recolor_color",
           "title": "musicvis_recolor_color",
