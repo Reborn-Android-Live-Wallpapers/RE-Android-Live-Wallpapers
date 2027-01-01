@@ -617,7 +617,7 @@ final class DeepSeaVkDelegate extends VkPassRendererDelegate implements SensorEv
                 scene,
                 VS_JELLY_DROPS,
                 FS_JELLY_DROPS,
-                new int[] {3, 3, 1, 1, 1, 1, 3, 1, 3, 1, 1, 1},
+                new int[] {3, 3, 1, 1, 1, 1, 3, 1, 1, 1},
                 JELLY_DROP_FLOATS * 4,
                 VkPass.TOPOLOGY_POINT_LIST,
                 BUF_JELLY_DROPS,
@@ -629,7 +629,7 @@ final class DeepSeaVkDelegate extends VkPassRendererDelegate implements SensorEv
                 scene,
                 VS_JELLY_DROPS,
                 FS_JELLY_DROPS,
-                new int[] {3, 3, 1, 1, 1, 1, 3, 1, 3, 1, 1, 1},
+                new int[] {3, 3, 1, 1, 1, 1, 3, 1, 1, 1},
                 JELLY_DROP_FLOATS * 4,
                 VkPass.TOPOLOGY_POINT_LIST,
                 BUF_JELLY_DROPS2,
@@ -780,9 +780,9 @@ final class DeepSeaVkDelegate extends VkPassRendererDelegate implements SensorEv
             frame.setVertexCount(mSunPass, QUAD_VERTICES);
             frame.setVertexCount(mSunPass0, QUAD_VERTICES);
             frame.setVertexCount(mSunPass1, QUAD_VERTICES);
-            pushSunshine(frame, mSunPass, mAlphaOfSunshine);
-            pushSunshine(frame, mSunPass0, mAlphaOfSunshine1);
-            pushSunshine(frame, mSunPass1, mAlphaOfSunshine2);
+            pushSunshine(frame, mSunPass, mAlphaOfSunshine - 1.0f);
+            pushSunshine(frame, mSunPass0, mAlphaOfSunshine1 - 1.0f);
+            pushSunshine(frame, mSunPass1, mAlphaOfSunshine2 - 1.0f);
         }
 
         // 海面水滴
@@ -1008,6 +1008,8 @@ final class DeepSeaVkDelegate extends VkPassRendererDelegate implements SensorEv
         mBlurABuffer.clear();
         mBlurBBuffer.clear();
         mCoreBuffer.clear();
+        mJellyDropsBuffer.clear();
+        mJellyDrops2Buffer.clear();
         mJellyACount = 0;
         mJellyBCount = 0;
         mBlurACount = 0;

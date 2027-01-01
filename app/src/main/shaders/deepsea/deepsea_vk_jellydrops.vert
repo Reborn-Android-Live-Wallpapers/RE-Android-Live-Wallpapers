@@ -48,15 +48,16 @@ void main() {
     if (gl_PointSize < 0.0) {
         gl_PointSize = 0.0;
     }
-    gl_Position = vec4(clip.x, -clip.y, 0.5 * clip.z + 0.5 * clip.w, clip.w);
 
-    // 第二种水滴会把粒子拉向水母在裁剪空间里的位置；第一种不拉
+    // 第二种水滴会把粒子拉向水母在裁剪空间里的位置；第一种不拉。
+    // 这里仍在 GL 裁剪空间里做混合，最后统一做 Vulkan 的 y/z 修正。
     if (pc.uEmitterPull > 0.0) {
         vec4 ePosition = pc.uViewProj * vec4(aTrans, 1.0);
         float speed = time * 0.5 * 0.4;
-        gl_Position.x += (ePosition.x - gl_Position.x) * speed;
-        gl_Position.y += (ePosition.y - gl_Position.y) * speed;
+        clip.x += (ePosition.x - clip.x) * speed;
+        clip.y += (ePosition.y - clip.y) * speed;
     }
+    gl_Position = vec4(clip.x, -clip.y, 0.5 * clip.z + 0.5 * clip.w, clip.w);
     vAlpha = alpha;
     vAddAlpha = aAddAlpha;
 }
