@@ -55,7 +55,8 @@ public class GrassVertexChannelTest {
     /** The Vulkan vertex declaration uses all four attributes in each packed blade vertex. */
     @Test
     public void theVertexSizeMatchesTheVulkanAttributes() throws Exception {
-        String delegate = read("src/main/java/com/reandroid/wallpaper/grass/GrassVkDelegate.java");
+        String delegate = read("src/main/java/com/reandroid/wallpaper/grass/GrassVkDelegate.java")
+                .replaceAll("\\s+", " ");
         assertTrue(delegate.contains("new int[] {2, 4, 2, 1}, GRASS_STRIDE"));
         assertEquals(2 + 4 + 2 + 1, GrassRenderDataBuilder.FLOATS_PER_GRASS_VERTEX);
     }
