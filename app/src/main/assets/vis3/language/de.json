@@ -57,4 +57,7 @@
   "vis3_symmetry_label_kaleidoscope": "Kaleidoskop",
   "vis3_symmetry_label_cross": "Kreuzsymmetrie",
   "vis3_symmetry_label_x": "X-Symmetrie"
+  "musicvis_multicolor": "Mehrfarbig",
+"musicvis_multicolor_summary": "Regenbogenfarbverlauf über die Spektrumbalken verteilen"
 }
+
