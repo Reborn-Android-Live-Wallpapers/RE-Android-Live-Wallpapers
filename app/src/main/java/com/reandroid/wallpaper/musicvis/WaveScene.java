@@ -1,505 +1,311 @@
-public class WaveSceneMathTest {
+package com.reandroid.wallpaper.musicvis;
 
-    @Test
-    public void spectrumHeightCapsStrongBarsAndScalesShortOnes() {
-        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
-        scene.setSpectrumBarHeight(50);
-        scene.mPointData[1] = 1000f;
-        scene.mPointData[5] = -1000f;
-        scene.mPointData[9] = 100f;
-        scene.updateBuffers();
-        scene.updateMvp(NONE);
-        scene.applySpectrumBarHeight(NONE);
+import android.content.Context;
+import android.content.SharedPreferences;
 
-        assertEquals(0.5f, scene.mPositions[1] * scene.mMvp[5], 0.001f);
-        assertEquals(-0.5f, scene.mPositions[3] * scene.mMvp[5], 0.001f);
-        assertEquals(50f, scene.mPositions[5], 0.001f);
-        assertEquals(1000f, scene.mPointData[1], 0.001f);
+import com.reandroid.utils.Mat4;
+
+import java.util.Random;
+
+/**
+ * Pure-logic waveform scene for vis2 (PCM) and vis3 (FFT).
+ * Contains ALL data processing, idle/fade, buffer building, and MVP computation.
+ * Has ZERO GL imports.
+ */
+public final class WaveScene extends AudioVisBase {
+    public enum Mode {
+        PCM,
+        FFT
     }
 
-    @Test
-    public void spectrumHeightPreservesDefaultAndClampsHigherPreferenceValues() {
-        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
-        scene.mPointData[1] = 1000f;
-        scene.updateBuffers();
-        scene.updateMvp(NONE);
-        scene.applySpectrumBarHeight(NONE);
-        assertEquals(1000f, scene.mPositions[1], 0.001f);
+    static final int LINE_COUNT = 1024;
+    private static final int FADEOUT_LENGTH = 100;
+    private static final float FADEOUT_FACTOR = 0.95f;
+    private static final int FADEIN_LENGTH = 15;
 
-        scene.setSpectrumBarHeight(300);
-        scene.applySpectrumBarHeight(NONE);
-        assertEquals(2000f, scene.mPositions[1], 0.001f);
+    static final float REFERENCE_FPS = 30f;
+    static final int FALL_STEP = 800;
+    static final float FALL_DECAY = 0.95f;
+
+    private static final String PREF_SPECTRUM_BAR_HEIGHT = "musicvis_spectrum_bar_height";
+    private static final int DEFAULT_BAR_HEIGHT = 100;
+    private volatile float mSpectrumBarScale = 1f;
+
+    private static final String PREF_SYMMETRY = "vis3_symmetry";
+    private static final String LEGACY_PREF_KALEIDOSCOPE = "vis3_kaleidoscope";
+    private static final String PREF_MULTICOLOR = "musicvis_multicolor";
+
+    enum Symmetry {
+        NONE(0),
+        KALEIDOSCOPE(8),
+        CROSS(4),
+        X(2);
+
+        final int copies;
+
+        Symmetry(int copies) {
+            this.copies = copies;
+        }
+
+        boolean usesAdditiveBlending() {
+            return this == KALEIDOSCOPE || this == CROSS;
+        }
     }
 
-    @Test
-    public void spectrumHeightLeavesPcmAlone() {
-        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.PCM, null);
-        scene.setSpectrumBarHeight(25);
-        scene.mPointData[1] = 1000f;
-        scene.updateBuffers();
-        scene.updateMvp(NONE);
-        scene.applySpectrumBarHeight(NONE);
-        assertEquals(1000f, scene.mPositions[1], 0.001f);
+    volatile Symmetry mSymmetry = Symmetry.NONE;
+    final float[][] mSymmetryMvps = new float[Symmetry.KALEIDOSCOPE.copies][16];
+    private final float[] mSymmetryModel = new float[16];
+
+    final Mode mMode;
+
+    final float[] mPointData = new float[LINE_COUNT * 8];
+    final float[] mPositions = new float[LINE_COUNT * 2 * 2];
+    final float[] mTexCoords = new float[LINE_COUNT * 2 * 2];
+    final float[] mAdjustData = new float[LINE_COUNT * 2 * 3];
+
+    final float[] mProj = new float[16];
+    final float[] mModel = new float[16];
+    final float[] mMvp = new float[16];
+
+    int mIdle = 0;
+    int mWaveCounter = 0;
+    private float mBeatAngle;
+    private volatile float mPageOffset;
+    private volatile float mScrollStep = -1f;
+    volatile String mRotationMode = PageRotation.MODE_LEGACY;
+    boolean mSlowFall;
+    volatile boolean mMulticolor;
+
+    private final BeatDetector mBeatDetector = new BeatDetector();
+    private final BeatRotation mBeatRotation = new BeatRotation();
+    private final float[] mPreviousLowBins = new float[64];
+    private boolean mFluxPrimed;
+    private long mLastUpdateMs = -1L;
+
+    int fadeoutcounter = 0;
+    int fadeincounter = 0;
+    int wave1pos = 0, wave1amp = 0;
+    int wave2pos = 0, wave2amp = 0;
+    int wave3pos = 0, wave3amp = 0;
+    int wave4pos = 0, wave4amp = 0;
+    final float[] idleWave = new float[8192];
+    int lastWaveCounter = 0;
+
+    private static final int IDLE_WAVE = 0;
+    private static final int IDLE_SIMULATE = 1;
+    private static final int IDLE_FLAT = 2;
+    int mIdleMode = IDLE_WAVE;
+
+    private static final int VOICE_COUNT = 14;
+    private static final int NOTE_POOL = 12;
+    private final Random mSynthRand = new Random();
+    private int[] mSynthData;
+    private float mPcmFrame = 0f;
+    private float mPcmEnergy = 0.9f;
+    private float mPcmEnergyTarget = 0.9f;
+    private int mPcmEnergyTimer = 0;
+    private float mPcmBeatEnv = 0f;
+    private int mPcmBeatTimer = 0;
+    private float[] mVoicePhase;
+    private float[] mVoiceAmp;
+    private float[] mVoiceAmpTarget;
+    private float[] mVoiceFreq;
+    private float mFftFrame = 0f;
+    private float mFftEnergy = 0.8f;
+    private float mFftEnergyTarget = 0.8f;
+    private int mFftEnergyTimer = 0;
+    private float mFftBeatEnv = 0f;
+    private int mFftBeatTimer = 0;
+    private float[] mBinDrift;
+    private int mPcmRetuneTimer = 0;
+    private int[] mNoteBin;
+    private float[] mNoteAmp;
+    private float[] mNoteWidth;
+    private float[] mNoteDecay;
+    private float[] mSynthPhase;
+
+    WaveScene(int width, int height, Mode mode, Context context) {
+        super(width, height, context);
+        mMode = mode;
+        initPointData();
     }
 
-    @Test
-    public void kaleidoscopeCopiesAreMirroredAroundCenter() {
-        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
-        scene.updateMvp(KALEIDOSCOPE);
-        assertEquals(8, KALEIDOSCOPE.copies);
+    @Override
+    protected int getAudioType() {
+        return (mMode == Mode.FFT) ? AudioCapture.TYPE_FFT : AudioCapture.TYPE_PCM;
+    }
 
-        // 模型空间是等比例像素空间；投影后的 NDC y 乘 1/aspect 就是物理方向。
-        float aspect = 960f / 480f;
-        float[][] points = new float[KALEIDOSCOPE.copies * 2][2];
-        int n = 0;
-        for (int i = 0; i < KALEIDOSCOPE.copies; i++) {
-            float[] m = scene.mSymmetryMvps[i];
-            for (float y : new float[] {40f, -40f}) {
-                float sx = m[0] * 100f + m[4] * y + m[12];
-                float sy = (m[1] * 100f + m[5] * y + m[13]) * aspect;
-                points[n][0] = sx;
-                points[n][1] = sy;
-                n++;
+    @Override
+    protected int getAudioCaptureSize() {
+        return (mMode == Mode.FFT) ? mFftSize : 1024;
+    }
+
+    @Override
+    public void start() {
+        if (mPluginPrefs != null) {
+            readPrefs(mPluginPrefs);
+        }
+
+        int type = getAudioType();
+        int size = getAudioCaptureSize();
+        if (mAudioCapture == null || mAudioCapture.getSize() != size) {
+            if (mAudioCapture != null) mAudioCapture.release();
+            mAudioCapture = createAudioCapture(type, size);
+            int capSize = mAudioCapture.getSize();
+            mVizData = new int[capSize];
+            mAnalyzer = new int[capSize / 2];
+            mPcmSmoothed = new float[capSize];
+        }
+        mAudioCapture.start();
+    }
+
+    @Override
+    public void stop() {
+        if (mAudioCapture != null) {
+            mAudioCapture.stop();
+        }
+    }
+
+    @Override
+    public void setPluginPrefs(SharedPreferences prefs) {
+        int oldFftSize = mFftSize;
+        super.setPluginPrefs(prefs);
+        if (mFftSize != oldFftSize) {
+            mFftSizeChanged = true;
+        }
+    }
+
+    @Override
+    protected void readPrefs(SharedPreferences p) {
+        super.readPrefs(p);
+        String v = p.getString("musicvis_idle_mode", "wave");
+        if ("simulate".equals(v)) mIdleMode = IDLE_SIMULATE;
+        else if ("flat".equals(v)) mIdleMode = IDLE_FLAT;
+        else mIdleMode = IDLE_WAVE;
+        int sensitivity = safeParseInt(safeGetString(p, "musicvis_beat_sensitivity", "100"), 100);
+        mBeatDetector.setSensitivity(sensitivity / 100f);
+        int tweenMs = safeParseInt(safeGetString(p, "musicvis_beat_tween_ms", "200"), (int)
+                BeatRotation.DEFAULT_TWEEN_MS);
+        mBeatRotation.setTweenMs(tweenMs);
+        String mode = p.getString("musicvis_page_rotation_mode", PageRotation.MODE_LEGACY);
+        if (PageRotation.MODE_BEAT.equals(mode) && !PageRotation.MODE_BEAT.equals(mRotationMode)) {
+            mFluxPrimed = false;
+        }
+        mRotationMode = mode;
+        mSlowFall = p.getBoolean("musicvis_slow_fall", false);
+        mMulticolor = p.getBoolean(PREF_MULTICOLOR, false);
+        if (mMode == Mode.FFT) {
+            setSpectrumBarHeight(safeGetInt(p, PREF_SPECTRUM_BAR_HEIGHT, DEFAULT_BAR_HEIGHT));
+            mSymmetry = readSymmetry(p);
+        }
+    }
+
+    static Symmetry readSymmetry(SharedPreferences prefs) {
+        String value = safeGetString(prefs, PREF_SYMMETRY, null);
+        if (value == null) {
+            return Boolean.TRUE.equals(prefs.getAll().get(LEGACY_PREF_KALEIDOSCOPE))
+                    ? Symmetry.KALEIDOSCOPE
+                    : Symmetry.NONE;
+        }
+        switch (value) {
+            case "kaleidoscope":
+                return Symmetry.KALEIDOSCOPE;
+            case "cross":
+                return Symmetry.CROSS;
+            case "x":
+                return Symmetry.X;
+            default:
+                return Symmetry.NONE;
+        }
+    }
+
+    void setSpectrumBarHeight(int percent) {
+        mSpectrumBarScale = Math.max(25, Math.min(200, percent)) / 100f;
+    }
+
+    void setScrollStep(float xStep) {
+        mScrollStep = xStep;
+    }
+
+    @Override
+    public void setOffset(float xOffset, float yOffset, int xPixels, int yPixels) {
+        mPageOffset = xOffset;
+    }
+
+    void initPointData() {
+        int outlen = mPointData.length / 8;
+        int half = outlen / 2;
+        for (int i = 0; i < outlen; i++) {
+            mPointData[i * 8] = i - half;
+            mPointData[i * 8 + 2] = 0f;
+            mPointData[i * 8 + 3] = 0f;
+            mPointData[i * 8 + 4] = i - half;
+            mPointData[i * 8 + 6] = 1.0f;
+            mPointData[i * 8 + 7] = 0f;
+        }
+    }
+
+    private float advanceTime(long nowMs) {
+        float scale = frameScale(mLastUpdateMs, nowMs);
+        mLastUpdateMs = nowMs;
+        return scale;
+    }
+
+    static float frameScale(long previousMs, long nowMs) {
+        if (previousMs < 0L) {
+            return 1f;
+        }
+        float dt = (nowMs - previousMs) / 1000f;
+        if (dt < 0f) {
+            dt = 0f;
+        }
+        if (dt > 0.1f) {
+            dt = 0.1f;
+        }
+        return dt * REFERENCE_FPS;
+    }
+
+    static float fallFactor(float frameScale) {
+        return (float) Math.pow(FALL_DECAY, frameScale);
+    }
+
+    static int fallStep(float frameScale) {
+        return Math.round(FALL_STEP * frameScale);
+    }
+
+    static int releaseFloor(int oldval, float frameScale, boolean slowFall) {
+        return slowFall ? (int) (oldval * fallFactor(frameScale)) : oldval - fallStep(frameScale);
+    }
+
+    void updateWaveData(long nowMs) {
+        float frameScale = advanceTime(nowMs);
+        int len = 0;
+        if (mAudioCapture != null) {
+            if (mMode == Mode.PCM) {
+                mVizData = mAudioCapture.getFormattedData(1, 1);
+                len = mVizData.length;
+            } else {
+                mVizData = mAudioCapture.getFormattedData(1, 1);
+                len = mVizData.length / 2;
             }
         }
-        for (int i = 0; i < n; i++) {
-            float sx = points[i][0];
-            float sy = points[i][1];
-            for (int fx = -1; fx <= 1; fx += 2) {
-                for (int fy = -1; fy <= 1; fy += 2) {
-                    boolean found = false;
-                    for (int j = 0; j < n; j++) {
-                        if (Math.abs(points[j][0] - fx * sx) < 1e-3f
-                                && Math.abs(points[j][1] - fy * sy) < 1e-3f) {
-                            found = true;
-                            break;
-                        }
-                    }
-                    assertTrue("点 " + i + " 的四象限镜像应存在", found);
+
+        if (len == 0) {
+            if (mIdleMode != IDLE_WAVE) {
+                mIdle = 0;
+                len = synthesizeData();
+                if (len == 0) {
+                    updateBeatAngle(nowMs);
+                    return;
                 }
+            } else {
+                if (mIdle == 0) mIdle = 1;
+                updateBeatAngle(nowMs);
+                return;
             }
         }
-    }
 
-    @Test
-    public void crossSymmetryDrawsTwoPerpendicularMirroredBands() {
-        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
-        scene.updateMvp(KALEIDOSCOPE);
-        scene.updateMvp(CROSS);
-
-        assertEquals(4, CROSS.copies);
-        float horizontal = scene.mSymmetryMvps[0][0];
-        float vertical = scene.mSymmetryMvps[2][1];
-        assertTrue(horizontal > 0f);
-        assertEquals(horizontal, 2f * vertical, 0.00001f);
-        assertEquals(0f, scene.mSymmetryMvps[0][1], 0.00001f);
-        assertEquals(0f, scene.mSymmetryMvps[2][0], 0.00001f);
-        assertEquals(-horizontal, scene.mSymmetryMvps[1][0], 0.00001f);
-        assertEquals(-vertical, scene.mSymmetryMvps[3][1], 0.00001f);
-    }
-
-    @Test
-    public void symmetryFallsBackToLegacySwitchUntilAStyleIsSelected() {
-        SharedPreferences prefs = mock(SharedPreferences.class);
-        assertEquals(NONE, WaveScene.readSymmetry(prefs));
-
-        doReturn(Collections.singletonMap("vis3_kaleidoscope", true))
-                .when(prefs)
-                .getAll();
-        assertEquals(KALEIDOSCOPE, WaveScene.readSymmetry(prefs));
-
-        when(prefs.getString("vis3_symmetry", null)).thenReturn("cross", "x", "none");
-        assertEquals(CROSS, WaveScene.readSymmetry(prefs));
-        assertEquals(X, WaveScene.readSymmetry(prefs));
-        assertEquals(NONE, WaveScene.readSymmetry(prefs));
-    }
-
-    @Test
-    public void kaleidoscopeHonorsPageRotationAndScreenFit() {
-        WaveScene scene = new WaveScene(1080, 2400, WaveScene.Mode.FFT, null);
-        scene.updateMvp(KALEIDOSCOPE);
-        float diagonalScale = scene.mSymmetryMvps[0][0];
-
-        scene.mFitScreen = true;
-        scene.updateMvp(KALEIDOSCOPE);
-        float fittedScale = scene.baseScale();
-        assertTrue(fittedScale < diagonalScale);
-        assertEquals(fittedScale, scene.mSymmetryMvps[0][0], 0.00001f);
-
-        scene.mRotationMode = PageRotation.MODE_PER_PAGE;
-        scene.setScrollStep(0.25f);
-        scene.setOffset(0.25f, 0f, 0, 0);
-        scene.updateMvp(KALEIDOSCOPE);
-        assertEquals(-0.5f * fittedScale, scene.mSymmetryMvps[0][0], 0.00001f);
-        assertEquals(
-                (float) Math.sin(Math.toRadians(120)) * fittedScale * 1080f / 2400f,
-                scene.mSymmetryMvps[0][1],
-                0.00001f);
-    }
-
-    @Test
-    public void kaleidoscopeCapsBarsUsingTheLargestProjectedCopy() {
-        WaveScene scene = new WaveScene(480, 960, WaveScene.Mode.FFT, null);
-        scene.setSpectrumBarHeight(50);
-        scene.mPointData[1] = 1000f;
-        scene.mPointData[5] = -1000f;
-        scene.updateBuffers();
-        scene.updateMvp(KALEIDOSCOPE);
-        scene.applySpectrumBarHeight(KALEIDOSCOPE);
-
-        // The vertical layer sends bar height across the narrower screen axis.
-        float[] verticalLayer = scene.mSymmetryMvps[4];
-        assertEquals(0.5f, Math.abs(scene.mPositions[1] * verticalLayer[4]), 0.001f);
-        assertEquals(-scene.mPositions[1], scene.mPositions[3], 0.001f);
-    }
-
-    @Test
-    public void xSymmetryHonorsBothPageRotationModes() {
-        WaveScene scene = new WaveScene(1080, 2400, WaveScene.Mode.FFT, null);
-        assertEquals(2, X.copies);
-        scene.updateMvp(X);
-        assertEquals(45.0, bandAngle(scene, 0), 0.001);
-        assertEquals(-45.0, bandAngle(scene, 1), 0.001);
-
-        scene.setScrollStep(0.25f);
-        scene.setOffset(0.125f, 0f, 0, 0);
-        scene.updateMvp(X);
-        assertEquals(-135.0, bandAngle(scene, 0), 0.001);
-        assertEquals(135.0, bandAngle(scene, 1), 0.001);
-
-        scene.mRotationMode = PageRotation.MODE_PER_PAGE;
-        scene.updateMvp(X);
-        assertEquals(105.0, bandAngle(scene, 0), 0.001);
-        assertEquals(-105.0, bandAngle(scene, 1), 0.001);
-
-        scene.setOffset(0.25f, 0f, 0, 0);
-        scene.updateMvp(X);
-        assertEquals(165.0, bandAngle(scene, 0), 0.001);
-        assertEquals(-165.0, bandAngle(scene, 1), 0.001);
-    }
-
-    @Test
-    public void xSymmetryCounterRotatesOnBeatAndIgnoresPageOffsetInBeatMode() {
-        WaveScene scene = new WaveScene(1080, 2400, WaveScene.Mode.FFT, null);
-        scene.mRotationMode = PageRotation.MODE_BEAT;
-        scene.setOffset(0.25f, 0f, 0, 0);
-        scene.updateMvp(X);
-        assertEquals(45.0, bandAngle(scene, 0), 0.001);
-        assertEquals(-45.0, bandAngle(scene, 1), 0.001);
-
-        int[] silence = new int[64];
-        int[] pulse = new int[64];
-        pulse[2] = 100;
-        scene.mAnalyzer = new int[32];
-        scene.mAudioCapture = mock(AudioCapture.class);
-        when(scene.mAudioCapture.getVolumeGain()).thenReturn(1f);
-        when(scene.mAudioCapture.getFormattedData(1, 1)).thenReturn(silence, silence, pulse);
-
-        scene.updateWaveData(1000L);
-        scene.updateWaveData(1033L);
-        scene.updateWaveData(1066L);
-        scene.updateWaveData(1166L);
-        scene.updateMvp(X);
-        assertEquals(105.0, bandAngle(scene, 0), 0.001);
-        assertEquals(-105.0, bandAngle(scene, 1), 0.001);
-
-        scene.setOffset(0.5f, 0f, 0, 0);
-        scene.updateWaveData(1266L);
-        scene.updateMvp(X);
-        assertEquals(165.0, bandAngle(scene, 0), 0.001);
-        assertEquals(-165.0, bandAngle(scene, 1), 0.001);
-    }
-
-    @Test
-    public void xSymmetryReachesScreenEdgesWithoutStretchingBarHeight() {
-        for (int[] size : new int[][] {{360, 780}, {1080, 2400}, {2400, 1080}}) {
-            WaveScene scene = new WaveScene(size[0], size[1], WaveScene.Mode.FFT, null);
-            scene.mFitScreen = true;
-            int lastSample = (WaveScene.LINE_COUNT - Math.min(size[0], WaveScene.LINE_COUNT)) / 2
-                    + Math.min(size[0], WaveScene.LINE_COUNT)
-                    - 1;
-            float sampleX = scene.mPointData[lastSample * 8];
-            scene.setScrollStep(0.25f);
-            for (float offset : new float[] {0f, 0.137f, 0.572f}) {
-                scene.setOffset(offset, 0f, 0, 0);
-                scene.updateMvp(X);
-                for (int layer = 0; layer < X.copies; layer++) {
-                    float[] matrix = scene.mSymmetryMvps[layer];
-                    float edge =
-                            Math.max(Math.abs(matrix[0] * sampleX), Math.abs(matrix[1] * sampleX));
-                    assertEquals(1f, edge, 0.0001f);
-                    assertEquals(
-                            scene.baseScale(),
-                            Math.hypot(matrix[4] / scene.mProj[0], matrix[5] / scene.mProj[5]),
-                            0.00001);
-                }
-            }
-        }
-    }
-
-    private static double bandAngle(WaveScene scene, int layer) {
-        float[] matrix = scene.mSymmetryMvps[layer];
-        return Math.toDegrees(Math.atan2(matrix[1] / scene.mProj[5], matrix[0] / scene.mProj[0]));
-    }
-
-    // ---- Idle wave generation ----
-
-    @Test
-    public void idleWave_sineWaveNonZero() {
-        int wave1amp = 10, wave1pos = 50;
-        float amp1 = (float) Math.sin(0.007f * wave1amp) * 120f * 1024f;
-        float val = (float) (Math.sin(0.013f * wave1pos) * amp1);
-        assertNotEquals("Idle wave non-zero", 0f, val, 1f);
-    }
-
-    @Test
-    public void idleWave_valClamped_minimum2() {
-        float val = 0.5f;
-        if (val < 2f && val > -2f) val = 2f;
-        assertEquals("Clamped to min 2", 2f, val, 0.001f);
-    }
-
-    // ---- FFT bin mapping (logarithmic, WaveScene style) ----
-
-    @Test
-    public void fftLogMapping_lowFreq_emphasized() {
-        int len = 256;
-        int width = 256;
-        // At i=0 (low freq): frac=0 → binIdx=0 (bass)
-        double frac = 0.0 / width;
-        int binIdx = (int) (Math.pow(frac, 1.5) * (len - 1));
-        assertEquals("Low freq bin 0", 0, binIdx);
-    }
-
-    @Test
-    public void fftLogMapping_highFreq_nearMax() {
-        int len = 256, width = 256;
-        double frac = 255.0 / width;
-        int binIdx = (int) (Math.pow(frac, 1.5) * (len - 1));
-        assertTrue("High freq bin near max: " + binIdx, binIdx >= 250 && binIdx <= 255);
-    }
-
-    @Test
-    public void fftLogMapping_midFreq_curved() {
-        int len = 256;
-        int width = 256;
-        // Middle of display: frac=0.5 → binIdx < 128 (bass emphasis)
-        double frac = 128.0 / width;
-        int binIdx = (int) (Math.pow(frac, 1.5) * (len - 1));
-        assertTrue("Mid freq should be < 128 due to bass emphasis, got " + binIdx, binIdx < 128);
-    }
-
-    // ---- FFT bin processing (Visualization3RS style) ----
-
-    @Test
-    public void fftBinProcessing_defaultDropsBy800() {
-        int oldval = 50000;
-        int newval = 10000;
-        int floor = WaveScene.releaseFloor(oldval, 1f, false);
-        if (newval < floor) {
-            newval = floor;
-        }
-        assertEquals("Original step at 30fps", 49200, newval);
-    }
-
-    @Test
-    public void fftBinProcessing_noDecayWhenClose() {
-        int oldval = 50000;
-        int newval = 49800;
-        int floor = WaveScene.releaseFloor(oldval, 1f, false);
-        if (newval < floor) {
-            newval = floor;
-        }
-        assertEquals("Should keep new value (no decay)", 49800, newval);
-    }
-
-    @Test
-    public void fftBinProcessing_slowFallUsesDecay() {
-        int oldval = 50000;
-        int newval = 10000;
-        int floor = WaveScene.releaseFloor(oldval, 1f, true);
-        if (newval < floor) {
-            newval = floor;
-        }
-        assertEquals("Slow fall keeps 95% per reference frame", 47500, newval);
-    }
-
-    // ---- 下落速度：按 30fps 参考帧等效 ----
-
-    @Test
-    public void frameScale_firstFrame() {
-        assertEquals("First frame counts as one", 1f, WaveScene.frameScale(-1L, 123456L), 0.001f);
-    }
-
-    @Test
-    public void frameScale_thirtyFpsOneFrame() {
-        assertEquals("33ms at 30fps", 1f, WaveScene.frameScale(1000L, 1033L), 0.02f);
-    }
-
-    @Test
-    public void frameScale_sixtyFpsHalfFrame() {
-        float scale = WaveScene.frameScale(1000L, 1017L);
-        assertTrue("17ms at 60fps: " + scale, scale > 0.45f && scale < 0.55f);
-    }
-
-    @Test
-    public void frameScale_negativeDeltaClampsToZero() {
-        assertEquals("Clock went backwards", 0f, WaveScene.frameScale(2000L, 1990L), 0.001f);
-    }
-
-    @Test
-    public void frameScale_longGapClampsToThree() {
-        assertEquals("0.1s at 30fps", 3f, WaveScene.frameScale(1000L, 9000L), 0.001f);
-    }
-
-    @Test
-    public void fallStep_matchesOriginalAtThirtyFps() {
-        assertEquals("Original 800 at 30fps", 800, WaveScene.fallStep(1f));
-    }
-
-    @Test
-    public void fallStep_halvesAtSixtyFps() {
-        assertEquals("400 per frame at 60fps", 400, WaveScene.fallStep(0.5f));
-    }
-
-    @Test
-    public void fallFactor_thirtyFpsKeeps95Percent() {
-        assertEquals("Reference frame keeps 0.95", 0.95f, WaveScene.fallFactor(1f), 0.0001f);
-    }
-
-    @Test
-    public void fallFactor_sixtyFpsKeepsSquareRoot() {
-        assertEquals(
-                "Half a reference frame", Math.sqrt(0.95f), WaveScene.fallFactor(0.5f), 0.0001f);
-    }
-
-    @Test
-    public void releasePerSecondIsSameAcrossFrameRates() {
-        float at30 = 48000f, at60 = 48000f;
-        for (int i = 0; i < 30; i++) {
-            at30 *= WaveScene.fallFactor(1f);
-        }
-        for (int i = 0; i < 60; i++) {
-            at60 *= WaveScene.fallFactor(0.5f);
-        }
-        assertEquals("Same level after one second", at30, at60, 1f);
-    }
-
-    // ---- PCM data processing ----
-
-    @Test
-    public void pcmData_smoothed() {
-        float alpha = 0.3f;
-        float previous = 100f;
-        int rawData = 200;
-        float smoothed = alpha * rawData + (1f - alpha) * previous;
-        assertEquals("PCM smoothed", 130f, smoothed, 0.01f);
-    }
-
-    @Test
-    public void pcmData_oppositeEndY() {
-        // mPointData[i*8+1] = amp, mPointData[i*8+5] = -amp
-        float amp = 500f;
-        assertEquals("End Y = -start Y", -amp, -amp, 0.001f);
-    }
-
-    // ---- HSL recolor ----
-
-    @Test
-    public void hslHueDisabled_returnsMinusOne() {
-        boolean enabled = false;
-        float hue = enabled ? 0.5f : -1f;
-        assertEquals("Disabled hue = -1", -1f, hue, 0.001f);
-    }
-
-    @Test
-    public void hslHueEnabled_keepsValue() {
-        boolean enabled = true;
-        float hue = enabled ? 0.7f : -1f;
-        assertEquals("Enabled hue", 0.7f, hue, 0.001f);
-    }
-
-    @Test
-    public void hslDynamicHue_advance() {
-        float avg = 400f;
-        float norm = Math.min(1f, avg / 800f);
-        float hue = 0.3f;
-        hue = (hue + norm * 0.03f) % 1f;
-        assertTrue("Hue advanced: " + hue, hue > 0.3f && hue < 1f);
-    }
-
-    @Test
-    public void hslDynamicHue_wrapsAtOne() {
-        float hue = 0.99f;
-        float norm = 0.5f;
-        hue = (hue + norm * 0.03f) % 1f;
-        assertTrue("Hue wrapped: " + hue, hue < 0.1f);
-    }
-
-    // ---- Triangle strip vs lines ----
-
-    @Test
-    public void triangleStrip_usesFullCount() {
-        int LINE_COUNT = 256;
-        int vertexCount = LINE_COUNT * 2; // = 512
-        assertEquals("Triangle strip: 512 vertices", 512, vertexCount);
-    }
-
-    // ---- Needle angle computation (VuScene) ----
-
-    @Test
-    public void needleAngle_atRest() {
-        int needlePos = 0;
-        float angle = 131f - (needlePos / 410f);
-        assertEquals("Needle at rest", 131f, angle, 0.001f);
-    }
-
-    @Test
-    public void needleAngle_atMax() {
-        int needlePos = 32767;
-        float angle = 131f - (needlePos / 410f);
-        assertTrue("Needle at max: " + angle, angle < 60f);
-    }
-
-    // ---- Auto rotation ----
-
-    @Test
-    public void autoRotation_accumulates() {
-        float rot = 0f;
-        long delta = 35;
-        rot += 0.3f * delta / 35f; // += 0.3
-        assertEquals("0.3 per 35ms", 0.3f, rot, 0.001f);
-    }
-
-    @Test
-    public void autoRotation_wrapsAt360() {
-        float rot = 359f;
-        rot += 2f;
-        while (rot > 360f) rot -= 360f;
-        assertEquals("Wrapped", 1f, rot, 0.001f);
-    }
-
-    @Test
-    public void autoRotation_clampedDelta_max80ms() {
-        long delta = 150;
-        if (delta > 80) delta = 80;
-        assertEquals("Delta clamped to 80", 80, delta);
-    }
-
-    // ---- Fade-in/out counters ----
-
-    @Test
-    public void fadeOut_decrementsToZero() {
-        int fadeout = 100;
-        fadeout--; // → 99
-        assertEquals("Fadeout decrement", 99, fadeout);
-    }
-
-    @Test
-    public void fadeIn_setAfterFadeout() {
-        int fadein = 0, fadeout = 0;
-        // When idle: fadeincounter = FADEIN_LENGTH (15)
-        fadein = 15;
-        assertEquals("Fadein set", 15, fadein);
-    }
-}
+        if (mMode == Mode.PCM) {
+            int outlen = mPointData.length / 8;
+            if (len > outlen) len = outlen;
+            if (mIdle != 0) mIdle = 0;
